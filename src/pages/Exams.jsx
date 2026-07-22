@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -26,8 +26,8 @@ import {
   TrendingUp,
   Users,
   X,
-  Stethoscope, // Added Stethoscope icon for Medical
-  BookOpen,    // Added BookOpen icon for Entrance Exam
+  Stethoscope, 
+  BookOpen,    
 } from 'lucide-react';
 import axios from 'axios';
 import SEO from '../components/SEO';
@@ -52,7 +52,6 @@ const JOB_CATEGORIES = [
   { id: 'Defence', label: 'Defence', icon: Shield, color: 'text-green-700', iconBg: 'bg-green-50' },
   { id: 'IT', label: 'IT', icon: Monitor, color: 'text-indigo-600', iconBg: 'bg-indigo-50' },
   { id: 'Private', label: 'Private Jobs', icon: Briefcase, color: 'text-pink-600', iconBg: 'bg-pink-50' },
-  // NAYI CATEGORIES ADD KI GAYI HAIN 👇
   { id: 'Medical', label: 'Medical', icon: Stethoscope, color: 'text-teal-600', iconBg: 'bg-teal-50' },
   { id: 'Entrance Exam', label: 'Entrance Exam', icon: BookOpen, color: 'text-yellow-600', iconBg: 'bg-yellow-50' },
 ];
@@ -366,10 +365,18 @@ function InfoMini({ icon, label, value, className = '' }) {
   );
 }
 
+// 🔥 INFINITE SCROLL BATCH SIZE SETTING 🔥
+const ITEMS_PER_PAGE = 7;
+
 export default function Exams() {
   const [exams, setExams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+  
+  // 🌟 INFINITE SCROLL STATE 🌟
+  const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+  const observerTarget = useRef(null);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [jobTitleFilter, setJobTitleFilter] = useState('All Job Titles');
@@ -435,6 +442,7 @@ export default function Exams() {
 
   const featuredExam = upcomingDeadlines[0] || activeExams[0] || exams[0] || null;
 
+  // 1. Pehle exams ko filter aur sort karte hain (Pure List)
   const filteredExams = useMemo(() => {
     const query = normalize(searchQuery);
 
@@ -479,6 +487,44 @@ export default function Exams() {
     return results;
   }, [exams, searchQuery, selectedCategory, jobTitleFilter, locationFilter, qualificationFilter, jobTypeFilter, sortBy]);
 
+  // 2. Ab Pagination/Infinite Scroll List (Sirf utne dikhayega jitna count hai)
+  const visibleExams = useMemo(() => {
+    return filteredExams.slice(0, visibleCount);
+  }, [filteredExams, visibleCount]);
+
+  // 3. Reset visible count jab koi filter change ho jaye
+  useEffect(() => {
+    setVisibleCount(ITEMS_PER_PAGE);
+  }, [searchQuery, selectedCategory, jobTitleFilter, locationFilter, qualificationFilter, jobTypeFilter, sortBy]);
+
+  // 4. Intersection Observer for Infinite Scrolling Magic 🪄
+  const handleObserver = useCallback((entries) => {
+    const target = entries[0];
+    if (target.isIntersecting && visibleCount < filteredExams.length) {
+      // Jab screen target ko touch karegi, count badha do
+      setVisibleCount((prevCount) => prevCount + ITEMS_PER_PAGE);
+    }
+  }, [visibleCount, filteredExams.length]);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(handleObserver, {
+      root: null,
+      rootMargin: '20px', // Screen se 20px pehle trigger ho jayega
+      threshold: 1.0
+    });
+
+    if (observerTarget.current) {
+      observer.observe(observerTarget.current);
+    }
+
+    return () => {
+      if (observerTarget.current) {
+        observer.unobserve(observerTarget.current);
+      }
+    };
+  }, [handleObserver]);
+
+
   const hasActiveFilters =
     searchQuery ||
     selectedCategory !== 'All' ||
@@ -494,6 +540,7 @@ export default function Exams() {
     setLocationFilter('All India');
     setQualificationFilter('Any');
     setJobTypeFilter('All Types');
+    setVisibleCount(ITEMS_PER_PAGE); // Reset count on clear
   };
 
   const handleSearchSubmit = (event) => {
@@ -681,7 +728,8 @@ export default function Exams() {
                 </button>
               </div>
             ) : (
-              filteredExams.map((exam) => (
+              // 🚀 CHANGED: Render only visibleExams instead of filteredExams
+              visibleExams.map((exam) => (
                 <ExamCard
                   key={exam._id || exam.slug || `${exam.title}-${exam.lastDate}`}
                   exam={exam}
@@ -691,15 +739,20 @@ export default function Exams() {
               ))
             )}
 
-            {!loading && filteredExams.length > 5 && (
+            {/* 🔥 INTERSECTION OBSERVER TARGET (Loader) 🔥 */}
+            {!loading && visibleCount < filteredExams.length && (
+              <div ref={observerTarget} className="flex justify-center mt-6 pt-2 pb-4">
+                <div className="bg-white border border-gray-200 shadow-sm py-2 px-5 rounded-full flex items-center gap-2 text-sm font-bold text-gray-500">
+                   <Loader2 size={16} className="animate-spin text-emerald-500"/>
+                   Loading more exams...
+                </div>
+              </div>
+            )}
+            
+            {/* Jab saare load ho jayein */}
+            {!loading && visibleCount >= filteredExams.length && filteredExams.length > ITEMS_PER_PAGE && (
               <div className="flex justify-center mt-6 pt-2 pb-4">
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="border-2 border-gray-200 text-gray-600 hover:border-gray-900 hover:text-gray-900 bg-white font-black py-3 px-7 sm:px-8 rounded-full flex items-center gap-2 transition-colors text-sm shadow-sm active:scale-95"
-                >
-                  View All Jobs <ArrowRight size={16} />
-                </button>
+                 <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">You've reached the end</p>
               </div>
             )}
           </div>
