@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-// 🚀 FIXED: Added 'Phone' icon to the import list below to prevent crash on View Docs modal
-import { LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone } from 'lucide-react'; 
+import { useNavigate } from 'react-router-dom';
+import { LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
 import imageCompression from 'browser-image-compression';
 import { jsPDF } from 'jspdf';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
@@ -27,10 +27,41 @@ import RegisteredUsersTab from './admin/tabs/RegisteredUsersTab';
 import AgentTrackerTab from './admin/tabs/AgentTrackerTab'; 
 import MockTestManagerTab from './admin/tabs/MockTestManagerTab'; 
 import FeedbackTab from './admin/tabs/FeedbackTab'; 
+import AppBannersTab from './admin/tabs/AppBannersTab';
+import NotificationsTab from './admin/tabs/NotificationsTab';
 
 import SEO from '../components/SEO';
 
+const QUICK_PORTALS = [
+  {
+    label: 'Control Room',
+    path: '/admin-secret-panel',
+    icon: Sliders,
+    color: 'text-emerald-400',
+  },
+  {
+    label: 'Add Exam Alert',
+    path: '/admin/add-exam',
+    icon: Megaphone,
+    color: 'text-amber-400',
+  },
+  {
+    label: 'Write / Add Blog',
+    path: '/admin/marketing/write-blog',
+    icon: PenTool,
+    color: 'text-sky-400',
+  },
+  {
+    label: 'Agent Panel',
+    path: '/agent',
+    icon: Briefcase,
+    color: 'text-violet-400',
+  },
+];
+
 export default function AdminPanel() {
+  const navigate = useNavigate();
+
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isAuthChecking, setIsAuthChecking] = useState(true); 
   const [email, setEmail] = useState(''); 
@@ -97,6 +128,18 @@ export default function AdminPanel() {
   });
   const [savingEmp, setSavingEmp] = useState(false);
 
+  const handlePortalRedirect = (path, openInNewTab = false) => {
+    setIsMobileMenuOpen(false);
+    sessionStorage.setItem('edufill_superadmin_verified', 'true');
+    localStorage.setItem('edufill_admin_auth', 'true');
+
+    if (openInNewTab) {
+      window.open(path, '_blank', 'noopener,noreferrer');
+    } else {
+      navigate(path, { state: { fromSuperAdmin: true } });
+    }
+  };
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
@@ -118,13 +161,16 @@ export default function AdminPanel() {
 
         if (adminEmails.includes(user.email) || isFirestoreAdmin) {
           setIsAuthenticated(true);
+          sessionStorage.setItem('edufill_superadmin_verified', 'true');
         } else {
           await signOut(auth);
           setIsAuthenticated(false);
+          sessionStorage.removeItem('edufill_superadmin_verified');
           setError("❌ Access Denied! This account does not have Admin privileges.");
         }
       } else {
         setIsAuthenticated(false);
+        sessionStorage.removeItem('edufill_superadmin_verified');
       }
       setIsAuthChecking(false);
     });
@@ -207,7 +253,8 @@ export default function AdminPanel() {
     
     try {
       await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      localStorage.setItem('edufill_admin_auth', 'true'); 
+      localStorage.setItem('edufill_admin_auth', 'true');
+      sessionStorage.setItem('edufill_superadmin_verified', 'true');
     } catch (err) {
       console.error("Login Error:", err);
       if (err.code === 'auth/wrong-password') {
@@ -230,6 +277,7 @@ export default function AdminPanel() {
       setIsAuthenticated(false);
       localStorage.removeItem('edufill_admin_auth');
       localStorage.removeItem('edufill_admin_active_tab');
+      sessionStorage.removeItem('edufill_superadmin_verified');
     } catch (error) {
       console.error("Error logging out", error);
     }
@@ -785,6 +833,14 @@ export default function AdminPanel() {
 
             <div className="text-xs font-black text-gray-500 uppercase tracking-widest mb-3 ml-2 mt-8">Database & Engine</div>
 
+            <button onClick={() => { setActiveTab('appBanners'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'appBanners' ? 'bg-pink-500/10 text-pink-400 border border-pink-500/20 shadow-[inset_4px_0_0_0_#EC4899]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
+              <Smartphone size={20}/> App Banners
+            </button>
+
+            <button onClick={() => { setActiveTab('notifications'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'notifications' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[inset_4px_0_0_0_#10B981]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
+              <Bell size={20}/> Push Notifications
+            </button>
+
             <button onClick={() => { setActiveTab('mockTests'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'mockTests' ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20 shadow-[inset_4px_0_0_0_#A855F7]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
               <BookOpen size={20}/> Live Mock Engine
             </button>
@@ -806,6 +862,36 @@ export default function AdminPanel() {
             <button onClick={() => { setActiveTab('liveController'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'liveController' ? 'bg-gray-100 text-gray-900 border border-gray-200 shadow-[inset_4px_0_0_0_#111827]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
               <Settings size={20}/> Form Settings
             </button>
+
+            {/* 🚀 QUICK PORTALS (1-CLICK REDIRECT) 🚀 */}
+            <div className="text-xs font-black text-gray-500 uppercase tracking-widest mb-3 ml-2 mt-8">Quick Portals</div>
+
+            {QUICK_PORTALS.map((portal) => {
+              const Icon = portal.icon;
+              return (
+                <div
+                  key={portal.path}
+                  className="flex items-center rounded-xl text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent transition-all duration-200 group"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handlePortalRedirect(portal.path, false)}
+                    className="flex-1 flex items-center gap-3 px-4 py-3.5 font-bold text-left"
+                  >
+                    <Icon size={19} className={portal.color} />
+                    <span>{portal.label}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePortalRedirect(portal.path, true)}
+                    title={`Open ${portal.label} in new tab`}
+                    className="p-2.5 mr-1.5 text-gray-500 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+                  >
+                    <ExternalLink size={14} />
+                  </button>
+                </div>
+              );
+            })}
           </nav>
 
           <div className="p-4 border-t border-gray-800 bg-[#0B1120]">
@@ -820,7 +906,7 @@ export default function AdminPanel() {
       <main className="flex-1 overflow-y-auto relative bg-[#F8FAFC] flex flex-col">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9IiNFMkU4RjAiLz48L3N2Zz4=')] opacity-50 z-0 pointer-events-none"></div>
         
-        {/* 🌟 NEW: Desktop Sidebar Toggle Button 🌟 */}
+        {/* Desktop Sidebar Toggle Button */}
         <div className="hidden md:flex items-center p-4 md:px-6 lg:px-10 pb-0 relative z-20">
           <button 
             onClick={() => setIsDesktopSidebarOpen(!isDesktopSidebarOpen)}
@@ -847,6 +933,10 @@ export default function AdminPanel() {
               togglePhotoDeliveryStatus={togglePhotoDeliveryStatus} toggleConfirmationStatus={toggleConfirmationStatus} formatTime={formatTime}
             />
           )}
+
+          {activeTab === 'appBanners' && <AppBannersTab />}
+
+          {activeTab === 'notifications' && <NotificationsTab />}
 
           {activeTab === 'mockTests' && <MockTestManagerTab />}
 
