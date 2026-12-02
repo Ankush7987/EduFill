@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../../../firebase'; 
-import { Loader2, Edit3, Save, CheckCircle, CalendarX, Clock, Calendar, ShieldCheck, Zap } from 'lucide-react';
+import { Loader2, Edit3, Save, CheckCircle, CalendarX, Clock, Calendar, ShieldCheck, Zap, X } from 'lucide-react';
 
 const defaultContent = {
   'neet': { title: 'NEET UG 2026', startDate: 'To be announced', lastDate: 'To be announced', desc: 'National Eligibility cum Entrance Test (NEET) is the sole entrance exam for admission to MBBS, BDS, BAMS, BHMS, and other medical courses in India.', requirements: ['Passport Size Photo', 'Signature'], edufillPromise: 'Zero rejection rate.' },

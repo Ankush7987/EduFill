@@ -11,6 +11,18 @@ import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css'; 
 import SEO from '../components/SEO';
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || 'https://edufill-server.onrender.com'
+).replace(/\/$/, '');
+
+const blobToBase64 = (blob) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+
 export default function PhotoDateTool() {
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -212,8 +224,6 @@ export default function PhotoDateTool() {
     return canvas;
   };
 
-
-
   const createNeetPostcardCanvas = (imageBmp, isBgRemoved) => {
     // NEET postcard preset: 4 x 6 inch portrait ratio.
     // Output is 1200 x 1800 px, with a compact name/date strip.
@@ -380,17 +390,29 @@ export default function PhotoDateTool() {
 
     try {
       if (removeBg) {
-        setProgressText('Removing background...');
-        const apiKey = "navkJvJVi2bg4G2bTWLJDWva"; 
-        const smallBlob = await imageCompression(croppedBlob, { maxSizeMB: 2, maxWidthOrHeight: 1000 });
-        const formData = new FormData();
-        formData.append('image_file', smallBlob, 'photo.jpg');
-        formData.append('size', 'auto');
+        setProgressText('Removing background with AI...');
+        const smallBlob = await imageCompression(croppedBlob, {
+          maxSizeMB: 1.5,
+          maxWidthOrHeight: 1000,
+        });
+        const imageBase64 = await blobToBase64(smallBlob);
 
-        const response = await fetch('https://api.remove.bg/v1.0/removebg', { method: 'POST', headers: { 'X-Api-Key': apiKey }, body: formData });
-        if (response.ok) { 
-          finalBlobToProcess = await response.blob(); 
-          isBgRemoved = true; 
+        const response = await fetch(`${API_BASE_URL}/api/remove-bg`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64 }),
+        });
+
+        if (response.ok) {
+          finalBlobToProcess = await response.blob();
+          isBgRemoved = true;
+        } else {
+          const errData = await response.json().catch(() => ({}));
+          console.warn('BG removal fallback:', errData);
+          alert(
+            errData.error ||
+              'Background removal could not complete right now. Generating with your original background.'
+          );
         }
       }
 
@@ -584,7 +606,7 @@ export default function PhotoDateTool() {
               </div>
 
               <div className="mt-4 bg-gray-50 border border-gray-100 rounded-xl p-3 flex items-center gap-2 text-[10px] font-bold text-gray-500">
-                <Lock size={14} className="text-emerald-500 shrink-0"/> All processing is done on your device. Your privacy is 100% protected.
+                <Lock size={14} className="text-emerald-500 shrink-0"/> All processing is done securely. Your photos are never stored.
               </div>
             </div>
 
@@ -771,7 +793,7 @@ export default function PhotoDateTool() {
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-6 border-t border-gray-100 shrink-0 mt-auto">
                  <div className="flex items-start gap-2 text-left">
                     <div className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100"><ShieldCheck size={12}/></div>
-                    <div><h5 className="text-[11px] font-black text-gray-900">Secure & Private</h5><p className="text-[9px] font-bold text-gray-500">100% client-side processing</p></div>
+                    <div><h5 className="text-[11px] font-black text-gray-900">Secure & Private</h5><p className="text-[9px] font-bold text-gray-500">Photos are never stored</p></div>
                  </div>
                  <div className="flex items-start gap-2 text-left">
                     <div className="w-6 h-6 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100"><Zap size={12}/></div>
