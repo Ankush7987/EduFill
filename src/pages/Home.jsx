@@ -20,7 +20,7 @@ import ExamSlotSection from '../components/home/ExamSlotSection';
 import StatsSection from '../components/home/StatsSection';
 import FaqFeedbackCtaSection from '../components/home/FaqFeedbackCtaSection';
 
-import { defaultContentFallback, examLayoutConfig } from '../data/homeData';
+import { defaultContentFallback, examLayoutConfig, faqs } from '../data/homeData';
 import { sanitizeText, scrollToSelector } from '../data/homeUtils';
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
@@ -83,6 +83,17 @@ function createHomeSchema() {
         serviceType: 'Online form filling and student support',
         description:
           'EduFill helps students fill NEET, JEE, CUET and college admission forms with expert guidance, secure slot booking and document tools.',
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: faqs.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.a,
+          },
+        })),
       },
     ],
   };
@@ -273,18 +284,13 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans relative selection:bg-emerald-200 pb-24 lg:pb-0 overflow-x-hidden">
       <SEO
-        title="EduFill | Secure Online Form Filling, College Predictor & PYQ Mock Tests"
+        title="EduFill | India's #1 Online Form Filling, College Predictor & PYQ Mock Tests"
         description="EduFill helps students fill NEET, JEE, CUET and college admission forms online with privacy-first expert support, secure in-app chat, slot booking, college predictor and live PYQ mock tests."
         url="/"
         keywords="EduFill, online form filling, NEET form filling, JEE form filling, CUET form filling, secure form filling, cyber cafe alternative, college predictor, PYQ mock test, campus drive"
         image={`${SITE_URL}/seo-banner.jpg`}
         schema={homeSchema}
-        schemaMarkup={homeSchema}
       />
-
-      <script type="application/ld+json">
-        {JSON.stringify(homeSchema)}
-      </script>
 
       <CounsellingModal
         isOpen={isCounsellingModalOpen}
@@ -384,15 +390,15 @@ export default function HomePage() {
 
         @media (max-width: 1023px) {
           [data-edufill-chatbot-offset] .fixed {
-            right: 1rem !important;
-            bottom: calc(6.5rem + env(safe-area-inset-bottom)) !important;
+            right: 0.85rem !important;
+            bottom: calc(4.75rem + env(safe-area-inset-bottom)) !important;
           }
         }
 
         @media (max-width: 380px) {
           [data-edufill-chatbot-offset] .fixed {
-            right: 0.85rem !important;
-            bottom: calc(6.25rem + env(safe-area-inset-bottom)) !important;
+            right: 0.75rem !important;
+            bottom: calc(4.5rem + env(safe-area-inset-bottom)) !important;
           }
         }
 

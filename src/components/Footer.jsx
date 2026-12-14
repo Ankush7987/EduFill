@@ -78,7 +78,7 @@ export default function Footer() {
         <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-400/50 to-transparent" />
       </div>
 
-      <div className="relative mx-auto max-w-[1400px] px-4 py-12 md:px-8 md:py-16">
+      <div className="relative mx-auto max-w-[1400px] px-4 pt-10 pb-24 md:px-8 md:py-16 lg:pb-16">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Brand */}
           <div className="lg:col-span-4">
@@ -147,7 +147,7 @@ export default function Footer() {
 
           {/* Links */}
           <div className="lg:col-span-5">
-            <div className="grid grid-cols-1 gap-7 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 sm:gap-7">
               <FooterLinkColumn title="Quick Links" icon={<BookOpen size={16} />} links={quickLinks} />
               <FooterLinkColumn title="Explore" icon={<Sparkles size={16} />} links={exploreLinks} />
               <FooterLinkColumn title="Legal" icon={<FileText size={16} />} links={legalLinks} />

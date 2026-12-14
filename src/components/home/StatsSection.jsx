@@ -25,9 +25,9 @@ export default function StatsSection() {
             ['50K+', 'Happy Students'],
             ['99.8%', 'Success Rate'],
           ].map(([value, label]) => (
-            <div key={label} className="rounded-2xl bg-gray-50 p-4 sm:bg-transparent sm:p-0 md:border-l md:border-gray-200 md:pl-7 text-center md:text-left">
+            <div key={label} className="rounded-2xl bg-gray-50 p-3.5 sm:p-4 lg:bg-transparent lg:p-0 md:border-l md:border-gray-200 md:pl-7 text-center md:text-left">
               <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-emerald-600">{value}</h3>
-              <p className="text-[10px] sm:text-xs font-black text-gray-700 mt-1">{label}</p>
+              <p className="text-xs font-black text-gray-700 mt-1">{label}</p>
             </div>
           ))}
         </div>

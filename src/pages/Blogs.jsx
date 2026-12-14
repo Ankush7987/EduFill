@@ -189,7 +189,7 @@ function BlogListingSEO({ blogs, pagination, activeCategory, searchTerm }) {
       ? `"${searchTerm}" Search — EduFill Blog`
       : pagination.page > 1
       ? `EduFill Blog — Page ${pagination.page} | Exam Updates & Prep Tips`
-      : 'EduFill Blog | Latest Exam Updates, Results & Preparation Tips 2025';
+      : 'EduFill Blog | Latest Exam Updates, Results & Preparation Tips 2026';
 
   const description =
     activeCategory && activeCategory !== 'All'
@@ -261,9 +261,10 @@ function BlogListingSEO({ blogs, pagination, activeCategory, searchTerm }) {
     url:         SITE_URL,
     logo:        `${SITE_URL}/logo.png`,
     sameAs: [
-      'https://www.facebook.com/edufill',
-      'https://twitter.com/edufill',
-      'https://www.instagram.com/edufill',
+      'https://www.instagram.com/edufills',
+      'https://x.com/EduFills',
+      'https://www.linkedin.com/company/edufills/',
+      'https://www.youtube.com/channel/UCJ7CAoqsawF-6fTI4Z9q1uQ',
     ],
   };
 
@@ -300,7 +301,7 @@ function BlogListingSEO({ blogs, pagination, activeCategory, searchTerm }) {
       <meta property="og:locale"       content="en_IN" />
 
       <meta name="twitter:card"        content="summary_large_image" />
-      <meta name="twitter:site"        content="@edufill" />
+      <meta name="twitter:site"        content="@EduFills" />
       <meta name="twitter:title"       content={title} />
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image"       content={DEFAULT_OG_IMAGE} />
@@ -671,29 +672,29 @@ export default function Blogs() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-emerald-200 pb-20 lg:pb-0 overflow-x-hidden">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-emerald-200 pb-24 lg:pb-0 overflow-x-clip">
 
       <BlogListingSEO blogs={blogs} pagination={pagination} activeCategory={activeCategory} searchTerm={debouncedSearch} />
 
       <Header currentUser={null} onOpenFeedback={() => {}} />
 
       {/* ── Hero ── */}
-      <section className="bg-gradient-to-br from-[#F0F7FF] via-white to-emerald-50 pt-7 sm:pt-10 md:pt-12 pb-10 sm:pb-14 md:pb-16 relative overflow-hidden border-b border-blue-50">
-        <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
+      <section className="bg-gradient-to-br from-[#F0F7FF] via-white to-emerald-50 pt-6 sm:pt-10 md:pt-12 pb-8 sm:pb-14 md:pb-16 relative overflow-hidden border-b border-blue-50">
+        <div className="hidden sm:block absolute inset-0 pointer-events-none" aria-hidden="true">
           <div className="absolute top-10 left-[8%] w-24 h-24 bg-emerald-200/40 rounded-full blur-3xl" />
           <div className="absolute bottom-0 right-[12%] w-40 h-40 bg-blue-300/30 rounded-full blur-3xl" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_2px_2px,rgba(16,185,129,0.12)_1px,transparent_0)] [background-size:26px_26px] opacity-35" />
         </div>
-        <div className="max-w-7xl mx-auto px-4 md:px-8 relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
-          <div className="flex-1 max-w-2xl text-center lg:text-left">
-            <span className="inline-flex items-center gap-2 bg-white/80 border border-emerald-100 rounded-full px-4 py-2 text-[11px] font-black text-emerald-700 shadow-sm mb-5">
-              <Sparkles size={14} aria-hidden="true" /> Latest Exams, Jobs &amp; Guides
+        <div className="max-w-7xl mx-auto px-4 md:px-8 relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-12">
+          <div className="flex-1 max-w-2xl text-center lg:text-left w-full">
+            <span className="inline-flex items-center gap-2 bg-white/80 border border-emerald-100 rounded-full px-3.5 py-1.5 text-[10px] sm:text-[11px] font-black text-emerald-700 shadow-sm mb-3.5 sm:mb-5">
+              <Sparkles size={13} aria-hidden="true" /> Latest Exams, Jobs &amp; Guides
             </span>
             {/* ONE H1 per page — do not add another H1 anywhere */}
-            <h1 className="text-3xl min-[390px]:text-4xl md:text-5xl lg:text-6xl font-black text-gray-950 mb-4 tracking-tight leading-tight">
+            <h1 className="text-3xl min-[390px]:text-4xl md:text-5xl lg:text-6xl font-black text-gray-950 mb-3 sm:mb-4 tracking-tight leading-tight">
               EduFill <span className="text-emerald-600">Blog</span>
             </h1>
-            <p className="text-gray-600 text-sm sm:text-base md:text-lg font-medium mb-7 leading-relaxed max-w-xl mx-auto lg:mx-0">
+            <p className="text-gray-600 text-xs sm:text-base md:text-lg font-medium mb-5 sm:mb-7 leading-relaxed max-w-xl mx-auto lg:mx-0">
               Stay updated with the latest exam notifications, job alerts, results, admit cards,
               preparation tips, and college guides — all in one place.
             </p>
@@ -706,14 +707,14 @@ export default function Blogs() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 autoComplete="off"
-                className="w-full pl-5 pr-12 py-3.5 sm:py-4 rounded-2xl sm:rounded-full border border-gray-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-gray-700 font-bold text-sm bg-white"
+                className="w-full pl-4 sm:pl-5 pr-11 py-3 sm:py-4 rounded-2xl sm:rounded-full border border-gray-200 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-gray-700 font-bold text-sm bg-white"
               />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-gray-400" aria-hidden="true">
-                <Search size={21} />
+                <Search size={20} />
               </span>
             </div>
           </div>
-          <div className="w-full lg:flex-1 lg:flex lg:justify-end">
+          <div className="hidden lg:flex lg:flex-1 lg:justify-end">
             <BlogBannerIllustration />
           </div>
         </div>
@@ -723,7 +724,7 @@ export default function Blogs() {
 
       {/* ── Category nav ── */}
       <nav aria-label="Filter articles by category"
-        className="bg-white/95 backdrop-blur-lg border-b border-gray-100 sticky top-0 sm:top-[61px] z-40 shadow-sm">
+        className="bg-white/95 backdrop-blur-lg border-b border-gray-100 sticky top-[57px] sm:top-[61px] z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 md:px-8">
           <div className="flex overflow-x-auto py-3 sm:py-4 gap-2 md:gap-3 items-center"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>

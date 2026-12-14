@@ -482,7 +482,28 @@ export default function PhotoDateTool() {
 
   return (
     <div className="min-h-screen bg-[#F4F7F9] flex flex-col font-sans selection:bg-emerald-200">
-      <SEO title="Photo & Date Generator | EduFill Tools" description="Automatically add your name and date of photo." url="/tools/photo-date" />
+      <SEO
+        title="Name & Date on Photo Generator for NEET, JEE & Govt Exams | EduFill Tools"
+        description="Free online Name & Date on Photo Maker for NEET UG, JEE, SSC & Railway forms. Automatically add white strip with student name, date, white background & exact KB size."
+        keywords="name and date on photo, NEET photo maker with name and date, passport size photo date generator, 4x6 postcard photo maker, SSC photo date tool, EduFill tools"
+        url="/tools/photo-date"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Tools', url: '/tools' },
+          { name: 'Name & Date on Photo', url: '/tools/photo-date' },
+        ]}
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'EduFill Name & Date on Photo Generator',
+          applicationCategory: 'UtilitiesApplication',
+          operatingSystem: 'Any',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          url: 'https://edufills.com/tools/photo-date',
+          description:
+            'Add name and date strip to passport & postcard exam photos with background removal and exact KB compression.',
+        }}
+      />
 
       {/* FULL SCREEN VIEW MODAL */}
       {viewImage && (

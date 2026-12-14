@@ -1,27 +1,21 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-
-const SITE_URL = 'https://edufills.com';
+import SEO from '../components/SEO';
 
 export default function RefundPolicy() {
-  const pageUrl = `${SITE_URL}/refund-policy`;
-
   return (
     <>
-      <Helmet>
-        <title>Refund & Cancellation Policy | EduFill</title>
-        <meta
-          name="description"
-          content="Read EduFill's Refund and Cancellation Policy for online form filling and related student support services."
-        />
-        <meta
-          name="keywords"
-          content="EduFill refund policy, cancellation policy, online form filling refund, service refund, payment support EduFill"
-        />
-        <link rel="canonical" href={pageUrl} />
-      </Helmet>
+      <SEO
+        title="Refund & Cancellation Policy | EduFill"
+        description="Read EduFill's Refund and Cancellation Policy for online form filling and related student support services."
+        keywords="EduFill refund policy, cancellation policy, online form filling refund, service refund, payment support EduFill"
+        url="/refund-policy"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Refund & Cancellation Policy', url: '/refund-policy' },
+        ]}
+      />
 
       <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-4xl mx-auto mb-6">

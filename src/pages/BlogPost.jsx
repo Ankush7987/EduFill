@@ -26,23 +26,61 @@ const API_BASE_URL = (
     : '')
 ).replace(/\/$/, '');
 
+const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 const fallbackImage = 'https://placehold.co/1200x700/EFF6FF/0F766E?text=EduFill+Blog';
 
 const apiUrl = (path) => `${API_BASE_URL}${path}`;
 
+function resolveAuthorName(author) {
+  if (!author) return 'EduFill Experts';
+  if (typeof author === 'object') return author.name || 'EduFill Experts';
+  return String(author).trim() || 'EduFill Experts';
+}
+
+function resolveAuthorUrl(author, authorUrl) {
+  if (authorUrl) return authorUrl;
+  if (author && typeof author === 'object' && author.url) return author.url;
+  return '';
+}
+
+function normalizeKeywordList(value) {
+  if (Array.isArray(value)) return value.map((v) => String(v || '').trim()).filter(Boolean);
+  if (!value) return [];
+  return String(value).split(',').map((v) => v.trim()).filter(Boolean);
+}
+
 function normalizeBlog(blog = {}) {
+  const authorName = resolveAuthorName(blog.author);
+  const authorLink = resolveAuthorUrl(blog.author, blog.authorUrl);
+  const tagsList = normalizeKeywordList(blog.tags);
+  const seoKeywordsList = normalizeKeywordList(blog.seoKeywords);
+  const combinedTags = tagsList.length ? tagsList : seoKeywordsList;
+
   return {
     ...blog,
     _id: blog._id || blog.id || blog.slug,
     title: blog.title || 'EduFill Blog',
     slug: blog.slug || blog._id || '',
+    metaTitle: blog.metaTitle || '',
+    metaDescription: blog.metaDescription || '',
+    canonicalUrl: blog.canonicalUrl || '',
+    noIndex: Boolean(blog.noIndex),
     excerpt: blog.excerpt || 'Read the latest EduFill update and helpful student guide.',
     content: blog.content || '',
     coverImage: blog.coverImage || '',
+    coverImageAlt: blog.coverImageAlt || blog.title || 'EduFill Blog',
+    ogImage: blog.ogImage || blog.coverImage || '',
     category: blog.category || 'EduFill Guide',
-    author: blog.author || 'EduFill Team',
-    seoKeywords: blog.seoKeywords || '',
+    author: authorName,
+    authorBio: blog.authorBio || '',
+    authorUrl: authorLink,
+    tags: combinedTags,
+    seoKeywords: seoKeywordsList.length ? seoKeywordsList.join(', ') : combinedTags.join(', '),
+    faqItems: Array.isArray(blog.faqItems) ? blog.faqItems.filter((f) => f?.question && f?.answer) : [],
+    readingTime: Number(blog.readingTime) || null,
+    publishedAt: blog.publishedAt || blog.createdAt || blog.updatedAt || null,
     createdAt: blog.createdAt || blog.updatedAt || null,
+    updatedAt: blog.updatedAt || blog.publishedAt || blog.createdAt || null,
   };
 }
 
@@ -199,6 +237,12 @@ export default function BlogPost() {
   if (!blog) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 text-center">
+        <SEO
+          title="Article Not Found | EduFill"
+          description="The requested article could not be found on EduFill."
+          url={`/blog/${slug || ''}`}
+          noindex={true}
+        />
         <div className="w-16 h-16 rounded-full bg-red-50 text-red-500 flex items-center justify-center mb-5">
           <AlertCircle size={34} />
         </div>
@@ -216,39 +260,128 @@ export default function BlogPost() {
     );
   }
 
+  const seoTitle = blog.metaTitle || `${blog.title} | EduFill Insights`;
+  const seoDesc = blog.metaDescription || blog.excerpt;
+  const canonicalUrl = blog.canonicalUrl || `${SITE_URL}/blog/${blog.slug}`;
+  const publishedIso = blog.publishedAt && !Number.isNaN(new Date(blog.publishedAt).getTime())
+    ? new Date(blog.publishedAt).toISOString()
+    : undefined;
+  const modifiedIso = blog.updatedAt && !Number.isNaN(new Date(blog.updatedAt).getTime())
+    ? new Date(blog.updatedAt).toISOString()
+    : publishedIso;
+  const computedReadingTime =
+    blog.readingTime ||
+    Math.max(1, Math.round(String(blog.content || blog.excerpt || '').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length / 200));
+
+  const blogPostingSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    headline: blog.title,
+    description: seoDesc,
+    image: blog.ogImage || blog.coverImage || `${SITE_URL}/seo-banner.jpg`,
+    url: canonicalUrl,
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonicalUrl,
+    },
+    ...(publishedIso ? { datePublished: publishedIso } : {}),
+    ...(modifiedIso ? { dateModified: modifiedIso } : {}),
+    articleSection: blog.category,
+    keywords: blog.seoKeywords || blog.tags.join(', '),
+    author: {
+      '@type': 'Person',
+      name: blog.author,
+      ...(blog.authorUrl ? { url: blog.authorUrl } : {}),
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'EduFill',
+      url: SITE_URL,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${SITE_URL}/logo.png`,
+      },
+    },
+    inLanguage: 'en-IN',
+  };
+
+  const faqSchema = blog.faqItems.length > 0
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: blog.faqItems.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
+          },
+        })),
+      }
+    : null;
+
+  const schemas = [blogPostingSchema, ...(faqSchema ? [faqSchema] : [])];
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-emerald-200 overflow-x-hidden">
       <SEO
-        title={`${blog.title} | EduFill Insights`}
-        description={blog.excerpt}
+        title={seoTitle}
+        description={seoDesc}
         keywords={blog.seoKeywords}
         url={`/blog/${blog.slug}`}
+        canonical={canonicalUrl}
+        image={blog.ogImage || blog.coverImage || `${SITE_URL}/seo-banner.jpg`}
+        imageAlt={blog.coverImageAlt || blog.title}
+        type="article"
+        noindex={blog.noIndex}
+        author={blog.author}
+        publishedTime={publishedIso}
+        modifiedTime={modifiedIso}
+        section={blog.category}
+        tags={blog.tags}
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Blogs', url: '/blogs' },
+          { name: blog.title, url: `/blog/${blog.slug}` },
+        ]}
+        schema={schemas}
       />
 
-      <div className="bg-white border-b border-gray-200 pt-8 pb-12 md:pt-12 md:pb-16 w-full">
+      <div className="bg-white border-b border-gray-200 pt-6 pb-8 md:pt-12 md:pb-16 w-full">
         <div className="max-w-7xl mx-auto px-4 md:px-8">
+          <nav aria-label="Breadcrumb" className="mb-3 sm:mb-4 text-xs font-bold text-gray-400 flex items-center flex-wrap gap-2">
+            <Link to="/" className="hover:text-emerald-600 transition-colors">Home</Link>
+            <span aria-hidden="true">/</span>
+            <Link to="/blogs" className="hover:text-emerald-600 transition-colors">Blogs</Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-gray-600 truncate max-w-[200px] sm:max-w-md" aria-current="page">{blog.title}</span>
+          </nav>
+
           <Link
             to="/blogs"
-            className="inline-flex items-center gap-2 text-gray-400 hover:text-emerald-600 font-bold mb-6 transition-colors text-sm"
+            className="inline-flex items-center gap-2 text-gray-400 hover:text-emerald-600 font-bold mb-4 sm:mb-6 transition-colors text-xs sm:text-sm"
           >
             <ArrowLeft size={16} /> Back to All Articles
           </Link>
 
           <div className="max-w-4xl">
-            <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 font-bold text-[10px] md:text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-4 md:mb-6 border border-emerald-100">
+            <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 font-bold text-[10px] md:text-xs uppercase tracking-widest px-3 py-1.5 rounded-full mb-3.5 sm:mb-6 border border-emerald-100">
               {blog.category}
             </div>
 
-            <h1 className="text-3xl md:text-4xl lg:text-5xl font-black text-gray-900 leading-[1.2] mb-6 tracking-tight break-words">
+            <h1 className="text-2xl min-[380px]:text-3xl md:text-4xl lg:text-5xl font-black text-gray-900 leading-[1.2] mb-4 sm:mb-6 tracking-tight break-words">
               {blog.title}
             </h1>
 
             <div className="flex flex-wrap items-center gap-4 md:gap-6 text-xs md:text-sm font-bold text-gray-500">
-              <span className="flex items-center gap-1.5">
-                <Calendar size={16} className="text-emerald-500" /> {formatDate(blog.createdAt)}
-              </span>
+              <time dateTime={publishedIso} className="flex items-center gap-1.5">
+                <Calendar size={16} className="text-emerald-500" /> {formatDate(blog.publishedAt || blog.createdAt)}
+              </time>
               <span className="flex items-center gap-1.5">
                 <User size={16} className="text-emerald-500" /> {blog.author}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Clock size={16} className="text-emerald-500" /> {computedReadingTime} min read
               </span>
             </div>
           </div>
@@ -259,7 +392,7 @@ export default function BlogPost() {
         <div className="lg:col-span-2 min-w-0 w-full overflow-hidden">
           {blog.coverImage && (
             <div className="w-full h-[250px] md:h-[400px] rounded-3xl overflow-hidden mb-10 shadow-sm border border-gray-100 bg-gray-100">
-              <BlogImage src={blog.coverImage} alt={blog.title} className="w-full h-full object-cover" />
+              <BlogImage src={blog.coverImage} alt={blog.coverImageAlt || blog.title} className="w-full h-full object-cover" />
             </div>
           )}
 
@@ -274,6 +407,7 @@ export default function BlogPost() {
               [&_blockquote]:border-l-4 [&_blockquote]:border-emerald-500 [&_blockquote]:pl-5 [&_blockquote]:py-2 [&_blockquote]:my-6 [&_blockquote]:bg-emerald-50 [&_blockquote]:rounded-r-xl
               [&_strong]:text-gray-900 [&_a]:text-emerald-600 [&_a]:font-bold hover:[&_a]:underline [&_a]:break-words
               [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-6 [&_img]:border [&_img]:border-gray-100
+              [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto [&_pre]:overflow-x-auto [&_pre]:rounded-xl [&_pre]:p-4
               [&_iframe]:max-w-full [&_iframe]:w-full [&_iframe]:rounded-xl [&_iframe]:my-6"
               style={{ overflowWrap: 'anywhere' }}
               dangerouslySetInnerHTML={{ __html: safeContent }}
@@ -282,6 +416,26 @@ export default function BlogPost() {
             <div className="bg-white border border-gray-200 rounded-3xl p-8 text-center text-gray-500 font-bold">
               Content will be available soon.
             </div>
+          )}
+
+          {blog.faqItems.length > 0 && (
+            <section className="mt-12 bg-white border border-gray-200 rounded-3xl p-6 md:p-8 shadow-sm">
+              <h2 className="text-xl md:text-2xl font-black text-gray-900 mb-5">
+                Frequently Asked Questions
+              </h2>
+              <div className="space-y-4">
+                {blog.faqItems.map((item, idx) => (
+                  <div key={idx} className="border border-gray-100 rounded-2xl p-4 bg-gray-50/60">
+                    <h3 className="text-sm md:text-base font-black text-gray-900 mb-1.5">
+                      {item.question}
+                    </h3>
+                    <p className="text-sm text-gray-600 font-medium leading-relaxed">
+                      {item.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {blog.seoKeywords && (

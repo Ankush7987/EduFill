@@ -2,9 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   BookOpen,
+  Calendar,
   Camera,
   ChevronDown,
+  ClipboardCheck,
+  FilePlus,
   FileText,
+  GraduationCap,
+  Headphones,
   HelpCircle,
   Home,
   UserRound,
@@ -13,6 +18,7 @@ import {
   MessageSquare,
   ShieldCheck,
   Sparkles,
+  Tent,
   X,
   Zap,
   MapPin // 🚀 ADDED: MapPin icon for Offline Camp
@@ -55,46 +61,78 @@ export default function Header({ currentUser, onOpenFeedback }) {
   const isToolsActive = isActivePath('/tools');
   const isExpertActive = isActivePath('/live-connect');
   const isVaultActive = isActivePath('/vault');
+  const isExamsActive = isActivePath('/exams') || isActivePath('/exam');
 
   return (
     <>
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-[75] lg:hidden">
-          <div className="absolute inset-0 bg-black/50" onClick={closeMobileMenu} />
-          <aside className="absolute right-0 top-0 h-full w-[88%] max-w-sm bg-white shadow-2xl p-5 overflow-y-auto">
-            <div className="flex items-center justify-between mb-6">
-              <Link to="/" onClick={closeMobileMenu} className="flex items-center gap-2">
+        <div className="fixed inset-0 z-[110] lg:hidden">
+          <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-xs" onClick={closeMobileMenu} />
+          <aside
+            aria-label="Mobile navigation"
+            className="absolute right-0 top-0 h-full w-[88%] max-w-sm bg-white shadow-2xl p-5 pb-8 overflow-y-auto flex flex-col"
+          >
+            <div className="flex items-center justify-between mb-5 pb-4 border-b border-gray-100">
+              <Link to="/" onClick={closeMobileMenu} className="flex items-center gap-2.5">
                 <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-9 w-auto" />
                 <span className="text-xl font-black text-gray-900">
                   Edu<span className="text-emerald-600">Fill</span>
                 </span>
               </Link>
-              <button onClick={closeMobileMenu} className="p-2 rounded-full bg-gray-100" aria-label="Close menu">
+              <button
+                type="button"
+                onClick={closeMobileMenu}
+                className="w-10 h-10 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700"
+                aria-label="Close menu"
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="rounded-3xl bg-gradient-to-br from-emerald-50 to-blue-50 border border-emerald-100 p-4 mb-5">
-              <p className="text-xs font-black text-emerald-700 uppercase tracking-widest mb-1">Secure Student Platform</p>
-              <p className="text-sm font-bold text-gray-800 leading-relaxed">
-                Fill forms online with privacy-first expert support.
+            <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-blue-50 border border-emerald-100 p-3.5 mb-5">
+              <p className="text-[11px] font-black text-emerald-700 uppercase tracking-widest mb-1">Privacy-First Platform</p>
+              <p className="text-xs font-bold text-gray-800 leading-relaxed">
+                Exam form filling, college predictor, mock tests &amp; student tools in one place.
               </p>
             </div>
 
-            <div className="space-y-2.5">
+            <p className="px-1 text-[11px] font-black uppercase tracking-widest text-gray-400 mb-2">Explore</p>
+            <div className="space-y-1.5 mb-5">
               <MobileNavLink to="/" active={isActivePath('/', true)} onClick={closeMobileMenu} icon={<Home size={18} />} label="Home" />
-              <MobileNavLink to="/blogs" active={isActivePath('/blogs')} onClick={closeMobileMenu} icon={<FileText size={18} />} label="Blogs" />
-              <MobileNavLink to="/exams" active={isActivePath('/exams') || isActivePath('/exam')} onClick={closeMobileMenu} icon={<Sparkles size={18} />} label="Latest Exams" />
-              
-              {/* 🚀 ADDED: Offline Camp Link for Mobile Menu */}
+              <MobileNavLink to="/live-connect" active={isExpertActive} onClick={closeMobileMenu} icon={<Headphones size={18} />} label="Live Form Expert" />
+              <MobileNavLink to="/exams" active={isExamsActive} onClick={closeMobileMenu} icon={<Sparkles size={18} />} label="Latest Exams & Jobs" />
+              <MobileNavLink to="/college-predictor" active={isActivePath('/college-predictor')} onClick={closeMobileMenu} icon={<GraduationCap size={18} />} label="College Predictor" />
+              <MobileNavLink to="/mock-test" active={isActivePath('/mock-test')} onClick={closeMobileMenu} icon={<ClipboardCheck size={18} />} label="Live PYQ Mock Tests" />
+              <MobileNavLink to="/book-slot" active={isActivePath('/book-slot')} onClick={closeMobileMenu} icon={<Calendar size={18} />} label="Book Your Slot" />
               <MobileNavLink to="/offline-camp" active={isActivePath('/offline-camp')} onClick={closeMobileMenu} icon={<MapPin size={18} />} label="Offline Camp" />
-              
-              <MobileNavLink to="/tools" active={isToolsActive} onClick={closeMobileMenu} icon={<Zap size={18} />} label="Tools" />
+              <MobileNavLink to="/campus-drive" active={isActivePath('/campus-drive')} onClick={closeMobileMenu} icon={<Tent size={18} />} label="Campus Drive (Institutes)" />
+              <MobileNavLink to="/blogs" active={isActivePath('/blogs') || isActivePath('/blog')} onClick={closeMobileMenu} icon={<FileText size={18} />} label="Blogs & Guides" />
+            </div>
 
-              <a href="https://wa.me/919752519051" target="_blank" rel="noreferrer" className="flex items-center gap-3 p-4 rounded-2xl bg-gray-50 font-bold text-gray-700">
-                <HelpCircle size={18} className="text-gray-400" /> Support
+            <p className="px-1 text-[11px] font-black uppercase tracking-widest text-gray-400 mb-2">Free Student Tools</p>
+            <div className="grid grid-cols-2 gap-2 mb-5">
+              <Link to="/tools" onClick={closeMobileMenu} className="col-span-2 flex items-center justify-between p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-xs font-black text-emerald-800">
+                <span className="flex items-center gap-2"><Zap size={15} /> All Document Tools</span>
+                <span>Open →</span>
+              </Link>
+              <Link to="/tools/photo-date" onClick={closeMobileMenu} className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-bold text-gray-700">
+                <Camera size={15} className="text-blue-600 shrink-0" /> Photo &amp; Date
+              </Link>
+              <Link to="/tools/resizer" onClick={closeMobileMenu} className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-bold text-gray-700">
+                <Maximize size={15} className="text-emerald-600 shrink-0" /> Photo Resizer
+              </Link>
+              <Link to="/tools/pdf-maker" onClick={closeMobileMenu} className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-bold text-gray-700">
+                <FilePlus size={15} className="text-rose-600 shrink-0" /> Image to PDF
+              </Link>
+              <Link to="/tools/pdf-compressor" onClick={closeMobileMenu} className="flex items-center gap-2 p-3 rounded-xl bg-gray-50 border border-gray-100 text-xs font-bold text-gray-700">
+                <FileText size={15} className="text-amber-600 shrink-0" /> PDF Compress
+              </Link>
+            </div>
+
+            <div className="space-y-1.5 mb-5">
+              <a href="https://wa.me/919752519051" target="_blank" rel="noreferrer" className="flex items-center gap-3 p-3.5 rounded-2xl bg-gray-50 font-bold text-sm text-gray-700">
+                <HelpCircle size={18} className="text-emerald-600" /> WhatsApp Support
               </a>
-
               <MobileNavLink
                 to="/feedback"
                 active={isActivePath('/feedback')}
@@ -105,11 +143,12 @@ export default function Header({ currentUser, onOpenFeedback }) {
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 closeMobileMenu();
                 navigate('/vault');
               }}
-              className={`mt-6 w-full text-sm font-black py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 shadow-md transition-colors ${
+              className={`mt-auto w-full text-sm font-black py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 shadow-md transition-colors ${
                 isVaultActive
                   ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-500'
                   : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
@@ -201,24 +240,26 @@ export default function Header({ currentUser, onOpenFeedback }) {
       </header>
 
       {/* Mobile bottom quick actions for student-first UX */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 backdrop-blur-xl border-t border-gray-100 px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_25px_rgba(15,23,42,0.08)]">
-        <div className="grid grid-cols-4 gap-2 max-w-md mx-auto">
-          <BottomTab to="/" active={isActivePath('/', true)} icon={<Home size={17} />} label="Home" />
-          <BottomTab to="/exams" active={isActivePath('/exams') || isActivePath('/exam')} icon={<Sparkles size={17} />} label="Exams" />
+      <nav aria-label="Mobile quick actions" className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 backdrop-blur-xl border-t border-gray-200/80 px-2 py-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] shadow-[0_-8px_25px_rgba(15,23,42,0.08)]">
+        <div className="grid grid-cols-5 gap-1.5 max-w-lg mx-auto">
+          <BottomTab to="/" active={isActivePath('/', true)} icon={<Home size={16} />} label="Home" />
+          <BottomTab to="/exams" active={isExamsActive} icon={<Sparkles size={16} />} label="Exams" />
           <button
+            type="button"
             onClick={() => navigate('/live-connect')}
-            className={`rounded-2xl py-2 flex flex-col items-center justify-center gap-1 text-[10px] font-black shadow-md transition-all ${
+            className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-black shadow-md transition-all active:scale-95 ${
               isExpertActive
                 ? 'bg-emerald-50 text-emerald-700 border-2 border-emerald-500'
                 : 'bg-emerald-600 text-white'
             }`}
           >
-            <ShieldCheck size={17} />
+            <Headphones size={16} />
             Expert
           </button>
-          <BottomTab to="/feedback" active={isActivePath('/feedback')} icon={<MessageSquare size={17} />} label="Feedback" />
+          <BottomTab to="/tools" active={isToolsActive} icon={<Zap size={16} />} label="Tools" />
+          <BottomTab to="/vault" active={isVaultActive} icon={<ShieldCheck size={16} />} label="Vault" />
         </div>
-      </div>
+      </nav>
     </>
   );
 }
@@ -228,15 +269,15 @@ function MobileNavLink({ to, onClick, icon, label, active = false }) {
     <Link
       to={to}
       onClick={onClick}
-      className={`relative flex items-center gap-3 p-4 rounded-2xl font-bold transition-colors ${
+      className={`relative flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-bold transition-colors ${
         active
           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-          : 'bg-gray-50 text-gray-700 border border-transparent'
+          : 'bg-gray-50/90 text-gray-700 border border-transparent hover:bg-gray-100'
       }`}
     >
       <span className={active ? 'text-emerald-600' : 'text-gray-500'}>{icon}</span>
-      <span>{label}</span>
-      {active && <span className="ml-auto h-2 w-2 rounded-full bg-emerald-500" />}
+      <span className="truncate">{label}</span>
+      {active && <span className="ml-auto h-2 w-2 rounded-full bg-emerald-500 shrink-0" />}
     </Link>
   );
 }
@@ -245,15 +286,14 @@ function BottomTab({ to, icon, label, active = false }) {
   return (
     <Link
       to={to}
-      className={`rounded-2xl py-2 flex flex-col items-center justify-center gap-1 text-[10px] font-black border transition-all ${
+      className={`rounded-xl py-1.5 px-1 flex flex-col items-center justify-center gap-0.5 text-[10px] font-black border transition-all active:scale-95 ${
         active
           ? 'bg-emerald-50 text-emerald-700 border-emerald-500 shadow-sm'
-          : 'bg-gray-50 text-gray-700 border-gray-100'
+          : 'bg-gray-50/70 text-gray-700 border-transparent hover:bg-gray-100'
       }`}
     >
       {icon}
-      {label}
-      {active && <span className="h-1 w-5 rounded-full bg-emerald-500" />}
+      <span className="truncate">{label}</span>
     </Link>
   );
 }

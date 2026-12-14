@@ -87,9 +87,9 @@ export default function Chatbot() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 md:bottom-6 md:right-6 z-[9999]">
+    <div className="fixed bottom-20 right-3 md:bottom-6 md:right-6 z-[9999]">
       {isOpen && (
-        <div className="bg-white w-[320px] md:w-[350px] h-[450px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-gray-200 mb-4 animate-in slide-in-from-bottom-5">
+        <div className="bg-white w-[calc(100vw-1.5rem)] max-w-[360px] h-[68vh] max-h-[460px] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-gray-200 mb-3 animate-in slide-in-from-bottom-5">
           <div className="bg-gradient-to-r from-emerald-500 to-teal-600 p-4 flex justify-between items-center text-white shadow-md">
             <div className="flex items-center gap-2">
               <div className="bg-white text-emerald-600 p-1.5 rounded-full"><Bot size={20} /></div>

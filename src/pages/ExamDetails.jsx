@@ -161,9 +161,15 @@ function LoadingScreen() {
   );
 }
 
-function NotFoundScreen() {
+function NotFoundScreen({ examKey = '' }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 text-center">
+      <SEO
+        title="Exam Not Found | EduFill"
+        description="The requested exam update could not be found or has expired."
+        url={examKey ? `/exam/${examKey}` : '/exams'}
+        noindex={true}
+      />
       <h1 className="text-2xl font-black text-gray-900">Exam Not Found</h1>
       <p className="mt-2 max-w-md text-sm font-semibold text-gray-500">
         Ye job update available nahi hai ya URL galat hai.
@@ -249,17 +255,21 @@ export default function ExamDetails() {
   const instructions = useMemo(() => splitRows(exam?.importantInstructions), [exam?.importantInstructions]);
 
   if (status === 'loading') return <LoadingScreen />;
-  if (status === 'not-found' || !exam) return <NotFoundScreen />;
+  if (status === 'not-found' || !exam) return <NotFoundScreen examKey={examKey} />;
 
   const cleanSlug = exam.slug || examKey || exam._id || '';
-  const pageUrl = exam.canonicalUrl || `${SITE_URL}/exam/${cleanSlug}`;
+  const rawCanonical = exam.canonicalUrl || '';
+  const pageUrl =
+    rawCanonical && rawCanonical.includes('edufills.com/exam/')
+      ? rawCanonical
+      : `${SITE_URL}/exam/${cleanSlug}`;
   const seoTitle = exam.seoTitle || `${exam.title} | EduFill`;
   const description =
     exam.metaDescription ||
     exam.shortInfo ||
     `Check ${exam.title} important dates, application fee, age limit, vacancies and eligibility.`;
 
-  const schema = {
+  const jobSchema = {
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
     title: safeValue(exam.title, 'EduFill Exam Update'),
@@ -267,15 +277,46 @@ export default function ExamDetails() {
     hiringOrganization: {
       '@type': 'Organization',
       name: exam.department || 'EduFill',
+      ...(isSafeExternalUrl(exam.officialWebsite || exam.officialLink)
+        ? { sameAs: exam.officialWebsite || exam.officialLink }
+        : {}),
     },
     datePosted: exam.postDate || exam.createdAt,
-    validThrough: exam.lastDate,
+    ...(exam.lastDate ? { validThrough: exam.lastDate } : {}),
     employmentType: 'FULL_TIME',
     url: pageUrl,
+    jobLocation: {
+      '@type': 'Place',
+      address: {
+        '@type': 'PostalAddress',
+        addressCountry: 'IN',
+      },
+    },
     applicantLocationRequirements: {
       '@type': 'Country',
       name: 'India',
     },
+  };
+
+  const eventSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'EducationEvent',
+    name: safeValue(exam.title, 'EduFill Exam Update'),
+    description,
+    organizer: {
+      '@type': 'Organization',
+      name: exam.department || 'EduFill',
+      url: isSafeExternalUrl(exam.officialWebsite || exam.officialLink)
+        ? exam.officialWebsite || exam.officialLink
+        : SITE_URL,
+    },
+    eventStatus:
+      exam.status === 'Expired'
+        ? 'https://schema.org/EventCancelled'
+        : 'https://schema.org/EventScheduled',
+    startDate: exam.startDate || exam.postDate || exam.createdAt,
+    ...(exam.lastDate ? { endDate: exam.lastDate } : {}),
+    url: pageUrl,
   };
 
   const links = [
@@ -293,16 +334,33 @@ export default function ExamDetails() {
         keywords={exam.keywords}
         url={`/exam/${cleanSlug}`}
         canonical={pageUrl}
-        image={exam.ogImage || 'https://edufills.com/seo-banner.jpg'}
+        image={exam.ogImage || `${SITE_URL}/seo-banner.jpg`}
+        imageAlt={exam.title}
         type="article"
-        robots={exam.robots || 'index, follow'}
-        schema={schema}
+        publishedTime={exam.postDate || exam.createdAt}
+        modifiedTime={exam.updatedAt || exam.postDate || exam.createdAt}
+        section={exam.category || 'Exam Alert'}
+        robots={exam.robots || 'index, follow, max-image-preview:large, max-snippet:-1'}
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Latest Exams', url: '/exams' },
+          { name: exam.title, url: `/exam/${cleanSlug}` },
+        ]}
+        schema={[jobSchema, eventSchema]}
       />
 
-      <header className="relative overflow-hidden bg-gray-950 pb-20 pt-10 text-white">
+      <header className="relative overflow-hidden bg-gray-950 pb-14 sm:pb-20 pt-6 sm:pt-10 text-white">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.18),transparent_30%),radial-gradient(circle_at_bottom_left,rgba(59,130,246,0.15),transparent_25%)]" />
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 md:px-8">
+          <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-xs font-bold text-gray-400">
+            <Link to="/" className="hover:text-emerald-300 transition-colors">Home</Link>
+            <span aria-hidden="true">/</span>
+            <Link to="/exams" className="hover:text-emerald-300 transition-colors">Latest Exams</Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-gray-200 truncate max-w-xs sm:max-w-md" aria-current="page">{exam.title}</span>
+          </nav>
+
           <Link
             to="/exams"
             className="mb-8 inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2.5 text-sm font-bold text-gray-300 hover:bg-white/10 hover:text-white"
@@ -319,7 +377,7 @@ export default function ExamDetails() {
             </span>
           </div>
 
-          <h1 className="mb-4 max-w-5xl text-3xl font-black leading-tight text-white md:text-4xl lg:text-5xl">
+          <h1 className="mb-3 sm:mb-4 max-w-5xl text-2xl sm:text-3xl font-black leading-tight text-white md:text-4xl lg:text-5xl">
             {exam.title}
           </h1>
 

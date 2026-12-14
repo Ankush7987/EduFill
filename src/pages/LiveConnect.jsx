@@ -715,11 +715,24 @@ export default function LiveConnect() {
   const canAccessLiveConnect = Boolean(user && isProfileComplete && !isEmailPasswordUnverified(user));
 
   return (
-    <div className="min-h-screen bg-[#F7FAFC] flex flex-col font-sans relative overflow-x-hidden selection:bg-emerald-200/70 pb-20 lg:pb-0">
+    <div className="min-h-screen bg-[#F7FAFC] flex flex-col font-sans relative overflow-x-clip selection:bg-emerald-200/70 pb-12 lg:pb-0">
       <SEO
-        title="Live Form Expert | EduFill Secure Online Form Filling"
-        description="Connect with EduFill verified live form experts for NEET, JEE, CUET and college form filling with secure in-app chat and document support."
+        title="Live Form Expert | Privacy-First Online Form Filling | EduFill"
+        description="Connect instantly with EduFill verified live form experts for NEET, JEE, CUET & college admission form filling with encrypted in-app chat, OTP safety, and document support."
+        keywords="live form expert, online form filling expert, NEET form filling help, JEE form expert, privacy-first form filling, EduFill"
         url="/live-connect"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Live Form Expert', url: '/live-connect' },
+        ]}
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: 'EduFill Live Form Expert',
+          serviceType: 'Privacy-First Live Online Form Filling Assistance',
+          areaServed: 'India',
+          provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+        }}
       />
 
       {/* Upload Modal */}
@@ -803,37 +816,37 @@ export default function LiveConnect() {
       <div className="pointer-events-none hidden sm:block absolute top-20 right-0 h-80 w-80 rounded-full bg-blue-100/80 blur-3xl" />
       <div className="pointer-events-none hidden sm:block absolute bottom-0 left-1/2 h-96 w-96 rounded-full bg-cyan-100/60 blur-3xl" />
 
-      <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 py-5 sm:py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-[1fr_480px] gap-5 sm:gap-8 lg:gap-12 items-start lg:items-center">
+      <main className="relative z-10 flex-1 max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-8 lg:py-12 grid grid-cols-1 lg:grid-cols-[1fr_480px] gap-4 sm:gap-8 lg:gap-12 items-start lg:items-center">
         {/* Left Side */}
         <section className="text-center lg:text-left">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 sm:px-4 py-1.5 sm:py-2 text-[9px] sm:text-xs font-black uppercase tracking-widest text-emerald-700 shadow-sm mb-4 sm:mb-5">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 sm:px-4 py-1.5 sm:py-2 text-[10px] sm:text-xs font-black uppercase tracking-widest text-emerald-700 shadow-sm mb-3 sm:mb-5">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
             Privacy-first live form service
           </div>
 
-          <h1 className="text-[2rem] min-[380px]:text-[2.35rem] sm:text-5xl lg:text-[4.25rem] font-black text-gray-950 leading-[1.05] tracking-tight mb-4 sm:mb-5">
+          <h1 className="text-[1.85rem] min-[380px]:text-[2.2rem] sm:text-5xl lg:text-[4.25rem] font-black text-gray-950 leading-[1.06] tracking-tight mb-3 sm:mb-5">
             Hire an EduFill <br />
             <span className="text-emerald-600">Live Expert</span> for your form.
           </h1>
 
-          <p className="text-xs min-[380px]:text-sm sm:text-lg text-gray-600 font-semibold leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-5 sm:mb-7">
+          <p className="text-xs min-[380px]:text-sm sm:text-lg text-gray-600 font-semibold leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-4 sm:mb-7">
             Expert aapka form fill karega, aap secure in-app chat se details/OTP share kar sakte ho.
             Mobile number expert ko visible nahi hota.
           </p>
 
-          <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-3xl mx-auto lg:mx-0 mb-5 sm:mb-7">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-3xl mx-auto lg:mx-0 mb-2 sm:mb-7">
             {TRUST_POINTS.map((item) => (
-              <div key={item.title} className="rounded-2xl border border-gray-100 bg-white p-3 sm:p-4 shadow-sm text-left">
-                <div className="mb-2 sm:mb-3 flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600">
+              <div key={item.title} className="rounded-xl sm:rounded-2xl border border-gray-100 bg-white p-2.5 sm:p-4 shadow-sm text-center sm:text-left">
+                <div className="mb-1.5 sm:mb-3 mx-auto sm:mx-0 flex h-8 w-8 sm:h-11 sm:w-11 items-center justify-center rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600">
                   {item.icon}
                 </div>
-                <h3 className="text-[10px] sm:text-sm font-black text-gray-950 leading-tight">{item.title}</h3>
-                <p className="hidden min-[430px]:block mt-1 text-[10px] sm:text-xs font-semibold leading-relaxed text-gray-500">{item.desc}</p>
+                <h3 className="text-[11px] sm:text-sm font-black text-gray-950 leading-tight">{item.title}</h3>
+                <p className="hidden sm:block mt-1 text-xs font-semibold leading-relaxed text-gray-500">{item.desc}</p>
               </div>
             ))}
           </div>
 
-          <div className="rounded-[1.25rem] sm:rounded-[1.5rem] border border-emerald-100 bg-white/80 p-3 sm:p-5 shadow-sm max-w-2xl mx-auto lg:mx-0">
+          <div className="hidden sm:block rounded-[1.25rem] sm:rounded-[1.5rem] border border-emerald-100 bg-white/80 p-3 sm:p-5 shadow-sm max-w-2xl mx-auto lg:mx-0">
             <div className="grid grid-cols-1 min-[430px]:grid-cols-3 gap-2 sm:gap-3 text-left">
               <MiniInfo icon={<Lock size={17} />} title="No Number Sharing" text="Private communication" />
               <MiniInfo icon={<CloudUpload size={17} />} title="Vault Upload" text="Docs reuse anytime" />

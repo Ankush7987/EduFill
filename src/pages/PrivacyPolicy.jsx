@@ -1,27 +1,21 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-
-const SITE_URL = 'https://edufills.com';
+import SEO from '../components/SEO';
 
 export default function PrivacyPolicy() {
-  const pageUrl = `${SITE_URL}/privacy-policy`;
-
   return (
     <>
-      <Helmet>
-        <title>Privacy Policy | EduFill</title>
-        <meta
-          name="description"
-          content="Read EduFill's Privacy Policy to understand how we collect, use, store, and protect student information and uploaded documents."
-        />
-        <meta
-          name="keywords"
-          content="EduFill privacy policy, data security, document safety, student data protection, admission form privacy"
-        />
-        <link rel="canonical" href={pageUrl} />
-      </Helmet>
+      <SEO
+        title="Privacy Policy | EduFill"
+        description="Read EduFill's Privacy Policy to understand how we collect, use, store, and protect student information and uploaded documents."
+        keywords="EduFill privacy policy, data security, document safety, student data protection, admission form privacy"
+        url="/privacy-policy"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Privacy Policy', url: '/privacy-policy' },
+        ]}
+      />
 
       <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-4xl mx-auto mb-6">

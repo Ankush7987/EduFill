@@ -2,11 +2,51 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "https://aapka-backend-url.onrender.com/sitemap.xml" 
+      "destination": "https://edufill-server.onrender.com/sitemap.xml"
+    },
+    {
+      "source": "/blog/:slug",
+      "destination": "/api/seo-page?type=blog&slug=:slug"
+    },
+    {
+      "source": "/exam/:slug",
+      "destination": "/api/seo-page?type=exam&slug=:slug"
     },
     {
       "source": "/(.*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/admin",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/admin/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/agent",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/admin-secret-panel",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
     }
   ]
 }

@@ -2,9 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+}
+
 /* Markdown Tables and Text Styling */
 .markdown-body {
   width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .markdown-body p:last-child {
@@ -13,24 +26,33 @@
 
 .markdown-body table {
   width: 100%;
+  min-width: 420px;
   border-collapse: collapse;
   margin: 1rem 0;
   font-size: 0.95rem;
 }
 
 .markdown-body th, .markdown-body td {
-  border: 1px solid #e5e7eb; 
-  padding: 0.5rem 1rem;
+  border: 1px solid #e5e7eb;
+  padding: 0.5rem 0.85rem;
   text-align: left;
 }
 
 .markdown-body th {
-  background-color: #f9fafb; 
+  background-color: #f9fafb;
   font-weight: 800;
-  color: #374151; 
+  color: #374151;
 }
 
 .markdown-body strong {
   font-weight: 800;
   color: #111827;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

@@ -377,9 +377,14 @@ export default function Feedback() {
   return (
     <div className="min-h-screen bg-[#fafcfb] flex flex-col font-sans selection:bg-emerald-200 pb-20 lg:pb-0">
       <SEO
-        title="Feedback | EduFill"
-        description="Help us improve EduFill by sharing your feedback, reporting bugs, or suggesting new features."
+        title="Feedback & Feature Suggestions | EduFill"
+        description="Help us improve EduFill by sharing your review, reporting bugs, or suggesting new student tools and exam updates."
+        keywords="EduFill feedback, EduFill review, report bug, student suggestions"
         url="/feedback"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Feedback', url: '/feedback' },
+        ]}
       />
 
       <Header currentUser={null} onOpenFeedback={() => {}} />

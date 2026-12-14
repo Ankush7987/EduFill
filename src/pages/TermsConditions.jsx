@@ -1,27 +1,21 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
-
-const SITE_URL = 'https://edufills.com';
+import SEO from '../components/SEO';
 
 export default function TermsConditions() {
-  const pageUrl = `${SITE_URL}/terms-and-conditions`;
-
   return (
     <>
-      <Helmet>
-        <title>Terms & Conditions | EduFill</title>
-        <meta
-          name="description"
-          content="Read EduFill's Terms and Conditions for online form filling, student support, mock tests, and related services."
-        />
-        <meta
-          name="keywords"
-          content="EduFill terms and conditions, terms of service, online form filling terms, user agreement, EduFill policy"
-        />
-        <link rel="canonical" href={pageUrl} />
-      </Helmet>
+      <SEO
+        title="Terms & Conditions | EduFill"
+        description="Read EduFill's Terms and Conditions for online form filling, student support, mock tests, and related services."
+        keywords="EduFill terms and conditions, terms of service, online form filling terms, user agreement, EduFill policy"
+        url="/terms-and-conditions"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Terms & Conditions', url: '/terms-and-conditions' },
+        ]}
+      />
 
       <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-4xl mx-auto mb-6">

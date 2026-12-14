@@ -353,10 +353,22 @@ export default function BookSlot() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900 selection:bg-emerald-200">
       <SEO
-        title="Book Your Slot | EduFill"
-        description="Book an EduFill expert slot for exam form filling, admission forms, photo/signature support and document help."
-        keywords="EduFill slot booking, exam form filling slot, NEET form help, JEE form help, admission form support"
+        title="Book Your Slot | Online & Camp Form Filling Support | EduFill"
+        description="Book an EduFill expert time slot for NEET, JEE, CUET & college admission form filling, photo/signature formatting, and document verification without waiting in queues."
+        keywords="EduFill slot booking, exam form filling slot, NEET form help, JEE form help, CUET form booking, admission form support"
         url="/book-slot"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Book Your Slot', url: '/book-slot' },
+        ]}
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: 'EduFill Expert Form Filling Slot Booking',
+          serviceType: 'Exam & Admission Form Filling Support',
+          areaServed: 'India',
+          provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+        }}
       />
 
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200 shadow-sm">
@@ -364,9 +376,9 @@ export default function BookSlot() {
           <button type="button" onClick={() => navigate('/')} className="flex items-center gap-3 text-left">
             <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-10 w-auto object-contain" />
             <div className="hidden sm:block">
-              <h1 className="text-2xl font-black tracking-tight leading-none">
+              <span className="block text-2xl font-black tracking-tight leading-none">
                 Edu<span className="text-emerald-600">Fill</span>
-              </h1>
+              </span>
               <p className="text-[11px] text-slate-500 font-bold mt-1">Fill Today, Achieve Tomorrow</p>
             </div>
           </button>
@@ -407,19 +419,19 @@ export default function BookSlot() {
         <div className="absolute right-0 top-0 w-[500px] h-[300px] bg-teal-200/30 rounded-bl-[160px] blur-2xl" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_2px_2px,rgba(16,185,129,0.16)_1px,transparent_0)] [background-size:26px_26px] opacity-40" />
 
-        <div className="relative max-w-[1400px] mx-auto px-4 md:px-8 pt-10 md:pt-14 pb-14">
-          <div className="grid lg:grid-cols-[1fr_380px] gap-8 items-center">
+        <div className="relative max-w-[1400px] mx-auto px-4 md:px-8 pt-7 sm:pt-10 md:pt-14 pb-10 sm:pb-14">
+          <div className="grid lg:grid-cols-[1fr_380px] gap-6 sm:gap-8 items-center">
             <div className="max-w-3xl">
-              <div className="flex items-center gap-3 mb-5">
-                <div className="w-2 h-16 bg-emerald-600 rounded-full" />
+              <div className="flex items-center gap-3 mb-3 sm:mb-5">
+                <div className="w-1.5 sm:w-2 h-12 sm:h-16 bg-emerald-600 rounded-full" />
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-700 mb-2">EduFill Slot Booking</p>
-                  <h2 className="text-4xl md:text-6xl font-black tracking-tight text-slate-950">
+                  <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.22em] text-emerald-700 mb-1 sm:mb-2">EduFill Slot Booking</p>
+                  <h1 className="text-3xl sm:text-4xl md:text-6xl font-black tracking-tight text-slate-950">
                     Book Your <span className="text-emerald-700">Slot</span>
-                  </h2>
+                  </h1>
                 </div>
               </div>
-              <p className="text-base md:text-lg text-slate-600 font-semibold leading-relaxed max-w-2xl">
+              <p className="text-sm sm:text-base md:text-lg text-slate-600 font-semibold leading-relaxed max-w-2xl">
                 Fill your details and choose an available time slot for expert form-filling support.
               </p>
             </div>
@@ -444,9 +456,9 @@ export default function BookSlot() {
         </div>
       </section>
 
-      <main className="max-w-[1400px] mx-auto px-4 md:px-8 -mt-8 pb-14 relative z-10">
+      <main className="max-w-[1400px] mx-auto px-3 sm:px-4 md:px-8 -mt-6 sm:-mt-8 pb-20 sm:pb-14 relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_420px] gap-6">
-          <form onSubmit={handleSubmit} className="bg-white rounded-[2rem] border border-slate-200 shadow-xl shadow-slate-200/70 p-5 md:p-8" noValidate>
+          <form onSubmit={handleSubmit} className="bg-white rounded-[1.5rem] sm:rounded-[2rem] border border-slate-200 shadow-xl shadow-slate-200/70 p-4 sm:p-6 md:p-8" noValidate>
             <div className="flex items-start gap-4 mb-8">
               <div className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                 <CalendarCheck size={28} />

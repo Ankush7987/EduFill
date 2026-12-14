@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
   ArrowRight,
@@ -142,72 +142,79 @@ export default function HeroSection() {
       <div className="hidden sm:block absolute top-20 right-10 w-72 h-72 rounded-full bg-emerald-100/60 blur-3xl" />
       <div className="hidden sm:block absolute bottom-0 left-1/2 w-96 h-96 rounded-full bg-blue-100/70 blur-3xl" />
 
-      <div className="relative max-w-[1400px] mx-auto px-4 md:px-8 pt-8 pb-10 sm:py-12 md:py-20 grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-14 items-start">
+      <div className="relative max-w-[1400px] mx-auto px-4 md:px-8 pt-6 pb-8 sm:py-12 md:py-20 grid grid-cols-1 lg:grid-cols-2 gap-7 lg:gap-14 items-start">
         
         {/* LEFT COLUMN: Main Content */}
-        <div className="text-center lg:text-left flex flex-col pt-2 lg:pt-6">
-          <div className="inline-flex mx-auto lg:mx-0 items-center gap-2 bg-emerald-50 text-emerald-700 font-black text-[9px] sm:text-[10px] md:text-xs uppercase tracking-widest px-3 sm:px-4 py-1.5 rounded-full mb-5 sm:mb-7 border border-emerald-100 w-max">
-            <Sparkles size={13} className="text-amber-500" /> India's Most Trusted Form Filling Platform
+        <div className="text-center lg:text-left flex flex-col pt-1 lg:pt-6">
+          <div className="inline-flex mx-auto lg:mx-0 items-center gap-2 bg-emerald-50 text-emerald-700 font-black text-[10px] sm:text-xs uppercase tracking-widest px-3.5 py-1.5 rounded-full mb-4 sm:mb-7 border border-emerald-100 w-max">
+            <Sparkles size={13} className="text-amber-500" /> India&apos;s Most Trusted Form Portal
           </div>
 
-          <h1 className="text-[2.15rem] min-[380px]:text-[2.45rem] sm:text-5xl md:text-6xl lg:text-[4.35rem] font-black text-gray-950 leading-[1.06] tracking-tight mb-4 sm:mb-6">
+          <h1 className="text-[1.95rem] min-[380px]:text-[2.3rem] sm:text-5xl md:text-6xl lg:text-[4.35rem] font-black text-gray-950 leading-[1.08] tracking-tight mb-3.5 sm:mb-6">
             Skip the Cyber Cafe Queue. <br />
             <span className="text-emerald-600">Fill Forms Online</span> with <br className="hidden xl:block" />
-            100% Safety & Privacy.
+            100% Safety &amp; Privacy.
           </h1>
 
-          <p className="text-gray-600 text-sm sm:text-base md:text-lg font-medium leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-6 sm:mb-8">
+          <p className="text-gray-600 text-sm sm:text-base md:text-lg font-medium leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-5 sm:mb-8">
             Your details are safe. Your number is private. Our verified experts fill forms for you, while you relax.
           </p>
 
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5 sm:gap-3 max-w-2xl mx-auto lg:mx-0 mb-6 sm:mb-8">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-2xl mx-auto lg:mx-0 mb-5 sm:mb-8">
             {[
-              { title: 'No Number Sharing', desc: 'Experts can’t see your number', icon: <PhoneOff size={16} /> },
-              { title: 'Secure Chat', desc: 'OTP inside app', icon: <ShieldCheck size={16} /> },
-              { title: 'Expert Verify', desc: 'Zero mistake support', icon: <UserCheck size={16} /> },
+              { title: 'No Number Share', desc: 'Number stays private', icon: <PhoneOff size={15} /> },
+              { title: 'Secure Chat', desc: 'OTP inside app', icon: <ShieldCheck size={15} /> },
+              { title: 'Expert Verify', desc: 'Zero mistake check', icon: <UserCheck size={15} /> },
             ].map((item) => (
-              <div key={item.title} className="bg-white/90 backdrop-blur-sm rounded-2xl border border-gray-100 shadow-sm p-3 sm:p-4 flex items-start gap-3 text-left">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <div key={item.title} className="bg-white/95 backdrop-blur-sm rounded-2xl border border-gray-100 shadow-sm p-2.5 sm:p-4 flex flex-col sm:flex-row items-center sm:items-start gap-1.5 sm:gap-3 text-center sm:text-left">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                   {item.icon}
                 </div>
-                <div>
-                  <h3 className="text-[11px] sm:text-xs font-black text-gray-900">{item.title}</h3>
-                  <p className="text-[9px] sm:text-[10px] text-gray-500 font-semibold leading-relaxed mt-1">{item.desc}</p>
+                <div className="min-w-0">
+                  <h3 className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight">{item.title}</h3>
+                  <p className="hidden sm:block text-[10px] text-gray-500 font-semibold leading-relaxed mt-1">{item.desc}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 sm:flex sm:flex-row sm:justify-center lg:justify-start">
+          <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-row sm:justify-center lg:justify-start">
             <button
+              type="button"
               onClick={() => navigate('/live-connect')}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 sm:py-4 px-6 sm:px-8 rounded-full shadow-lg flex items-center justify-center gap-2 text-sm sm:text-base transition-transform active:scale-95"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 sm:py-4 px-4 sm:px-8 rounded-full shadow-lg flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-base transition-transform active:scale-95"
             >
-              Hire Live Expert <ArrowRight size={18} />
+              Hire Live Expert <ArrowRight size={16} />
             </button>
             <button
+              type="button"
               onClick={() => document.querySelector('#how-it-works')?.scrollIntoView({ behavior: 'smooth' })}
-              className="bg-white border border-gray-200 text-gray-900 font-black py-3.5 sm:py-4 px-6 sm:px-8 rounded-full shadow-sm flex items-center justify-center gap-2 hover:bg-gray-50 text-sm sm:text-base transition-transform active:scale-95"
+              className="bg-white border border-gray-200 text-gray-900 font-black py-3.5 sm:py-4 px-4 sm:px-8 rounded-full shadow-sm flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-gray-50 text-xs sm:text-base transition-transform active:scale-95"
             >
-              How It Works <Play size={16} fill="currentColor" />
+              How It Works <Play size={14} fill="currentColor" />
             </button>
           </div>
         </div>
 
         {/* RIGHT COLUMN: Vertical Scroll (Top Right) + Form Expert Card (Bottom) */}
-        <div className="relative mt-8 lg:mt-0 flex flex-col gap-8 lg:gap-10">
+        <div className="relative mt-2 lg:mt-0 flex flex-col gap-5 sm:gap-8 lg:gap-10">
           
           {/* 🔥 NEW SMOOTH TICKER - WIDER AND MORE COMPACT */}
           {liveExams.length > 0 && (
-            <div className="w-full max-w-[420px] mx-auto lg:ml-auto lg:mr-0 text-left relative z-20">
-              <div className="flex items-center gap-2 mb-3 px-1">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-                </span>
-                <span className="text-[10px] sm:text-xs font-black text-emerald-800 uppercase tracking-widest">
-                  Active Exams (Apply Now)
-                </span>
+            <div className="w-full max-w-[420px] mx-auto lg:ml-auto lg:mr-0 text-left relative z-20 bg-white/80 sm:bg-transparent rounded-2xl border border-emerald-100 sm:border-0 p-3 sm:p-0 shadow-sm sm:shadow-none">
+              <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3 px-1">
+                <div className="flex items-center gap-2">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-black text-emerald-800 uppercase tracking-widest">
+                    Active Exams (Apply Now)
+                  </span>
+                </div>
+                <Link to="/exams" className="text-[11px] font-black text-emerald-600 hover:underline">
+                  View All →
+                </Link>
               </div>
               
               {/* Fade Mask Header */}
@@ -224,11 +231,13 @@ export default function HeroSection() {
                   {/* Duplicate array for seamless infinite effect */}
                   {[...liveExams, ...liveExams].map((exam, i) => {
                     const daysLeft = getDaysLeft(exam.lastDate);
+                    const isClone = i >= liveExams.length;
                     return (
-                      <button
+                      <Link
                         key={`${exam._id || i}-${i}`}
-                        type="button"
-                        onClick={() => navigate(getExamDetailsPath(exam))}
+                        to={getExamDetailsPath(exam)}
+                        tabIndex={isClone ? -1 : undefined}
+                        aria-hidden={isClone ? 'true' : undefined}
                         className="group flex flex-col justify-center py-2 sm:py-2.5 border-b border-gray-200/40 last:border-0 w-full text-left transition-all hover:bg-emerald-50/50 rounded-xl px-2 shrink-0 cursor-pointer"
                       >
                         <span className="text-xs sm:text-[13px] font-black text-gray-800 group-hover:text-emerald-700 transition-colors truncate w-full flex items-center justify-between">
@@ -244,7 +253,7 @@ export default function HeroSection() {
                             {daysLeft} Days Left
                           </span>
                         </div>
-                      </button>
+                      </Link>
                     );
                   })}
                 </div>
@@ -253,28 +262,28 @@ export default function HeroSection() {
           )}
 
           {/* Form Expert Card (Below the Scroll) */}
-          <div className="bg-white rounded-[1.75rem] sm:rounded-[2.25rem] p-4 sm:p-6 md:p-8 border border-white shadow-[0_20px_60px_rgba(15,23,42,0.10)] max-w-xl mx-auto w-full">
-            <div className="flex flex-col min-[500px]:flex-row min-[500px]:items-start justify-between gap-5 mb-4 sm:mb-7">
+          <div className="bg-white rounded-[1.5rem] sm:rounded-[2.25rem] p-4 sm:p-6 md:p-8 border border-gray-100 sm:border-white shadow-[0_20px_60px_rgba(15,23,42,0.10)] max-w-xl mx-auto w-full">
+            <div className="flex flex-col min-[500px]:flex-row min-[500px]:items-start justify-between gap-4 sm:gap-5 mb-3 sm:mb-7">
               <div className="flex-1">
-                <div className="flex items-center gap-3 mb-4 sm:mb-5">
-                  <span className="bg-emerald-600 text-white text-xs sm:text-sm font-black px-3 sm:px-4 py-1.5 rounded-full">Live</span>
-                  <h2 className="text-xl sm:text-2xl font-black text-gray-950">Form Expert</h2>
+                <div className="flex items-center gap-2.5 mb-3.5 sm:mb-5">
+                  <span className="bg-emerald-600 text-white text-xs sm:text-sm font-black px-3 sm:px-4 py-1 rounded-full">Live</span>
+                  <h2 className="text-lg sm:text-2xl font-black text-gray-950">Form Expert</h2>
                 </div>
 
-                <div className="space-y-3 sm:space-y-5">
+                <div className="grid grid-cols-2 min-[500px]:grid-cols-1 gap-2.5 sm:gap-4">
                   {[
-                    ['Submit Details', 'Fill details & upload docs'],
-                    ['Expert Assigned', 'Verified expert assigned'],
-                    ['Form Filling', 'Form filled in real-time'],
-                    ['Confirmation', 'Get confirmation & docs'],
+                    ['Submit Details', 'Upload basic docs'],
+                    ['Expert Assigned', 'Verified agent joins'],
+                    ['Form Filling', 'Real-time progress'],
+                    ['Confirmation', 'Get final receipt'],
                   ].map(([title, desc]) => (
-                    <div key={title} className="flex gap-3">
-                      <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
-                        <Check size={14} />
+                    <div key={title} className="flex gap-2 sm:gap-3 items-start bg-gray-50/70 min-[500px]:bg-transparent rounded-xl p-2 min-[500px]:p-0">
+                      <div className="w-5 h-5 sm:w-7 sm:h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+                        <Check size={12} />
                       </div>
-                      <div>
-                        <h3 className="text-xs sm:text-sm font-black text-gray-900">{title}</h3>
-                        <p className="text-[10px] sm:text-xs text-gray-500 font-medium leading-relaxed">{desc}</p>
+                      <div className="min-w-0">
+                        <h3 className="text-xs sm:text-sm font-black text-gray-900 leading-tight">{title}</h3>
+                        <p className="text-[10px] sm:text-xs text-gray-500 font-medium leading-snug mt-0.5">{desc}</p>
                       </div>
                     </div>
                   ))}
@@ -286,31 +295,31 @@ export default function HeroSection() {
                   <Shield size={28} />
                 </div>
 
-                <div className="sm:mt-10 bg-white rounded-3xl border border-gray-100 shadow-xl p-3 sm:p-4 max-w-[260px] mx-auto">
-                  <div className="bg-emerald-600 text-white rounded-2xl p-3 mb-3 sm:mb-4 flex items-center justify-between">
+                <div className="sm:mt-10 bg-white rounded-2xl sm:rounded-3xl border border-gray-100 shadow-lg sm:shadow-xl p-3 sm:p-4 max-w-full min-[500px]:max-w-[260px] mx-auto relative">
+                  <div className="bg-emerald-600 text-white rounded-xl sm:rounded-2xl p-2.5 sm:p-3 mb-2.5 sm:mb-4 flex items-center justify-between">
                     <div className="flex items-center gap-2 font-black text-[11px] sm:text-xs">
-                      <Lock size={13} /> Secure Chat
+                      <Lock size={13} /> Secure In-App Chat
                     </div>
                     <CheckCircle2 size={15} />
                   </div>
 
-                  <div className="space-y-2.5 sm:space-y-3">
+                  <div className="space-y-2 sm:space-y-3">
                     <ChatBubble title="Expert" text="Please share the OTP" />
-                    <div className="bg-emerald-600 text-white rounded-xl p-3 ml-auto w-max max-w-[160px]">
+                    <div className="bg-emerald-600 text-white rounded-xl px-3 py-2 ml-auto w-max max-w-[160px]">
                       <p className="text-[10px] font-black">You In-App</p>
                       <p className="text-[10px] font-bold mt-0.5">123456</p>
                     </div>
                     <ChatBubble title="Expert" text="Form submitted successfully." />
                   </div>
 
-                  <div className="absolute -bottom-2 -right-2 w-9 h-9 sm:w-10 sm:h-10 bg-emerald-600 text-white rounded-full flex items-center justify-center shadow-lg">
+                  <div className="hidden sm:flex absolute -bottom-2 -right-2 w-9 h-9 sm:w-10 sm:h-10 bg-emerald-600 text-white rounded-full items-center justify-center shadow-lg">
                     <Check size={20} />
                   </div>
                 </div>
               </div>
             </div>
             
-            <div className="mt-3 text-center text-[11px] sm:text-xs font-bold text-gray-500 lg:hidden">
+            <div className="mt-2 text-center text-xs font-bold text-gray-500 lg:hidden">
               Secure expert support directly from your phone.
             </div>
           </div>

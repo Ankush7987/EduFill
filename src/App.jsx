@@ -21,6 +21,7 @@ const Contact = lazy(() => import('./pages/Contact'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsConditions = lazy(() => import('./pages/TermsConditions'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
+const Disclaimer = lazy(() => import('./pages/Disclaimer'));
 
 const CampusDrive = lazy(() => import('./pages/CampusDrive'));
 const ExamFormPage = lazy(() => import('./pages/ExamFormPage'));
@@ -54,34 +55,6 @@ const Feedback = lazy(() => import('./pages/Feedback'));
 const OfflineCamp = lazy(() => import('./components/OfflineCamp'));
 
 const SITE_URL = 'https://edufills.com';
-
-const siteStructuredData = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'Organization',
-      '@id': `${SITE_URL}/#organization`,
-      name: 'EduFill',
-      url: SITE_URL,
-      logo: `${SITE_URL}/logo.png`,
-      sameAs: [],
-    },
-    {
-      '@type': 'WebSite',
-      '@id': `${SITE_URL}/#website`,
-      url: SITE_URL,
-      name: 'EduFill',
-      publisher: {
-        '@id': `${SITE_URL}/#organization`,
-      },
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${SITE_URL}/exams?search={search_term_string}`,
-        'query-input': 'required name=search_term_string',
-      },
-    },
-  ],
-};
 
 class AppErrorBoundary extends React.Component {
   constructor(props) {
@@ -229,6 +202,7 @@ const AppRoutes = () => {
             <Route path="/privacy-policy" element={<PrivacyPolicy />} />
             <Route path="/terms-and-conditions" element={<TermsConditions />} />
             <Route path="/refund-policy" element={<RefundPolicy />} />
+            <Route path="/disclaimer" element={<Disclaimer />} />
 
             <Route path="/campus-drive" element={<CampusDrive />} />
 
@@ -277,48 +251,12 @@ const AppRoutes = () => {
 export default function App() {
   return (
     <HelmetProvider>
-      <Helmet>
+      <Helmet defaultTitle="EduFill | India's #1 Form Filling Portal">
         <html lang="en-IN" />
-
-        <title>EduFill | India&apos;s #1 Form Filling Portal</title>
-
-        <meta
-          name="description"
-          content="EduFill helps students fill exam forms, book expert form-filling slots, resize documents, take live mock tests, and use AI college prediction with secure digital vault support."
-        />
-        <meta
-          name="keywords"
-          content="EduFill, exam form filling, book form filling slot, NEET form help, JEE form help, document vault, photo signature resizer, AI college predictor"
-        />
         <meta name="theme-color" content="#10B981" />
-        <meta name="robots" content="index, follow" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-        <link rel="canonical" href={SITE_URL} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-
-        <meta property="og:type" content="website" />
-        <meta property="og:title" content="EduFill | India&apos;s #1 Form Filling Portal" />
-        <meta
-          property="og:description"
-          content="Book expert form-filling slots, fill exam forms error-free, resize documents, take mock tests, and access EduFill Vault securely."
-        />
-        <meta property="og:url" content={SITE_URL} />
-        <meta property="og:site_name" content="EduFill" />
-        <meta property="og:image" content={`${SITE_URL}/og-image.png`} />
-
-        <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="EduFill | India&apos;s #1 Form Filling Portal" />
-        <meta
-          name="twitter:description"
-          content="Secure exam form filling, slot booking, document tools, live mocks, AI college prediction, and EduFill Vault."
-        />
-        <meta name="twitter:image" content={`${SITE_URL}/og-image.png`} />
-
-        <script type="application/ld+json">
-          {JSON.stringify(siteStructuredData)}
-        </script>
       </Helmet>
 
       <Router>

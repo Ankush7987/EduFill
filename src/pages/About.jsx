@@ -1,7 +1,7 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { ShieldCheck, Clock, Users, ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 const SITE_URL = 'https://edufills.com';
 
@@ -25,19 +25,17 @@ export default function About() {
 
   return (
     <>
-      <Helmet>
-        <title>About EduFill | Trusted Exam Form Filling Support</title>
-        <meta
-          name="description"
-          content="Learn about EduFill's mission to make NEET, JEE, CUET, college admission, and exam form filling simpler, safer, and less stressful for students across India."
-        />
-        <meta
-          name="keywords"
-          content="About EduFill, EduFill team, exam form filling service, admission form help, student support India"
-        />
-        <link rel="canonical" href={pageUrl} />
-        <script type="application/ld+json">{JSON.stringify(aboutSchema)}</script>
-      </Helmet>
+      <SEO
+        title="About EduFill | Trusted Exam Form Filling Support"
+        description="Learn about EduFill's mission to make NEET, JEE, CUET, college admission, and exam form filling simpler, safer, and less stressful for students across India."
+        keywords="About EduFill, EduFill team, exam form filling service, admission form help, student support India"
+        url="/about"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'About Us', url: '/about' },
+        ]}
+        schema={aboutSchema}
+      />
 
       <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-4xl mx-auto mb-6">

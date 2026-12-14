@@ -20,10 +20,10 @@ export default function CounsellingPlansSection({ onOpenCounselling }) {
             </h2>
 
             <p className="text-sm sm:text-base text-blue-50/90 font-medium leading-relaxed max-w-2xl mb-5">
-              Form filling cards ab direct individual exam pages par redirect honge. Counselling plans ke liye ye separate option use karo, taki students confuse na hon.
+              Get personalized guidance on college cutoffs, choice filling, document verification, and round-by-round seat allotment from EduFill counsellors.
             </p>
 
-            <div className="grid grid-cols-1 min-[460px]:grid-cols-3 gap-3 mb-6">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
               <MiniPoint icon={<ShieldCheck size={16} />} title="Safe Guidance" />
               <MiniPoint icon={<Users size={16} />} title="Expert Support" />
               <MiniPoint icon={<Star size={16} />} title="Plan Comparison" />

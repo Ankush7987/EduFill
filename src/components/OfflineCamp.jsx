@@ -1,5 +1,8 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import Header from "./home/Header";
+import SEO from "./SEO";
+import Footer from "./Footer";
 
 const campFacilities = [
   {
@@ -132,25 +135,51 @@ const trustPoints = [
 ];
 
 export default function OfflineCamp() {
+  const campSchema = {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    name: "EduFill Offline NEET Support Camp",
+    serviceType: "Exam Form Filling, Mock Tests & Counselling Camp",
+    areaServed: "India",
+    description:
+      "EduFill Offline Camp offers error-free NEET form filling, document & photo support, smart slot booking, live PYQ mock tests, and one-to-one college counselling.",
+    provider: {
+      "@type": "Organization",
+      name: "EduFill",
+      url: "https://edufills.com",
+    },
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      <SEO
+        title="EduFill Offline Camp | NEET Form Filling, Mock Tests & Counselling"
+        description="Join EduFill Offline Camp for error-free NEET form filling, 15-minute Score & Save mock test challenge, document scanning, smart slot booking & college counselling."
+        keywords="EduFill offline camp, NEET form filling camp, NEET mock test camp, score and save challenge, college counselling camp, smart slot booking"
+        url="/offline-camp"
+        schema={campSchema}
+        breadcrumbs={[
+          { name: "Home", url: "/" },
+          { name: "Offline Camp", url: "/offline-camp" },
+        ]}
+      />
       <Header />
 
       <section className="relative overflow-hidden bg-[#071b33]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.26),transparent_34%),radial-gradient(circle_at_bottom_right,rgba(34,211,238,0.14),transparent_38%)]" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-20">
-          <div className="grid items-center gap-10 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="relative mx-auto max-w-7xl px-4 py-8 sm:py-12 sm:px-6 lg:px-8 lg:py-20">
+          <div className="grid items-center gap-7 sm:gap-10 lg:grid-cols-[1.05fr_0.95fr]">
             <div>
-              <div className="inline-flex rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-emerald-200 backdrop-blur">
+              <div className="inline-flex rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-emerald-200 backdrop-blur">
                 Offline Support Camp for NEET Students
               </div>
 
-              <h1 className="mt-6 max-w-3xl text-4xl font-black leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
-                Form Filling, Mock Tests & Counselling — all in one place.
+              <h1 className="mt-4 sm:mt-6 max-w-3xl text-3xl sm:text-5xl font-black leading-tight tracking-tight text-white lg:text-6xl">
+                Form Filling, Mock Tests &amp; Counselling — all in one place.
               </h1>
 
-              <p className="mt-5 max-w-2xl text-base leading-8 text-slate-200 sm:text-lg">
+              <p className="mt-4 sm:mt-5 max-w-2xl text-sm sm:text-base leading-7 sm:leading-8 text-slate-200 sm:text-lg">
                 EduFill Offline Camp helps students complete application forms, prepare documents,
                 attempt mock tests and receive admission guidance through a clear, professional and student-friendly process.
               </p>
@@ -337,13 +366,18 @@ export default function OfflineCamp() {
               <p className="mt-3 text-sm leading-7 text-emerald-50">
                 The EduFill team will be available at the camp for form filling, document preparation, mock test support and counselling guidance.
               </p>
-              <button className="mt-6 rounded-full bg-white px-6 py-4 text-sm font-black text-emerald-700 shadow-lg transition hover:bg-emerald-50">
-                Contact EduFill Team
-              </button>
+              <Link
+                to="/book-slot"
+                className="mt-6 inline-block rounded-full bg-white px-6 py-4 text-sm font-black text-emerald-700 shadow-lg transition hover:bg-emerald-50"
+              >
+                Book Your Camp Slot
+              </Link>
             </div>
           </div>
         </div>
       </section>
+
+      <Footer />
     </div>
   );
 }

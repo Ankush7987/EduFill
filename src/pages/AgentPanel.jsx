@@ -1,11 +1,50 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { collection, query, where, onSnapshot, getDocs, getDoc, updateDoc, doc, addDoc, serverTimestamp, arrayUnion, increment, runTransaction } from 'firebase/firestore';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  collection,
+  query,
+  where,
+  onSnapshot,
+  getDocs,
+  getDoc,
+  updateDoc,
+  doc,
+  addDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { db } from '../firebase';
-import { 
-  UserCircle, Lock, Loader2, LogOut, CheckCircle, Clock, FileText, 
-  MessageCircle, X, Check, Camera, Printer, IndianRupee, Upload, 
-  PlusCircle, Bell, UserCheck, UserX, Coffee, Crop as CropIcon, 
-  Zap, Radio, Globe, AlertCircle, MapPin, Users, LayoutDashboard, Search, ShieldCheck, RotateCw, Phone, Download, Edit
+import {
+  UserCircle,
+  Lock,
+  Loader2,
+  LogOut,
+  CheckCircle,
+  Clock,
+  FileText,
+  X,
+  Check,
+  IndianRupee,
+  Upload,
+  PlusCircle,
+  Bell,
+  UserCheck,
+  Coffee,
+  Crop as CropIcon,
+  Zap,
+  Radio,
+  Globe,
+  AlertCircle,
+  MapPin,
+  Users,
+  LayoutDashboard,
+  Search,
+  RotateCw,
+  Download,
+  Edit,
+  Ticket,
+  CalendarDays,
+  Phone,
+  Eye,
+  Send,
 } from 'lucide-react';
 import PaymentModal from '../components/admin/PaymentModal';
 import WalkInModal from '../components/admin/WalkInModal';
@@ -13,7 +52,6 @@ import DocumentUploader from '../components/DocumentUploader';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import SEO from '../components/SEO';
-import LiveChatBox from '../components/LiveChatBox'; 
 import { liveApiFetch } from '../services/liveApi';
 import {
   getLiveSocket,
@@ -22,214 +60,19 @@ import {
 } from '../services/liveSocket';
 import { toLiveRequestId } from '../utils/liveRequestUtils';
 
-const normalizeLiveOffer = (offer = {}) => ({
-  ...offer,
-  id: toLiveRequestId(offer),
-  backendRequestId: offer.requestId || offer._id || offer.backendRequestId || null,
-  firebaseRequestId: offer.firebaseRequestId || null,
-  name: offer.name || offer.fullName || 'Student',
-  mobile: offer.mobile || offer.phone || 'N/A',
-  exam: offer.exam || 'N/A',
-  documents: normalizeDocuments(offer.documents, offer.vaultDocuments),
-  vaultDocuments: normalizeDocuments(offer.vaultDocuments, offer.documents),
-  offerExpiresAt: offer.expiresAt || offer.offerExpiresAt || null,
-}); 
+// ==========================================
+// 🔧 CONSTANTS & HELPERS
+// ==========================================
+
+const LIVE_OFFER_DURATION_MS = 10000;
+const VIRTUAL_QUEUE_COLLECTION = '__backend_live_queue__';
 
 const MASTER_TIME_SLOTS = [
-  "08:00 AM", "08:30 AM", "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM",
-  "12:00 PM", "12:30 PM", "01:00 PM", "01:30 PM", "02:00 PM", "02:30 PM", "03:00 PM", "03:30 PM",
-  "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM", "06:00 PM", "06:30 PM", "07:00 PM", "07:30 PM",
-  "08:00 PM", "08:30 PM", "09:00 PM", "09:30 PM", "10:00 PM", "10:30 PM", "11:00 PM", "11:30 PM"
+  '08:00 AM', '08:30 AM', '09:00 AM', '09:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM',
+  '12:00 PM', '12:30 PM', '01:00 PM', '01:30 PM', '02:00 PM', '02:30 PM', '03:00 PM', '03:30 PM',
+  '04:00 PM', '04:30 PM', '05:00 PM', '05:30 PM', '06:00 PM', '06:30 PM', '07:00 PM', '07:30 PM',
+  '08:00 PM', '08:30 PM', '09:00 PM', '09:30 PM', '10:00 PM', '10:30 PM', '11:00 PM', '11:30 PM',
 ];
-
-const getSafeTime = (ts) => {
-  if (!ts) return Date.now();
-  if (typeof ts.toMillis === 'function') return ts.toMillis();
-  if (typeof ts === 'number') return ts;
-  if (ts.seconds) return ts.seconds * 1000;
-  return Date.now();
-};
-
-const sortStudentsByTime = (items = []) =>
-  [...items].sort((a, b) => getSafeTime(b?.timestamp || b?.createdAt || b?.acceptedAt) - getSafeTime(a?.timestamp || a?.createdAt || a?.acceptedAt));
-const LIVE_OFFER_DURATION_MS = 10000;
-
-const getExactMillis = (ts, fallback = 0) => {
-  if (!ts) return fallback;
-  if (typeof ts.toMillis === 'function') return ts.toMillis();
-  if (typeof ts === 'number') return ts;
-  if (ts.seconds) return ts.seconds * 1000;
-  if (ts instanceof Date) return ts.getTime();
-  if (typeof ts === 'string') {
-    const parsed = Date.parse(ts);
-    return Number.isNaN(parsed) ? fallback : parsed;
-  }
-  return fallback;
-};
-
-const getOfferExpiryMs = (request = {}) =>
-  getExactMillis(request.offerExpiresAt || request.offerTimeoutAt || request.offerExpireAt || request.offerExpiresAtMs, 0);
-
-const getCurrentOfferAgentId = (request = {}) =>
-  String(request.offerAgentId || request.currentOfferAgentId || request.currentAgentId || '').trim();
-
-const getCurrentOfferAgentName = (request = {}) =>
-  String(request.offerAgentName || request.currentOfferAgentName || request.currentAgentName || '').trim().toLowerCase();
-
-const isRequestOfferedToAgent = (request = {}, agent = {}) => {
-  const agentId = String(agent?.id || '').trim();
-  const agentName = String(agent?.name || '').trim().toLowerCase();
-  const offerAgentId = getCurrentOfferAgentId(request);
-  const offerAgentName = getCurrentOfferAgentName(request);
-
-  if (agentId && offerAgentId && offerAgentId === agentId) return true;
-  if (agentName && offerAgentName && offerAgentName === agentName) return true;
-  return false;
-};
-
-const isOfferExpired = (request = {}) => {
-  const expiryMs = getOfferExpiryMs(request);
-  return !expiryMs || Date.now() >= expiryMs;
-};
-
-const isOfferFreeOrExpired = (request = {}, agent = {}) => {
-  const hasOfferOwner = Boolean(getCurrentOfferAgentId(request) || getCurrentOfferAgentName(request));
-  if (!hasOfferOwner) return true;
-  if (isRequestOfferedToAgent(request, agent)) return true;
-  return isOfferExpired(request);
-};
-
-const buildOfferPayload = (agent = {}) => {
-  const offerExpiresAt = new Date(Date.now() + LIVE_OFFER_DURATION_MS);
-  return {
-    offerAgentId: agent?.id || null,
-    offerAgentName: agent?.name || 'Agent',
-    currentOfferAgentId: agent?.id || null,
-    currentOfferAgentName: agent?.name || 'Agent',
-    offerStartedAt: serverTimestamp(),
-    offerExpiresAt,
-    offerExpiresAtMs: offerExpiresAt.getTime(),
-    offerToken: `${agent?.id || 'agent'}_${Date.now()}_${Math.random().toString(36).slice(2)}`,
-    lastOfferedAt: serverTimestamp(),
-  };
-};
-
-const clearOfferPayload = () => ({
-  offerAgentId: null,
-  offerAgentName: null,
-  currentOfferAgentId: null,
-  currentOfferAgentName: null,
-  offerStartedAt: null,
-  offerExpiresAt: null,
-  offerExpiresAtMs: null,
-  offerToken: null,
-});
-
-const normalizeAgentId = (value = '') => String(value || '').trim();
-const normalizeAgentName = (value = '') => String(value || '').trim().toLowerCase();
-
-const isOnlineAgentEmployee = (employee = {}) => {
-  const institute = normalizeAgentName(employee?.institute);
-  const type = normalizeAgentName(employee?.agentType || employee?.type || employee?.role || employee?.panelType);
-  const isOnlineType = institute.includes('online') || type.includes('online') || employee?.isOnlineAgent === true;
-  const isLive = employee?.isLiveOnline === true || employee?.liveStatus === 'online' || employee?.onlineStatus === 'live' || employee?.online === true;
-  const isNotBusy = employee?.busy !== true && employee?.isBusy !== true && employee?.currentLiveRequestId == null;
-  return isOnlineType && employee?.active !== false && employee?.onBreak !== true && isLive && isNotBusy;
-};
-
-const getEligibleOnlineAgentsForRequest = (request = {}, onlineAgents = []) => {
-  const skippedIds = new Set(getAgentSkipIds(request).map(normalizeAgentId));
-  const skippedNames = new Set(getAgentSkipNames(request).map(normalizeAgentName));
-
-  return (onlineAgents || [])
-    .filter(isOnlineAgentEmployee)
-    .filter((agent) => {
-      const id = normalizeAgentId(agent?.id);
-      const name = normalizeAgentName(agent?.name);
-      if (id && skippedIds.has(id)) return false;
-      if (name && skippedNames.has(name)) return false;
-      return true;
-    })
-    .sort((a, b) => {
-      const aCount = Number(a?.assignedCount || a?.todayAssignedCount || 0);
-      const bCount = Number(b?.assignedCount || b?.todayAssignedCount || 0);
-      if (aCount !== bCount) return aCount - bCount;
-
-      const aLast = getExactMillis(a?.lastLiveOfferAt || a?.lastOfferedAt || a?.liveUpdatedAt || 0, 0);
-      const bLast = getExactMillis(b?.lastLiveOfferAt || b?.lastOfferedAt || b?.liveUpdatedAt || 0, 0);
-      if (aLast !== bLast) return aLast - bLast;
-
-      return String(a?.name || '').localeCompare(String(b?.name || ''));
-    });
-};
-
-const pickNextOnlineAgentForRequest = (request = {}, onlineAgents = [], fallbackAgent = null) => {
-  const candidates = getEligibleOnlineAgentsForRequest(request, onlineAgents);
-  if (candidates.length) return candidates[0];
-
-  if (fallbackAgent && isOnlineAgentEmployee({ ...fallbackAgent, isLiveOnline: true, liveStatus: 'online' })) {
-    const fallbackId = normalizeAgentId(fallbackAgent?.id);
-    const fallbackName = normalizeAgentName(fallbackAgent?.name);
-    const skippedIds = new Set(getAgentSkipIds(request).map(normalizeAgentId));
-    const skippedNames = new Set(getAgentSkipNames(request).map(normalizeAgentName));
-    if ((!fallbackId || !skippedIds.has(fallbackId)) && (!fallbackName || !skippedNames.has(fallbackName))) {
-      return fallbackAgent;
-    }
-  }
-
-  return null;
-};
-
-const shouldAgentClaimFreeRequest = (request = {}, onlineAgents = [], agent = {}) => {
-  if (!agent?.id || isRequestSkippedByAgent(request, agent)) return false;
-  const nextAgent = pickNextOnlineAgentForRequest(request, onlineAgents, agent);
-  if (!nextAgent?.id) return false;
-  return normalizeAgentId(nextAgent.id) === normalizeAgentId(agent.id);
-};
-
-const buildSkippedRequest = (request = {}, agent = {}) => {
-  const id = normalizeAgentId(agent?.id);
-  const name = normalizeAgentName(agent?.name);
-  return {
-    ...request,
-    skippedAgentIds: Array.from(new Set([...getAgentSkipIds(request), id].filter(Boolean))),
-    skippedAgentNames: Array.from(new Set([...getAgentSkipNames(request), name].filter(Boolean))),
-  };
-};
-
-const getAgentSkipIds = (request = {}) => {
-  const rawIds = [
-    ...(Array.isArray(request.skippedAgentIds) ? request.skippedAgentIds : []),
-    ...(Array.isArray(request.declinedAgentIds) ? request.declinedAgentIds : []),
-    ...(Array.isArray(request.rejectedAgentIds) ? request.rejectedAgentIds : []),
-    ...(Array.isArray(request.passedAgentIds) ? request.passedAgentIds : []),
-  ];
-
-  return rawIds.map((id) => String(id || '').trim()).filter(Boolean);
-};
-
-const getAgentSkipNames = (request = {}) => {
-  const rawNames = [
-    ...(Array.isArray(request.skippedAgentNames) ? request.skippedAgentNames : []),
-    ...(Array.isArray(request.declinedAgentNames) ? request.declinedAgentNames : []),
-    ...(Array.isArray(request.rejectedAgentNames) ? request.rejectedAgentNames : []),
-    ...(Array.isArray(request.passedAgentNames) ? request.passedAgentNames : []),
-  ];
-
-  return rawNames.map((name) => String(name || '').trim().toLowerCase()).filter(Boolean);
-};
-
-const isRequestSkippedByAgent = (request = {}, agent = {}) => {
-  const agentId = String(agent?.id || '').trim();
-  const agentName = String(agent?.name || '').trim().toLowerCase();
-
-  if (agentId && getAgentSkipIds(request).includes(agentId)) return true;
-  if (agentName && getAgentSkipNames(request).includes(agentName)) return true;
-
-  return false;
-};
-
-const vaultDocumentLookupCache = new Map();
 
 const DOCUMENT_ITEMS = [
   { key: 'profilePicUrl', label: '🖼️ Passport Photo' },
@@ -253,6 +96,128 @@ const DOCUMENT_ALIASES = {
   casteUrl: ['casteUrl', 'caste', 'casteCertificateUrl', 'categoryCertificateUrl'],
 };
 
+const ACTIVE_STATUSES = ['Pending', 'Arrived', 'In Progress'];
+
+const isRealFirestoreCollection = (colName) =>
+  Boolean(colName) && colName !== VIRTUAL_QUEUE_COLLECTION;
+
+const getExactMillis = (ts, fallback = 0) => {
+  if (!ts) return fallback;
+  if (typeof ts.toMillis === 'function') return ts.toMillis();
+  if (typeof ts === 'number') return ts;
+  if (ts.seconds) return ts.seconds * 1000;
+  if (ts instanceof Date) return ts.getTime();
+  if (typeof ts === 'string') {
+    const parsed = Date.parse(ts);
+    return Number.isNaN(parsed) ? fallback : parsed;
+  }
+  return fallback;
+};
+
+const getSafeTime = (ts) => getExactMillis(ts, Date.now());
+
+const sortStudentsByTime = (items = []) =>
+  [...items].sort(
+    (a, b) =>
+      getSafeTime(b?.timestamp || b?.createdAt || b?.acceptedAt) -
+      getSafeTime(a?.timestamp || a?.createdAt || a?.acceptedAt)
+  );
+
+// ---------- Date helpers (local timezone, YYYY-MM-DD) ----------
+const toLocalDateStr = (dateObj) => {
+  const d = dateObj instanceof Date ? dateObj : new Date(dateObj);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const getTodayStr = () => toLocalDateStr(new Date());
+
+const getYesterdayStr = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return toLocalDateStr(d);
+};
+
+const normalizeDateStr = (raw = '') => {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const dmy = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(str);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  const parsed = Date.parse(str);
+  return Number.isNaN(parsed) ? '' : toLocalDateStr(new Date(parsed));
+};
+
+const getStudentDateStr = (student = {}) => {
+  const fromSlot = normalizeDateStr(student?.slotDate);
+  if (fromSlot) return fromSlot;
+  const ms = getExactMillis(student?.timestamp || student?.createdAt || student?.acceptedAt, 0);
+  return ms ? toLocalDateStr(new Date(ms)) : getTodayStr();
+};
+
+const formatDateLabel = (dateStr) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || 'Unknown Date';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
+const getDateGroupMeta = (dateStr, todayStr, yesterdayStr) => {
+  const formatted = formatDateLabel(dateStr);
+  if (dateStr === todayStr) return { badge: 'Today', label: formatted, tone: 'today' };
+  if (dateStr === yesterdayStr) return { badge: 'Yesterday', label: formatted, tone: 'yesterday' };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const weekday = new Date(y, m - 1, d).toLocaleDateString('en-IN', { weekday: 'short' });
+    return {
+      badge: dateStr > todayStr ? `Upcoming • ${weekday}` : weekday,
+      label: formatted,
+      tone: dateStr > todayStr ? 'upcoming' : 'other',
+    };
+  }
+  return { badge: 'Date', label: formatted, tone: 'other' };
+};
+
+// Digital token jo student ko form bharte time mila tha
+const getStudentToken = (student = {}) =>
+  String(student?.tokenNumber || student?.digitalToken || student?.token || '').trim();
+
+// ---------- WhatsApp Token Message Builder (Free Official wa.me) ----------
+const buildTokenWhatsAppMessage = (student = {}) => {
+  const name = student?.fullName || student?.name || 'Student';
+  const token = getStudentToken(student) || 'N/A';
+  const exam = student?.exam || 'Form Filling';
+  const dateStr = getStudentDateStr(student);
+  const dateLabel = dateStr ? formatDateLabel(dateStr) : 'Today';
+  const slotTime = student?.slotTime || 'As scheduled';
+  const isOnline =
+    !student?.institute ||
+    String(student.institute).toLowerCase().includes('online');
+  const centerLine = isOnline
+    ? '\n🌐 *Mode:* Online Assistance'
+    : `\n📍 *Center:* ${student.institute}`;
+
+  return (
+    `Hello *${name}* 👋\n\n` +
+    `Your slot with *EduFill* has been confirmed! ✅\n\n` +
+    `🎟️ *Digital Token:* ${token}\n` +
+    `📝 *Exam / Form:* ${exam}\n` +
+    `📅 *Date:* ${dateLabel}\n` +
+    `⏰ *Slot Timing:* ${slotTime}` +
+    `${centerLine}\n\n` +
+    `📌 *Note:* Please keep all your required documents ready and report 10 minutes before your slot time.\n\n` +
+    `Thank you for choosing *EduFill* — Fast, Safe & Error-Free Form Filling! 🚀\n` +
+    `🌐 https://edufills.com`
+  );
+};
+
+// ---------- Document helpers ----------
 const normalizePhone = (value = '') => String(value || '').replace(/\D/g, '').slice(-10);
 const normalizeEmail = (value = '') => String(value || '').trim().toLowerCase();
 
@@ -303,6 +268,19 @@ const normalizeDocuments = (...docMaps) => {
 
 const hasAnyDocuments = (...docMaps) => Object.values(normalizeDocuments(...docMaps)).some(Boolean);
 
+const normalizeLiveOffer = (offer = {}) => ({
+  ...offer,
+  id: toLiveRequestId(offer),
+  backendRequestId: offer.requestId || offer._id || offer.backendRequestId || null,
+  firebaseRequestId: offer.firebaseRequestId || null,
+  name: offer.name || offer.fullName || 'Student',
+  mobile: offer.mobile || offer.phone || 'N/A',
+  exam: offer.exam || 'N/A',
+  documents: normalizeDocuments(offer.documents, offer.vaultDocuments),
+  vaultDocuments: normalizeDocuments(offer.vaultDocuments, offer.documents),
+  offerExpiresAt: offer.expiresAt || offer.offerExpiresAt || null,
+});
+
 const buildPhoneCandidates = (...values) => {
   const candidates = new Set();
 
@@ -334,6 +312,8 @@ const getFirstUserByField = async (field, values) => {
   }
   return null;
 };
+
+const vaultDocumentLookupCache = new Map();
 
 const resolveStudentVaultDocuments = async (student) => {
   const existingDocs = normalizeDocuments(student?.documents, student?.vaultDocuments);
@@ -388,7 +368,7 @@ const resolveStudentVaultDocuments = async (student) => {
       documentSource: 'live_request',
     };
 
-    if (student?.collectionName && student?.id) {
+    if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
       try {
         await updateDoc(doc(db, student.collectionName, student.id), {
           userId: enrichedFromLive.userId || null,
@@ -403,10 +383,7 @@ const resolveStudentVaultDocuments = async (student) => {
       }
     }
 
-    if (cacheKey && hasAnyDocuments(liveDocs)) {
-      vaultDocumentLookupCache.set(cacheKey, enrichedFromLive);
-    }
-
+    if (cacheKey) vaultDocumentLookupCache.set(cacheKey, enrichedFromLive);
     return enrichedFromLive;
   }
 
@@ -421,7 +398,6 @@ const resolveStudentVaultDocuments = async (student) => {
   ].filter(Boolean)));
 
   let userDocSnap = null;
-
   for (const userId of userIdCandidates) {
     try {
       const snap = await getDoc(doc(db, 'Users', userId));
@@ -441,13 +417,8 @@ const resolveStudentVaultDocuments = async (student) => {
     normalizeEmail(liveRequestData?.userEmail),
   ].filter(Boolean)));
 
-  if (!userDocSnap && emailCandidates.length) {
-    userDocSnap = await getFirstUserByField('email', emailCandidates);
-  }
-
-  if (!userDocSnap && emailCandidates.length) {
-    userDocSnap = await getFirstUserByField('userEmail', emailCandidates);
-  }
+  if (!userDocSnap && emailCandidates.length) userDocSnap = await getFirstUserByField('email', emailCandidates);
+  if (!userDocSnap && emailCandidates.length) userDocSnap = await getFirstUserByField('userEmail', emailCandidates);
 
   const phoneCandidates = buildPhoneCandidates(
     student?.mobile,
@@ -483,7 +454,7 @@ const resolveStudentVaultDocuments = async (student) => {
     documentSource: 'vault',
   };
 
-  if (student?.collectionName && student?.id) {
+  if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
     try {
       await updateDoc(doc(db, student.collectionName, student.id), {
         userId: enrichedStudent.userId,
@@ -498,16 +469,12 @@ const resolveStudentVaultDocuments = async (student) => {
     }
   }
 
-  if (cacheKey && hasAnyDocuments(vaultDocs)) {
-    vaultDocumentLookupCache.set(cacheKey, enrichedStudent);
-  }
-
+  if (cacheKey) vaultDocumentLookupCache.set(cacheKey, enrichedStudent);
   return enrichedStudent;
 };
 
-
 // ==========================================
-// 🧩 SUB-COMPONENTS (Premium Error-Free UI)
+// 🧩 SUB-COMPONENTS
 // ==========================================
 
 const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, loggingIn, error }) => (
@@ -523,40 +490,79 @@ const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, logging
             <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-9 w-auto object-contain" />
           </div>
           <div className="text-left">
-            <h2 className="text-2xl font-black text-white tracking-tight leading-none">Edu<span className="text-emerald-400">Fill</span></h2>
+            <h2 className="text-2xl font-black text-white tracking-tight leading-none">
+              Edu<span className="text-emerald-400">Fill</span>
+            </h2>
             <p className="text-[11px] text-slate-300 font-bold mt-1 tracking-wide">Secure Agent Terminal</p>
           </div>
         </div>
-        <p className="text-gray-300 text-sm mt-2 font-medium">Login to manage queue, payments, documents, and live requests.</p>
+        <p className="text-gray-300 text-sm mt-2 font-medium">
+          Login to manage queue, payments, documents, and live requests.
+        </p>
       </div>
       <form onSubmit={handleLogin} className="p-6 sm:p-8 space-y-5">
-        {error && <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-3 rounded-xl text-sm font-bold text-center flex items-center justify-center gap-2"><AlertCircle size={16}/> {error}</div>}
+        {error && (
+          <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-3 rounded-xl text-sm font-bold text-center flex items-center justify-center gap-2">
+            <AlertCircle size={16} /> {error}
+          </div>
+        )}
 
         <div>
-          <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">Agent ID / Name</label>
+          <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
+            Agent ID / Name
+          </label>
           <div className="relative">
-            <UserCircle className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
-            <input type="text" required value={agentName} onChange={(e) => setAgentName(e.target.value)} className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold transition-all placeholder:text-slate-500" placeholder="Enter full name" />
+            <UserCircle className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input
+              type="text"
+              required
+              value={agentName}
+              onChange={(e) => setAgentName(e.target.value)}
+              className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold transition-all placeholder:text-slate-500"
+              placeholder="Enter full name"
+            />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">Access PIN</label>
+          <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
+            Access PIN
+          </label>
           <div className="relative">
-            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18}/>
-            <input type="password" required maxLength="4" value={pin} onChange={(e) => setPin(e.target.value)} className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-black tracking-[0.5em] text-lg transition-all placeholder:text-slate-500 placeholder:tracking-normal placeholder:font-bold" placeholder="••••" />
+            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+            <input
+              type="password"
+              required
+              maxLength="4"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-black tracking-[0.5em] text-lg transition-all placeholder:text-slate-500 placeholder:tracking-normal placeholder:font-bold"
+              placeholder="••••"
+            />
           </div>
         </div>
 
-        <button disabled={loggingIn} type="submit" className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black py-4 rounded-xl shadow-lg flex justify-center items-center gap-2 transition-all active:scale-95 mt-4">
-          {loggingIn ? <Loader2 size={20} className="animate-spin"/> : 'Authenticate'}
+        <button
+          disabled={loggingIn}
+          type="submit"
+          className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black py-4 rounded-xl shadow-lg flex justify-center items-center gap-2 transition-all active:scale-95 mt-4"
+        >
+          {loggingIn ? <Loader2 size={20} className="animate-spin" /> : 'Authenticate'}
         </button>
       </form>
     </div>
   </div>
 );
 
-const AgentHeader = ({ agentData, toggleBreakStatus, setIsWalkInModalOpen, handleLogout, isLiveOnline, setIsLiveOnline, isOnlineAgent }) => (
+const AgentHeader = ({
+  agentData,
+  toggleBreakStatus,
+  setIsWalkInModalOpen,
+  handleLogout,
+  isLiveOnline,
+  setIsLiveOnline,
+  isOnlineAgent,
+}) => (
   <header className="bg-white/85 backdrop-blur-xl border-b border-emerald-100 sticky top-0 z-30 shadow-sm">
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
       <div className="flex items-center gap-3 w-full lg:w-auto">
@@ -565,40 +571,87 @@ const AgentHeader = ({ agentData, toggleBreakStatus, setIsWalkInModalOpen, handl
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-lg sm:text-xl font-black text-slate-950 tracking-tight leading-none">Edu<span className="text-emerald-600">Fill</span> Agent Panel</h1>
-            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">{isOnlineAgent ? 'Online Agent' : 'Camp Agent'}</span>
+            <h1 className="text-lg sm:text-xl font-black text-slate-950 tracking-tight leading-none">
+              Edu<span className="text-emerald-600">Fill</span> Agent Panel
+            </h1>
+            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
+              {isOnlineAgent ? 'Online Agent' : 'Camp Agent'}
+            </span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-bold text-slate-500">
-            <span className="flex items-center gap-1"><UserCheck size={12}/> {agentData?.name || 'Agent'}</span>
+            <span className="flex items-center gap-1">
+              <UserCheck size={12} /> {agentData?.name || 'Agent'}
+            </span>
             {isOnlineAgent ? (
-              <span className="flex items-center gap-1 text-blue-600"><Globe size={12}/> Online Expert Terminal</span>
+              <span className="flex items-center gap-1 text-blue-600">
+                <Globe size={12} /> Online Expert Terminal
+              </span>
             ) : (
-              <span className="flex items-center gap-1"><MapPin size={12}/> Camp: {agentData?.institute || 'N/A'}</span>
+              <span className="flex items-center gap-1">
+                <MapPin size={12} /> Camp: {agentData?.institute || 'N/A'}
+              </span>
             )}
-            {isLiveOnline && isOnlineAgent && <span className="flex items-center gap-1 text-emerald-600"><span className="relative flex h-2.5 w-2.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span></span> Live Now</span>}
+            {isLiveOnline && isOnlineAgent && (
+              <span className="flex items-center gap-1 text-emerald-600">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>{' '}
+                Live Now
+              </span>
+            )}
           </div>
         </div>
       </div>
 
       <div className="w-full lg:w-auto flex flex-wrap items-center gap-2 sm:gap-3 justify-end">
         {isOnlineAgent && (
-          <button onClick={() => setIsLiveOnline(!isLiveOnline)} className={`flex-1 sm:flex-none flex justify-center items-center gap-1.5 px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all ${isLiveOnline ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 shadow-sm' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-md active:scale-95'}`}>
-            {isLiveOnline ? <><Radio size={14} className="animate-pulse"/> <span>Go Offline</span></> : <><Zap size={14}/> <span>Go Live</span></>}
+          <button
+            onClick={() => setIsLiveOnline(!isLiveOnline)}
+            className={`flex-1 sm:flex-none flex justify-center items-center gap-1.5 px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all ${
+              isLiveOnline
+                ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 shadow-sm'
+                : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-md active:scale-95'
+            }`}
+          >
+            {isLiveOnline ? (
+              <>
+                <Radio size={14} className="animate-pulse" /> <span>Go Offline</span>
+              </>
+            ) : (
+              <>
+                <Zap size={14} /> <span>Go Live</span>
+              </>
+            )}
           </button>
         )}
         {!isOnlineAgent && (
-          <button onClick={toggleBreakStatus} className={`flex-1 sm:flex-none flex justify-center items-center gap-1.5 px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all border ${!agentData?.onBreak ? 'bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-100 shadow-sm' : 'bg-emerald-500 text-white border-emerald-600 hover:bg-emerald-600 shadow-md'}`}>
-            {!agentData?.onBreak ? <Coffee size={14} /> : <CheckCircle size={14}/>} 
+          <button
+            onClick={toggleBreakStatus}
+            className={`flex-1 sm:flex-none flex justify-center items-center gap-1.5 px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all border ${
+              !agentData?.onBreak
+                ? 'bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-100 shadow-sm'
+                : 'bg-emerald-500 text-white border-emerald-600 hover:bg-emerald-600 shadow-md'
+            }`}
+          >
+            {!agentData?.onBreak ? <Coffee size={14} /> : <CheckCircle size={14} />}
             <span>{!agentData?.onBreak ? 'Take Break' : 'Resume'}</span>
           </button>
         )}
         {!isOnlineAgent && (
-          <button onClick={() => setIsWalkInModalOpen(true)} className="flex-1 sm:flex-none flex justify-center items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all shadow-md active:scale-95">
+          <button
+            onClick={() => setIsWalkInModalOpen(true)}
+            className="flex-1 sm:flex-none flex justify-center items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all shadow-md active:scale-95"
+          >
             <PlusCircle size={14} /> <span>Walk-in</span>
           </button>
         )}
         <div className="w-px h-8 bg-gray-200 mx-1 hidden sm:block"></div>
-        <button onClick={handleLogout} className="text-gray-400 hover:text-red-500 p-2.5 rounded-xl hover:bg-red-50 transition-colors shrink-0 border border-transparent hover:border-red-100" title="Logout">
+        <button
+          onClick={handleLogout}
+          className="text-gray-400 hover:text-red-500 p-2.5 rounded-xl hover:bg-red-50 transition-colors shrink-0 border border-transparent hover:border-red-100"
+          title="Logout"
+        >
           <LogOut size={18} />
         </button>
       </div>
@@ -606,142 +659,527 @@ const AgentHeader = ({ agentData, toggleBreakStatus, setIsWalkInModalOpen, handl
   </header>
 );
 
-const AgentStats = ({ assignedStudents, pendingCount, completedCount, totalCollection }) => (
+const AgentStats = ({ totalCount, pendingCount, completedCount, totalCollection, scopeLabel }) => (
   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
     <div className="bg-white p-4 sm:p-5 rounded-[1.35rem] shadow-sm border border-emerald-100/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
       <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform"><Users size={20} className="sm:w-6 sm:h-6"/></div>
-      <div><p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Total Queue</p><p className="text-xl sm:text-2xl font-black text-slate-900">{assignedStudents?.length || 0}</p></div>
+      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+        <Users size={20} className="sm:w-6 sm:h-6" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5 truncate">
+          Queue ({scopeLabel})
+        </p>
+        <p className="text-xl sm:text-2xl font-black text-slate-900">{totalCount || 0}</p>
+      </div>
     </div>
     <div className="bg-white p-4 sm:p-5 rounded-[1.35rem] shadow-sm border border-amber-100/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
       <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform"><Clock size={20} className="sm:w-6 sm:h-6"/></div>
-      <div><p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Pending</p><p className="text-xl sm:text-2xl font-black text-slate-900">{pendingCount || 0}</p></div>
+      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+        <Clock size={20} className="sm:w-6 sm:h-6" />
+      </div>
+      <div>
+        <p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Pending</p>
+        <p className="text-xl sm:text-2xl font-black text-slate-900">{pendingCount || 0}</p>
+      </div>
     </div>
     <div className="bg-white p-4 sm:p-5 rounded-[1.35rem] shadow-sm border border-blue-100/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
       <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform"><CheckCircle size={20} className="sm:w-6 sm:h-6"/></div>
-      <div><p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Completed</p><p className="text-xl sm:text-2xl font-black text-slate-900">{completedCount || 0}</p></div>
+      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+        <CheckCircle size={20} className="sm:w-6 sm:h-6" />
+      </div>
+      <div>
+        <p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Completed</p>
+        <p className="text-xl sm:text-2xl font-black text-slate-900">{completedCount || 0}</p>
+      </div>
     </div>
     <div className="bg-gradient-to-br from-[#081527] to-[#0f2b4f] p-4 sm:p-5 rounded-[1.35rem] shadow-md border border-slate-700/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
       <div className="absolute right-[-20px] top-[-20px] w-24 h-24 bg-white/10 rounded-full blur-xl"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/10 text-white rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform border border-white/20"><IndianRupee size={20} className="sm:w-6 sm:h-6"/></div>
-      <div className="relative z-10"><p className="text-[9px] sm:text-[10px] text-slate-300 font-black uppercase tracking-widest mb-0.5">Collection</p><p className="text-xl sm:text-2xl font-black text-white">₹{totalCollection || 0}</p></div>
+      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/10 text-white rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform border border-white/20">
+        <IndianRupee size={20} className="sm:w-6 sm:h-6" />
+      </div>
+      <div className="relative z-10">
+        <p className="text-[9px] sm:text-[10px] text-slate-300 font-black uppercase tracking-widest mb-0.5">Collection</p>
+        <p className="text-xl sm:text-2xl font-black text-white">₹{totalCollection || 0}</p>
+      </div>
     </div>
   </div>
 );
 
-const QueueTable = ({ loading, assignedStudents, openPaymentModal, togglePhotoDeliveryStatus, toggleConfirmationStatus, setSelectedStudent, setDocsModalOpen, setUploadTarget, setIsUploadModalOpen, sendReminder, markAsArrived, markAsAbsent, markAsCompleted, editApplicationNumber, isOnlineAgent, setChatTarget }) => (
-  <div className="bg-white rounded-[2rem] shadow-sm border border-emerald-100 overflow-hidden flex flex-col">
-    <div className="p-5 sm:p-6 border-b border-emerald-100 flex justify-between items-center bg-gradient-to-r from-emerald-50 to-white shrink-0">
-      <div>
-        <h2 className="text-lg font-black text-slate-900 flex items-center gap-2"><LayoutDashboard size={20} className="text-emerald-600"/> Agent Queue Hub</h2>
-        <p className="text-xs font-bold text-slate-500 mt-1">Manage student flow, documents, payment, and final completion.</p>
-      </div>
-      <div className="text-xs font-bold text-slate-500 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm">{assignedStudents?.length || 0} Records</div>
-    </div>
+const QueueTable = ({
+  loading,
+  allCount,
+  filteredCount,
+  groupedStudents,
+  dateCounts,
+  todayStr,
+  yesterdayStr,
+  searchTerm,
+  setSearchTerm,
+  dateFilter,
+  setDateFilter,
+  customDate,
+  setCustomDate,
+  statusFilter,
+  setStatusFilter,
+  openPaymentModal,
+  setSelectedStudent,
+  setDocsModalOpen,
+  setUploadTarget,
+  setIsUploadModalOpen,
+  sendTokenOnWhatsApp,
+  sendReminder,
+  markAsArrived,
+  markAsAbsent,
+  markAsCompleted,
+  editApplicationNumber,
+  isOnlineAgent,
+}) => {
+  const isFiltering = Boolean(searchTerm.trim()) || dateFilter !== 'all' || statusFilter !== 'all';
 
-    <div className="p-4 sm:p-6 bg-slate-50/60 flex-1">
-      {loading ? (
-        <div className="py-12 text-center text-gray-400 bg-white rounded-xl border border-gray-100"><Loader2 className="animate-spin inline mr-2"/> Syncing Queue Data...</div>
-      ) : assignedStudents?.length === 0 ? (
-        <div className="py-16 text-center bg-white rounded-xl border border-gray-100 shadow-sm">
-          <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3"><Users size={24} className="text-gray-300"/></div>
-          <p className="text-gray-500 font-bold">Queue is empty</p>
-          <p className="text-xs text-gray-400 mt-1">{isOnlineAgent ? 'Toggle Go Live to accept requests.' : 'Waiting for walk-ins or assigned slots.'}</p>
+  const clearFilters = () => {
+    setSearchTerm('');
+    setDateFilter('all');
+    setCustomDate('');
+    setStatusFilter('all');
+  };
+
+  const chipClass = (active) =>
+    `px-3.5 py-2 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 ${
+      active
+        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
+        : 'bg-white text-slate-600 border-gray-200 hover:border-emerald-300 hover:text-emerald-700'
+    }`;
+
+  return (
+    <div className="bg-white rounded-[2rem] shadow-sm border border-emerald-100 overflow-hidden flex flex-col">
+      <div className="p-5 sm:p-6 border-b border-emerald-100 flex justify-between items-center bg-gradient-to-r from-emerald-50 to-white shrink-0 gap-3">
+        <div>
+          <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+            <LayoutDashboard size={20} className="text-emerald-600" /> Agent Queue Hub
+          </h2>
+          <p className="text-xs font-bold text-slate-500 mt-1">
+            Search students, send digital tokens on WhatsApp, manage documents & view forms date-wise.
+          </p>
         </div>
-      ) : (
-        <div className="space-y-4">
-          {assignedStudents.map((student) => (
-            <div key={student?.id} className={`bg-white border rounded-[1.25rem] p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col lg:flex-row gap-5 lg:items-center ${student?.status === 'Absent' || student?.status === 'Cancelled' ? 'border-red-100 opacity-60 grayscale-[50%]' : student?.status === 'Completed' ? 'border-emerald-100 bg-emerald-50/10' : 'border-gray-200 hover:border-indigo-200'}`}>
-              
-              <div className="flex items-center gap-4 lg:w-1/4">
-                <div className="w-12 h-12 rounded-full bg-gray-100 border border-gray-200 flex items-center justify-center text-gray-500 font-black text-lg shrink-0">
-                  {(student?.fullName || 'S').charAt(0).toUpperCase()}
-                </div>
-                <div className="min-w-0">
-                  <p className="font-black text-gray-900 text-base leading-tight truncate">{student?.fullName || 'Unknown'}</p>
-                  <p className="text-xs text-gray-500 font-bold flex items-center gap-1 mt-1 hover:text-indigo-600 cursor-pointer w-fit" onClick={() => window.open(`tel:${student?.mobile}`)}><MessageCircle size={12}/> {student?.mobile || 'N/A'}</p>
-                  <div className="flex gap-1.5 mt-2">
-                    <span className="text-[9px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-black uppercase tracking-widest">{student?.category || 'GEN'}</span>
-                    
-                    {/* 🌟 FIX: Added Edit Button functionality here 🌟 */}
-                    {student?.applicationNumber && student.applicationNumber !== 'N/A' && (
-                      <span className="text-[9px] bg-indigo-50 text-indigo-600 border border-indigo-100 px-2 py-0.5 rounded font-black uppercase tracking-widest truncate max-w-[150px] flex items-center gap-1">
-                        ID: {student.applicationNumber}
-                        <button onClick={() => editApplicationNumber(student)} className="text-indigo-400 hover:text-indigo-800 transition-colors ml-0.5" title="Edit Application Number">
-                          <Edit size={10} />
-                        </button>
+        <div className="text-xs font-bold text-slate-500 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm shrink-0">
+          {isFiltering ? `${filteredCount} / ${allCount}` : allCount} Records
+        </div>
+      </div>
+
+      {/* 🔍 SEARCH + DATE-WISE + STATUS FILTERS */}
+      <div className="px-4 sm:px-6 pt-4 sm:pt-5 bg-slate-50/60 space-y-3">
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by name, mobile, digital token, exam, application no..."
+            className="w-full bg-white border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 rounded-xl py-3 pl-11 pr-10 outline-none text-sm font-bold text-slate-800 placeholder:text-slate-400 placeholder:font-semibold transition-all"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-gray-100 transition-colors"
+              title="Clear search"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilter('today');
+                setCustomDate('');
+              }}
+              className={chipClass(dateFilter === 'today')}
+            >
+              Today{' '}
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${dateFilter === 'today' ? 'bg-white/20' : 'bg-gray-100'}`}>
+                {dateCounts.today}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilter('yesterday');
+                setCustomDate('');
+              }}
+              className={chipClass(dateFilter === 'yesterday')}
+            >
+              Yesterday{' '}
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${dateFilter === 'yesterday' ? 'bg-white/20' : 'bg-gray-100'}`}>
+                {dateCounts.yesterday}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setDateFilter('all');
+                setCustomDate('');
+              }}
+              className={chipClass(dateFilter === 'all')}
+            >
+              All Dates{' '}
+              <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${dateFilter === 'all' ? 'bg-white/20' : 'bg-gray-100'}`}>
+                {dateCounts.all}
+              </span>
+            </button>
+
+            <label className={`${chipClass(dateFilter === 'custom')} cursor-pointer relative`}>
+              <CalendarDays size={14} />
+              {dateFilter === 'custom' && customDate ? formatDateLabel(customDate) : 'Pick Date'}
+              <input
+                type="date"
+                value={customDate}
+                onChange={(e) => {
+                  setCustomDate(e.target.value);
+                  setDateFilter(e.target.value ? 'custom' : 'all');
+                }}
+                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+              />
+            </label>
+
+            {isFiltering && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-3 py-2 rounded-xl text-xs font-black text-red-600 bg-red-50 border border-red-100 hover:bg-red-100 transition-colors flex items-center gap-1"
+              >
+                <X size={12} /> Clear
+              </button>
+            )}
+          </div>
+
+          {/* Quick Status Filter */}
+          <div className="flex items-center gap-1.5">
+            {[
+              { id: 'all', label: 'All' },
+              { id: 'pending', label: 'Pending' },
+              { id: 'completed', label: 'Completed' },
+            ].map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => setStatusFilter(st.id)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all ${
+                  statusFilter === st.id
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-500 border-gray-200 hover:border-slate-300'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* 📋 QUEUE BODY (Grouped Date-Wise: Today -> Yesterday -> Date-Wise) */}
+      <div className="p-4 sm:p-6 bg-slate-50/60 flex-1">
+        {loading ? (
+          <div className="py-12 text-center text-gray-400 bg-white rounded-xl border border-gray-100">
+            <Loader2 className="animate-spin inline mr-2" /> Syncing Queue Data...
+          </div>
+        ) : allCount === 0 ? (
+          <div className="py-16 text-center bg-white rounded-xl border border-gray-100 shadow-sm">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
+              <Users size={24} className="text-gray-300" />
+            </div>
+            <p className="text-gray-500 font-bold">Queue is empty</p>
+            <p className="text-xs text-gray-400 mt-1">
+              {isOnlineAgent ? 'Toggle Go Live to accept requests.' : 'Waiting for walk-ins or assigned slots.'}
+            </p>
+          </div>
+        ) : groupedStudents.length === 0 ? (
+          <div className="py-14 text-center bg-white rounded-xl border border-gray-100 shadow-sm">
+            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
+              <Search size={24} className="text-gray-300" />
+            </div>
+            <p className="text-gray-500 font-bold">No students found</p>
+            <p className="text-xs text-gray-400 mt-1">Try a different search keyword, status, or date.</p>
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="mt-4 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-black hover:bg-emerald-100 transition-colors"
+            >
+              Clear Filters
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {groupedStudents.map(([dateKey, studentsInGroup]) => {
+              const meta = getDateGroupMeta(dateKey, todayStr, yesterdayStr);
+              return (
+                <div key={dateKey} className="space-y-3">
+                  {/* Date Section Header */}
+                  <div className="flex items-center justify-between px-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider ${
+                          meta.tone === 'today'
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : meta.tone === 'yesterday'
+                              ? 'bg-amber-500 text-white shadow-sm'
+                              : meta.tone === 'upcoming'
+                                ? 'bg-indigo-600 text-white shadow-sm'
+                                : 'bg-slate-800 text-white'
+                        }`}
+                      >
+                        {meta.badge}
                       </span>
-                    )}
+                      <span className="text-xs sm:text-sm font-black text-slate-700">{meta.label}</span>
+                    </div>
+                    <span className="text-[11px] font-bold text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">
+                      {studentsInGroup.length} {studentsInGroup.length === 1 ? 'Form' : 'Forms'}
+                    </span>
+                  </div>
+
+                  {/* Student Cards */}
+                  <div className="space-y-3.5">
+                    {studentsInGroup.map((student) => {
+                      const token = getStudentToken(student);
+                      const dateStr = getStudentDateStr(student);
+                      const hasDocs = hasAnyDocuments(student?.documents, student?.vaultDocuments);
+                      const isInactive = student?.status === 'Absent' || student?.status === 'Cancelled';
+
+                      return (
+                        <div
+                          key={`${student?.collectionName || 'q'}_${student?.id}`}
+                          className={`bg-white border rounded-[1.25rem] p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col lg:flex-row gap-4 lg:items-center ${
+                            isInactive
+                              ? 'border-red-100 opacity-60 grayscale-[50%]'
+                              : student?.status === 'Completed'
+                                ? 'border-emerald-200 bg-emerald-50/15'
+                                : 'border-gray-200 hover:border-emerald-300'
+                          }`}
+                        >
+                          {/* 1. Student Details + Digital Token */}
+                          <div className="flex items-start gap-3.5 lg:w-[29%]">
+                            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-black text-lg shrink-0">
+                              {(student?.fullName || 'S').charAt(0).toUpperCase()}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-black text-gray-900 text-base leading-tight truncate">
+                                {student?.fullName || 'Unknown'}
+                              </p>
+                              <button
+                                type="button"
+                                onClick={() => student?.mobile && window.open(`tel:${student.mobile}`)}
+                                className="text-xs text-gray-500 font-bold flex items-center gap-1.5 mt-1 hover:text-emerald-600 transition-colors"
+                              >
+                                <Phone size={12} /> {student?.mobile || 'N/A'}
+                              </button>
+
+                              <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                {token && (
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200"
+                                    title="Digital Token"
+                                  >
+                                    <Ticket size={11} className="text-emerald-600" /> {token}
+                                  </span>
+                                )}
+                                <span className="text-[9px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-black uppercase tracking-widest">
+                                  {student?.category || 'GEN'}
+                                </span>
+                                {student?.applicationNumber && student.applicationNumber !== 'N/A' && (
+                                  <span className="text-[9px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-black uppercase tracking-wider inline-flex items-center gap-1 max-w-[165px]">
+                                    <span className="truncate">ID: {student.applicationNumber}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => editApplicationNumber(student)}
+                                      className="text-indigo-400 hover:text-indigo-800 transition-colors shrink-0"
+                                      title="Edit Application Number"
+                                    >
+                                      <Edit size={10} />
+                                    </button>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* 2. Exam + Slot + Date */}
+                          <div className="lg:w-[22%] flex flex-col justify-center border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5">
+                            <p className="font-black text-gray-800 text-sm truncate" title={student?.exam}>
+                              {student?.exam || 'N/A'}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                              <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-100">
+                                <Clock size={11} /> {student?.slotTime || 'N/A'}
+                              </span>
+                              {dateStr && (
+                                <span className="flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-1 rounded">
+                                  <CalendarDays size={11} /> {formatDateLabel(dateStr)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* 3. Status + Payment */}
+                          <div className="lg:w-[21%] flex gap-2 border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5 items-center">
+                            <span
+                              className={`flex-1 text-center px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border ${
+                                student?.status === 'Completed'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : student?.status === 'Arrived'
+                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                    : isInactive
+                                      ? 'bg-red-50 text-red-700 border-red-200'
+                                      : 'bg-gray-50 text-gray-600 border-gray-200'
+                              }`}
+                            >
+                              {student?.status || 'Pending'}
+                            </span>
+
+                            {student?.paymentStatus === 'Paid' ? (
+                              <button
+                                type="button"
+                                onClick={() => openPaymentModal(student)}
+                                className="flex-1 flex justify-center items-center gap-1 px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+                              >
+                                <CheckCircle size={12} /> Paid
+                                {student?.paymentAmount ? ` ₹${student.paymentAmount}` : ''}
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openPaymentModal(student)}
+                                className="flex-1 flex justify-center items-center gap-1 px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors animate-pulse"
+                              >
+                                <AlertCircle size={12} /> Due
+                              </button>
+                            )}
+                          </div>
+
+                          {/* 4. Actions (Docs + Mark Done + Send Token WA + Status Actions) */}
+                          <div className="lg:w-[28%] flex flex-col justify-center gap-2 border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5">
+                            <div className="flex gap-2 w-full">
+                              {hasDocs ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedStudent({
+                                      ...student,
+                                      documents: normalizeDocuments(student?.documents, student?.vaultDocuments),
+                                    });
+                                    setDocsModalOpen(true);
+                                  }}
+                                  className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-100 rounded-xl text-xs font-black transition-colors shadow-sm"
+                                >
+                                  <FileText size={14} /> Docs
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUploadTarget(student);
+                                    setIsUploadModalOpen(true);
+                                  }}
+                                  className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 rounded-xl text-xs font-black transition-colors shadow-sm"
+                                >
+                                  <Upload size={14} /> Upload
+                                </button>
+                              )}
+
+                              {ACTIVE_STATUSES.includes(student?.status) && (
+                                <button
+                                  type="button"
+                                  onClick={() => markAsCompleted(student)}
+                                  className="flex-1 flex justify-center items-center gap-1 px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-95"
+                                >
+                                  <Check size={14} /> Mark Done
+                                </button>
+                              )}
+                            </div>
+
+                            {!isInactive && (
+                              <div className="flex gap-1.5 w-full flex-wrap items-center justify-end lg:justify-start">
+                                {/* 1-Click WhatsApp Token Button + Sent Status */}
+                                <button
+                                  type="button"
+                                  onClick={() => sendTokenOnWhatsApp(student)}
+                                  className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase transition-colors border ${
+                                    student?.tokenWhatsappSent
+                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                                      : 'bg-green-600 text-white border-green-600 hover:bg-green-700 shadow-sm'
+                                  }`}
+                                  title="Send Digital Token & Slot Timing on WhatsApp"
+                                >
+                                  {student?.tokenWhatsappSent ? <CheckCircle size={12} /> : <Send size={11} />}
+                                  {student?.tokenWhatsappSent ? 'Token Sent ✓' : 'Send Token (WA)'}
+                                </button>
+
+                                {student?.status === 'Pending' && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        sendReminder(
+                                          student?.mobile,
+                                          student?.fullName,
+                                          student?.reportingTime || student?.slotTime
+                                        )
+                                      }
+                                      className="flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg text-[10px] font-black uppercase transition-colors"
+                                      title="Send WhatsApp Reminder"
+                                    >
+                                      <Bell size={12} /> Remind
+                                    </button>
+                                    {!isOnlineAgent && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => markAsArrived(student?.id, student?.collectionName)}
+                                          className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-100 rounded-lg text-[10px] font-black uppercase transition-colors"
+                                        >
+                                          Arrive
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => markAsAbsent(student?.id, student?.collectionName)}
+                                          className="flex items-center gap-1 px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 rounded-lg text-[10px] font-black uppercase transition-colors"
+                                        >
+                                          Skip
+                                        </button>
+                                      </>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-              </div>
-
-              <div className="lg:w-1/4 flex flex-col justify-center border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5">
-                <p className="font-black text-gray-800 text-sm truncate" title={student?.exam}>{student?.exam || 'N/A'}</p>
-                <div className="flex items-center gap-2 mt-2">
-                  <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-100"><Clock size={12}/> {student?.slotTime || 'N/A'}</span>
-                </div>
-              </div>
-
-              <div className="lg:w-1/4 flex flex-wrap lg:flex-col gap-2 border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5 justify-center">
-                <div className="flex gap-2 w-full">
-                  <span className={`flex-1 text-center px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border ${student?.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : student?.status === 'Arrived' ? 'bg-blue-50 text-blue-700 border-blue-200' : student?.status === 'Absent' || student?.status === 'Cancelled' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-gray-50 text-gray-600 border-gray-200'}`}>
-                    {student?.status || 'Pending'}
-                  </span>
-                  {student?.paymentStatus === 'Paid' ? (
-                    <button onClick={() => openPaymentModal(student)} className="flex-1 flex justify-center items-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"><CheckCircle size={12}/> Paid</button>
-                  ) : (
-                    <button onClick={() => openPaymentModal(student)} className="flex-1 flex justify-center items-center gap-1 px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors animate-pulse"><AlertCircle size={12}/> Due</button>
-                  )}
-                </div>
-                <div className="flex gap-2 w-full">
-                  <button onClick={() => togglePhotoDeliveryStatus(student?.id, student?.collectionName, student?.photoDelivered)} className={`flex-1 flex justify-center items-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border transition-colors ${student?.photoDelivered ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}>
-                    <Camera size={12}/> Photo
-                  </button>
-                  <button onClick={() => toggleConfirmationStatus(student?.id, student?.collectionName, student?.confirmationDelivered)} className={`flex-1 flex justify-center items-center gap-1.5 px-2 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest border transition-colors ${student?.confirmationDelivered ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-white text-gray-500 border-gray-200 hover:border-gray-300'}`}>
-                    <Printer size={12}/> Print
-                  </button>
-                </div>
-              </div>
-
-              <div className="lg:w-1/4 flex flex-col justify-center gap-2 border-t lg:border-t-0 lg:border-l border-gray-100 pt-4 lg:pt-0 lg:pl-5">
-                <div className="flex gap-2 w-full">
-                  {hasAnyDocuments(student?.documents, student?.vaultDocuments) ? (
-                    <button onClick={() => { setSelectedStudent({ ...student, documents: normalizeDocuments(student?.documents, student?.vaultDocuments) }); setDocsModalOpen(true); }} className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-100 rounded-xl text-xs font-black transition-colors shadow-sm"><Search size={14}/> Docs</button>
-                  ) : (
-                    <button onClick={() => { setUploadTarget(student); setIsUploadModalOpen(true); }} className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 rounded-xl text-xs font-black transition-colors shadow-sm"><Upload size={14}/> Upload</button>
-                  )}
-                  {student?.liveRequestId && student?.status !== 'Completed' && student?.status !== 'Cancelled' && student?.status !== 'Absent' && (
-                    <button onClick={() => setChatTarget(student)} className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-black shadow-md hover:bg-indigo-700 transition-colors">
-                      <MessageCircle size={14}/> Chat
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-2 w-full flex-wrap justify-end lg:justify-start">
-                  {student?.status === 'Pending' && <button onClick={() => sendReminder(student?.mobile, student?.fullName, student?.reportingTime)} className="flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg text-[10px] font-black uppercase transition-colors"><Bell size={12}/></button>}
-                  {student?.status === 'Pending' && !isOnlineAgent && <button onClick={() => markAsArrived(student?.id, student?.collectionName)} className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-100 rounded-lg text-[10px] font-black uppercase transition-colors">Arrive</button>}
-                  {student?.status === 'Pending' && !isOnlineAgent && <button onClick={() => markAsAbsent(student?.id, student?.collectionName)} className="flex items-center gap-1 px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 rounded-lg text-[10px] font-black uppercase transition-colors">Skip</button>}
-                  {(student?.status === 'Pending' || student?.status === 'Arrived' || student?.status === 'In Progress') && (
-                    <button onClick={() => markAsCompleted(student)} className="flex-1 flex justify-center items-center gap-1 px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-95"><Check size={14}/> Mark Done</button>
-                  )}
-                </div>
-              </div>
-
-            </div>
-          ))}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // -------------------------------------------------------------
-// 🚀 MAIN AGENT PANEL CONTROLLER 
+// 🚀 MAIN AGENT PANEL CONTROLLER
 // -------------------------------------------------------------
 export default function AgentPanel() {
-  const [isInitializing, setIsInitializing] = useState(true); 
+  const todayStr = getTodayStr();
+  const yesterdayStr = getYesterdayStr();
+
+  const [isInitializing, setIsInitializing] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [agentName, setAgentName] = useState('');
   const [pin, setPin] = useState('');
@@ -752,20 +1190,21 @@ export default function AgentPanel() {
   const [assignedStudents, setAssignedStudents] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // Search + Date-wise + Status filters (lifted so AgentStats stays synced)
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState('all'); // all | today | yesterday | custom
+  const [customDate, setCustomDate] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // all | pending | completed
+
   const [isLiveOnline, setIsLiveOnline] = useState(false);
   const [liveRequests, setLiveRequests] = useState([]);
   const [acceptingId, setAcceptingId] = useState(null);
   const [cancelingLiveId, setCancelingLiveId] = useState(null);
   const [offerCountdown, setOfferCountdown] = useState(LIVE_OFFER_DURATION_MS / 1000);
-  const claimingOfferIdRef = useRef(null);
   const autoSkipInProgressRef = useRef(null);
-  const [onlineAgents, setOnlineAgents] = useState([]);
-  const onlineAgentsRef = useRef([]);
-  const routingRequestRef = useRef(new Set());
   const isAgentBusyRef = useRef(false);
   const queueSnapshotVersionRef = useRef(0);
   const liveOfferIdsRef = useRef('');
-  const [chatTarget, setChatTarget] = useState(null);
   const [pendingQueueTick, setPendingQueueTick] = useState(0);
 
   const completedOverridesRef = useRef(new Map());
@@ -774,13 +1213,11 @@ export default function AgentPanel() {
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('edufill_completed_form_overrides') || '[]');
-
       const cleanEntries = (Array.isArray(saved) ? saved : []).filter(([key, value]) => {
         if (!key || String(key).startsWith('mobile:')) return false;
         if (!value || value.status !== 'Completed') return false;
         return true;
       });
-
       completedOverridesRef.current = new Map(cleanEntries);
       localStorage.setItem('edufill_completed_form_overrides', JSON.stringify(cleanEntries.slice(-300)));
     } catch (_) {
@@ -788,20 +1225,24 @@ export default function AgentPanel() {
     }
   }, []);
 
+  // ---------- Override / identity helpers ----------
   const getStudentOverrideKeys = (student = {}) => {
     const keys = [];
-    const collectionName = student?.collectionName || '';
-    const id = student?.id || '';
-    const liveRequestId = student?.liveRequestId || '';
-    const backendRequestId = student?.backendRequestId || '';
-    const firebaseRequestId = student?.firebaseRequestId || '';
-    
+    const { collectionName, id, liveRequestId, backendRequestId, firebaseRequestId } = student || {};
     if (collectionName && id) keys.push(`${collectionName}:${id}`);
     if (liveRequestId) keys.push(`live:${liveRequestId}`);
     if (backendRequestId) keys.push(`backend:${backendRequestId}`);
     if (firebaseRequestId) keys.push(`firebase:${firebaseRequestId}`);
-
     return [...new Set(keys.filter(Boolean))];
+  };
+
+  const persistOverrides = (limit) => {
+    try {
+      localStorage.setItem(
+        'edufill_completed_form_overrides',
+        JSON.stringify(Array.from(completedOverridesRef.current.entries()).slice(-limit))
+      );
+    } catch (_) {}
   };
 
   const saveCompletedOverride = (student = {}, updates = {}) => {
@@ -818,13 +1259,7 @@ export default function AgentPanel() {
       completedOverridesRef.current.set(key, finalUpdates);
     });
 
-    try {
-      localStorage.setItem(
-        'edufill_completed_form_overrides',
-        JSON.stringify(Array.from(completedOverridesRef.current.entries()).slice(-500))
-      );
-    } catch (_) {}
-
+    persistOverrides(500);
     return finalUpdates;
   };
 
@@ -832,13 +1267,7 @@ export default function AgentPanel() {
     getStudentOverrideKeys(student).forEach((key) => {
       completedOverridesRef.current.delete(key);
     });
-
-    try {
-      localStorage.setItem(
-        'edufill_completed_form_overrides',
-        JSON.stringify(Array.from(completedOverridesRef.current.entries()).slice(-300))
-      );
-    } catch (_) {}
+    persistOverrides(300);
   };
 
   const applyCompletedOverride = (student = {}) => {
@@ -875,6 +1304,15 @@ export default function AgentPanel() {
     return getQueueIdentityKeys(b).some((key) => aKeys.has(key));
   };
 
+  const persistPendingAccepted = () => {
+    try {
+      const all = JSON.parse(localStorage.getItem('edufill_pending_accepted_students') || '{}');
+      const agentKey = agentData?.id || agentData?.name || 'default';
+      all[agentKey] = Array.from(pendingAcceptedStudentsRef.current.entries()).slice(-50);
+      localStorage.setItem('edufill_pending_accepted_students', JSON.stringify(all));
+    } catch (_) {}
+  };
+
   const storePendingAcceptedStudent = (student = {}) => {
     const key =
       student?.backendRequestId ||
@@ -885,8 +1323,8 @@ export default function AgentPanel() {
     const activeStudent = {
       ...student,
       id: student?.id || key,
-      collectionName: student?.collectionName || '__backend_live_queue__',
-      status: student?.status === 'Completed' ? 'Completed' : (student?.status || 'Pending'),
+      collectionName: student?.collectionName || VIRTUAL_QUEUE_COLLECTION,
+      status: student?.status === 'Completed' ? 'Completed' : student?.status || 'Pending',
       assignedTo: student?.assignedTo || agentData?.name || '',
       _localAccepted: true,
       _savedAt: Date.now(),
@@ -899,42 +1337,15 @@ export default function AgentPanel() {
       activeStudent.completedAt = null;
     }
 
-    const safeStudent = activeStudent.status === 'Completed'
-      ? applyCompletedOverride(activeStudent)
-      : activeStudent;
+    const safeStudent =
+      activeStudent.status === 'Completed' ? applyCompletedOverride(activeStudent) : activeStudent;
 
     pendingAcceptedStudentsRef.current.set(String(key), safeStudent);
-
-    try {
-      const all = JSON.parse(localStorage.getItem('edufill_pending_accepted_students') || '{}');
-      const agentKey = agentData?.id || agentData?.name || 'default';
-      all[agentKey] = Array.from(pendingAcceptedStudentsRef.current.entries()).slice(-50);
-      localStorage.setItem('edufill_pending_accepted_students', JSON.stringify(all));
-    } catch (_) {}
+    persistPendingAccepted();
 
     setLoading(false);
     setPendingQueueTick((tick) => tick + 1);
     return safeStudent;
-  };
-
-  const clearPendingAcceptedStudent = (student = {}) => {
-    const ids = [
-      student?.backendRequestId,
-      student?.liveRequestId,
-      student?.firebaseRequestId,
-      student?.id,
-    ].filter(Boolean).map(String);
-
-    ids.forEach((id) => pendingAcceptedStudentsRef.current.delete(id));
-
-    try {
-      const all = JSON.parse(localStorage.getItem('edufill_pending_accepted_students') || '{}');
-      const agentKey = agentData?.id || agentData?.name || 'default';
-      all[agentKey] = Array.from(pendingAcceptedStudentsRef.current.entries()).slice(-50);
-      localStorage.setItem('edufill_pending_accepted_students', JSON.stringify(all));
-    } catch (_) {}
-
-    setPendingQueueTick((tick) => tick + 1);
   };
 
   const mergePendingAcceptedStudents = (list = []) => {
@@ -942,7 +1353,6 @@ export default function AgentPanel() {
     const pending = Array.from(pendingAcceptedStudentsRef.current.values()).map(applyCompletedOverride);
 
     const merged = [...base];
-
     pending.forEach((pendingStudent) => {
       if (!merged.some((item) => sameQueueStudent(item, pendingStudent))) {
         merged.push(pendingStudent);
@@ -956,24 +1366,31 @@ export default function AgentPanel() {
     const backendRequestId = toLiveRequestId(request);
     const firebaseRequestId = request.firebaseRequestId || null;
     const docs = normalizeDocuments(request.documents, request.vaultDocuments);
+    const isDone = String(request.status || '').toLowerCase() === 'completed';
+    const ts = request.acceptedAt || request.createdAt || new Date().toISOString();
+    const derivedDate = normalizeDateStr(request.slotDate) || toLocalDateStr(getExactMillis(ts, Date.now())) || todayStr;
 
     return applyCompletedOverride({
       id: backendRequestId || firebaseRequestId || `backend_${Date.now()}`,
-      collectionName: '__backend_live_queue__',
+      collectionName: VIRTUAL_QUEUE_COLLECTION,
       fullName: request.name || request.fullName || 'Student',
       mobile: request.mobile || request.phone || 'N/A',
       exam: request.exam || 'N/A',
       institute: 'Online Student (Website)',
-      category: 'General',
-      tokenNumber: request.tokenNumber || `WEB-${String(backendRequestId || Date.now()).slice(-6)}`,
-      status: String(request.status || '').toLowerCase() === 'completed' ? 'Completed' : 'Pending',
-      completed: String(request.status || '').toLowerCase() === 'completed',
-      isCompleted: String(request.status || '').toLowerCase() === 'completed',
+      category: request.category || 'General',
+      tokenNumber:
+        request.tokenNumber ||
+        request.digitalToken ||
+        `WEB-${String(backendRequestId || Date.now()).slice(-6).toUpperCase()}`,
+      status: isDone ? 'Completed' : 'Pending',
+      completed: isDone,
+      isCompleted: isDone,
       paymentStatus: request.paymentStatus || 'Due',
-      photoDelivered: request.photoDelivered || false,
-      confirmationDelivered: request.confirmationDelivered || false,
+      paymentAmount: request.paymentAmount || '',
+      tokenWhatsappSent: Boolean(request.tokenWhatsappSent),
+      tokenWhatsappSentAt: request.tokenWhatsappSentAt || null,
       assignedTo: request.acceptedAgentName || request.agentName || agentData?.name || '',
-      slotDate: todayStr,
+      slotDate: derivedDate,
       slotTime: request.slotTime || 'Live',
       liveRequestId: backendRequestId || firebaseRequestId,
       backendRequestId,
@@ -984,31 +1401,38 @@ export default function AgentPanel() {
       vaultDocuments: docs,
       vaultUserId: request.firebaseUserId || request.userId || request.vaultUserId || null,
       documentSource: hasAnyDocuments(docs) ? 'vault' : null,
-      timestamp: request.acceptedAt || request.createdAt || new Date().toISOString(),
+      timestamp: ts,
       _backendQueueOnly: true,
     });
   };
 
   const normalizeFirestoreLiveRequestStudent = (id, data = {}) => {
     const docs = normalizeDocuments(data.documents, data.vaultDocuments);
+    const isDone = String(data.status || '').toLowerCase() === 'completed';
+    const ts = data.acceptedAt || data.timestamp || data.createdAt || new Date().toISOString();
+    const derivedDate = normalizeDateStr(data.slotDate) || toLocalDateStr(getExactMillis(ts, Date.now())) || todayStr;
 
     return applyCompletedOverride({
       id: id || data.backendRequestId || data.liveRequestId || `live_${Date.now()}`,
-      collectionName: '__backend_live_queue__',
+      collectionName: VIRTUAL_QUEUE_COLLECTION,
       fullName: data.name || data.fullName || 'Student',
       mobile: data.mobile || data.phone || data.userPhone || 'N/A',
       exam: data.exam || 'N/A',
       institute: 'Online Student (Website)',
       category: data.category || 'General',
-      tokenNumber: data.tokenNumber || `WEB-${String(id || data.backendRequestId || Date.now()).slice(-6)}`,
-      status: String(data.status || '').toLowerCase() === 'completed' ? 'Completed' : 'Pending',
-      completed: String(data.status || '').toLowerCase() === 'completed',
-      isCompleted: String(data.status || '').toLowerCase() === 'completed',
+      tokenNumber:
+        data.tokenNumber ||
+        data.digitalToken ||
+        `WEB-${String(id || data.backendRequestId || Date.now()).slice(-6).toUpperCase()}`,
+      status: isDone ? 'Completed' : 'Pending',
+      completed: isDone,
+      isCompleted: isDone,
       paymentStatus: data.paymentStatus || 'Due',
-      photoDelivered: data.photoDelivered || false,
-      confirmationDelivered: data.confirmationDelivered || false,
+      paymentAmount: data.paymentAmount || '',
+      tokenWhatsappSent: Boolean(data.tokenWhatsappSent),
+      tokenWhatsappSentAt: data.tokenWhatsappSentAt || null,
       assignedTo: data.agentName || data.assignedTo || agentData?.name || '',
-      slotDate: todayStr,
+      slotDate: derivedDate,
       slotTime: data.slotTime || 'Live',
       liveRequestId: data.backendRequestId || data.liveRequestId || id,
       backendRequestId: data.backendRequestId || data.liveRequestId || null,
@@ -1019,11 +1443,12 @@ export default function AgentPanel() {
       vaultDocuments: docs,
       vaultUserId: data.vaultUserId || data.userId || null,
       documentSource: hasAnyDocuments(docs) ? 'vault' : null,
-      timestamp: data.acceptedAt || data.timestamp || data.createdAt || new Date().toISOString(),
+      timestamp: ts,
       _rescuedFromLiveRequest: true,
     });
   };
 
+  // Restore locally saved accepted students after login
   useEffect(() => {
     if (!isAuthenticated || !agentData?.id) return;
 
@@ -1049,14 +1474,112 @@ export default function AgentPanel() {
     } catch (_) {}
   }, [isAuthenticated, agentData?.id, agentData?.name]);
 
-  const isOnlineAgent = agentData?.institute?.toLowerCase()?.includes('online') || agentData?.agentType === 'online' || agentData?.isOnlineAgent === true || false;
-  const visibleAssignedStudents = mergePendingAcceptedStudents(assignedStudents);
-  const isAgentBusy = Boolean(agentData?.busy || agentData?.isBusy) || (
-    isOnlineAgent
-      ? visibleAssignedStudents?.some(s => s?.liveRequestId && (s?.status === 'Pending' || s?.status === 'Arrived' || s?.status === 'In Progress'))
-      : visibleAssignedStudents?.some(s => s?.status === 'Pending' || s?.status === 'Arrived' || s?.status === 'In Progress')
+  const isOnlineAgent =
+    agentData?.institute?.toLowerCase()?.includes('online') ||
+    agentData?.agentType === 'online' ||
+    agentData?.isOnlineAgent === true ||
+    false;
+
+  const visibleAssignedStudents = useMemo(
+    () => mergePendingAcceptedStudents(assignedStudents),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [assignedStudents, pendingQueueTick]
   );
 
+  // Date counts for quick filter chips
+  const dateCounts = useMemo(() => {
+    let today = 0;
+    let yesterday = 0;
+    visibleAssignedStudents.forEach((s) => {
+      const d = getStudentDateStr(s);
+      if (d === todayStr) today += 1;
+      else if (d === yesterdayStr) yesterday += 1;
+    });
+    return { all: visibleAssignedStudents.length, today, yesterday };
+  }, [visibleAssignedStudents, todayStr, yesterdayStr]);
+
+  // Step 1: Date-filtered list (drives AgentStats too)
+  const dateFilteredStudents = useMemo(() => {
+    if (dateFilter === 'all') return visibleAssignedStudents;
+    return visibleAssignedStudents.filter((s) => {
+      const d = getStudentDateStr(s);
+      if (dateFilter === 'today') return d === todayStr;
+      if (dateFilter === 'yesterday') return d === yesterdayStr;
+      if (dateFilter === 'custom' && customDate) return d === customDate;
+      return true;
+    });
+  }, [visibleAssignedStudents, dateFilter, customDate, todayStr, yesterdayStr]);
+
+  // Step 2: Search + Status filter
+  const filteredStudents = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const termDigits = term.replace(/\D/g, '');
+
+    return dateFilteredStudents.filter((s) => {
+      if (statusFilter === 'pending' && !ACTIVE_STATUSES.includes(s?.status)) return false;
+      if (statusFilter === 'completed' && s?.status !== 'Completed') return false;
+
+      if (!term) return true;
+
+      const textHaystack = [
+        s?.fullName,
+        s?.exam,
+        s?.category,
+        s?.status,
+        s?.applicationNumber,
+        s?.institute,
+        getStudentToken(s),
+      ].map((v) => String(v || '').toLowerCase());
+
+      if (textHaystack.some((v) => v.includes(term))) return true;
+
+      if (termDigits.length >= 3) {
+        const mobileDigits = String(s?.mobile || '').replace(/\D/g, '');
+        if (mobileDigits.includes(termDigits)) return true;
+      }
+
+      return false;
+    });
+  }, [dateFilteredStudents, searchTerm, statusFilter]);
+
+  // Step 3: Group date-wise -> Today, then Yesterday, then date-wise (newest first)
+  const groupedStudents = useMemo(() => {
+    const groups = new Map();
+    filteredStudents.forEach((student) => {
+      const key = getStudentDateStr(student);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(student);
+    });
+
+    const getDateRank = (d) => {
+      if (d === todayStr) return 0;
+      if (d === yesterdayStr) return 1;
+      return 2;
+    };
+
+    return Array.from(groups.entries()).sort(([aKey], [bKey]) => {
+      const rankDiff = getDateRank(aKey) - getDateRank(bKey);
+      if (rankDiff !== 0) return rankDiff;
+      return bKey.localeCompare(aKey);
+    });
+  }, [filteredStudents, todayStr, yesterdayStr]);
+
+  const statsScopeLabel =
+    dateFilter === 'today'
+      ? 'Today'
+      : dateFilter === 'yesterday'
+        ? 'Yesterday'
+        : dateFilter === 'custom' && customDate
+          ? formatDateLabel(customDate)
+          : 'All Dates';
+
+  const isAgentBusy =
+    Boolean(agentData?.busy || agentData?.isBusy) ||
+    (isOnlineAgent
+      ? visibleAssignedStudents.some((s) => s?.liveRequestId && ACTIVE_STATUSES.includes(s?.status))
+      : visibleAssignedStudents.some((s) => ACTIVE_STATUSES.includes(s?.status)));
+
+  // ---------- Modal / form state ----------
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [docsModalOpen, setDocsModalOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -1066,30 +1589,36 @@ export default function AgentPanel() {
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadTarget, setUploadTarget] = useState(null);
-  
+
   const [replaceCropModalOpen, setReplaceCropModalOpen] = useState(false);
   const [replaceImgSrc, setReplaceImgSrc] = useState('');
   const [replaceDocKey, setReplaceDocKey] = useState('');
   const [replaceRawFile, setReplaceRawFile] = useState(null);
   const [replaceCrop, setReplaceCrop] = useState();
   const [replaceCompletedCrop, setReplaceCompletedCrop] = useState(null);
-  const [replacingDoc, setReplacingDoc] = useState(null); 
+  const [replacingDoc, setReplacingDoc] = useState(null);
   const replaceImgRef = useRef(null);
 
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  const todayStr = new Date(now.getTime() - (offset*60*1000)).toISOString().split('T')[0];
-
-  const [walkInForm, setWalkInForm] = useState({ exam: '', institute: '', fullName: '', mobile: '', batchName: '', category: '', slotDate: todayStr, slotTime: '' });
+  const emptyWalkInForm = {
+    exam: '',
+    institute: '',
+    fullName: '',
+    mobile: '',
+    batchName: '',
+    category: '',
+    slotDate: todayStr,
+    slotTime: '',
+  };
+  const [walkInForm, setWalkInForm] = useState(emptyWalkInForm);
   const [savingWalkIn, setSavingWalkIn] = useState(false);
   const [approvedInstitutes, setApprovedInstitutes] = useState([]);
-  const [bookingSettings, setBookingSettings] = useState({ startTime: "10:00 AM", endTime: "06:00 PM", holidays: [] });
+  const [bookingSettings, setBookingSettings] = useState({
+    startTime: '10:00 AM',
+    endTime: '06:00 PM',
+    holidays: [],
+  });
   const [bookedSlotsInfo, setBookedSlotsInfo] = useState({});
   const [instituteCapacity, setInstituteCapacity] = useState(0);
-
-  useEffect(() => {
-    onlineAgentsRef.current = onlineAgents;
-  }, [onlineAgents]);
 
   useEffect(() => {
     isAgentBusyRef.current = Boolean(isAgentBusy);
@@ -1097,84 +1626,76 @@ export default function AgentPanel() {
 
   const setLiveRequestsIfChanged = (nextOffers = []) => {
     const nextList = (nextOffers || []).filter(Boolean).slice(0, 1);
-    const nextKey = nextList.map((item) => `${item?.id || ''}:${item?.offerExpiresAt || item?.expiresAt || ''}`).join('|');
-
+    const nextKey = nextList
+      .map((item) => `${item?.id || ''}:${item?.offerExpiresAt || item?.expiresAt || ''}`)
+      .join('|');
     if (liveOfferIdsRef.current === nextKey) return;
-
     liveOfferIdsRef.current = nextKey;
     setLiveRequests(nextList);
   };
 
+  // ---------- Session restore ----------
   useEffect(() => {
     const verifyStoredSession = async () => {
       const storedAgentId = localStorage.getItem('edufill_agent_session');
       if (storedAgentId) {
         try {
-          const docRef = doc(db, "Employees", storedAgentId);
-          const docSnap = await getDoc(docRef);
+          const docSnap = await getDoc(doc(db, 'Employees', storedAgentId));
           if (docSnap.exists()) {
             const data = docSnap.data() || {};
             setAgentData({ id: docSnap.id, ...data });
             setIsAuthenticated(true);
-            setIsLiveOnline(data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live');
-          } 
-          else { localStorage.removeItem('edufill_agent_session'); }
-        } catch (err) { console.error("Auto-login failed:", err); }
+            setIsLiveOnline(
+              data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live'
+            );
+          } else {
+            localStorage.removeItem('edufill_agent_session');
+          }
+        } catch (err) {
+          console.error('Auto-login failed:', err);
+        }
       }
-      setIsInitializing(false); 
+      setIsInitializing(false);
     };
     verifyStoredSession();
   }, []);
 
+  // ---------- Firestore queue listeners ----------
   useEffect(() => {
-    if (!isAuthenticated || !isOnlineAgent) {
-      setOnlineAgents([]);
-      return undefined;
-    }
+    if (!isAuthenticated || !agentData?.name) return undefined;
 
-    const unsub = onSnapshot(collection(db, 'Employees'), (snapshot) => {
-      const agents = [];
-      snapshot.forEach((docSnap) => {
-        const data = docSnap.data() || {};
-        const agent = { id: docSnap.id, ...data };
-        if (isOnlineAgentEmployee(agent)) agents.push(agent);
-      });
-      setOnlineAgents(agents);
-    }, (error) => {
-      console.error('Online agents listener failed:', error);
-    });
-
-    return () => unsub();
-  }, [isAuthenticated, isOnlineAgent]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !agentData?.name) return;
-    
     const collectionsToFetch = ['Ribosome_Students', 'Unacademy_Students', 'Other_Students'];
     const unsubBookings = [];
-    collectionsToFetch.forEach(colName => {
-      const q = query(collection(db, colName), where("assignedTo", "==", agentData.name));
+
+    collectionsToFetch.forEach((colName) => {
+      const q = query(collection(db, colName), where('assignedTo', '==', agentData.name));
       const unsub = onSnapshot(q, async (snapshot) => {
         const docs = [];
-        snapshot.forEach(docSnap => docs.push({ id: docSnap.id, collectionName: colName, ...docSnap.data() }));
+        snapshot.forEach((docSnap) => docs.push({ id: docSnap.id, collectionName: colName, ...docSnap.data() }));
         const snapshotVersion = Date.now() + Math.random();
         queueSnapshotVersionRef.current = snapshotVersion;
 
-        setAssignedStudents(prev => {
-          const previousById = new Map(prev.filter(p => p.collectionName === colName).map(p => [p.id, p]));
-          const preparedDocs = docs.map(student => {
+        setAssignedStudents((prev) => {
+          const previousById = new Map(prev.filter((p) => p.collectionName === colName).map((p) => [p.id, p]));
+          const preparedDocs = docs.map((student) => {
             const previous = previousById.get(student.id);
-            const mergedDocs = normalizeDocuments(student.documents, student.vaultDocuments, previous?.documents, previous?.vaultDocuments);
+            const mergedDocs = normalizeDocuments(
+              student.documents,
+              student.vaultDocuments,
+              previous?.documents,
+              previous?.vaultDocuments
+            );
             return applyCompletedOverride({
               ...previous,
               ...student,
+              tokenWhatsappSent: Boolean(student.tokenWhatsappSent || previous?.tokenWhatsappSent),
               documents: mergedDocs,
               vaultDocuments: normalizeDocuments(student.vaultDocuments, previous?.vaultDocuments, mergedDocs),
               vaultUserId: student.vaultUserId || previous?.vaultUserId || null,
               documentSource: student.documentSource || previous?.documentSource || null,
             });
           });
-          const others = prev.filter(p => p.collectionName !== colName);
+          const others = prev.filter((p) => p.collectionName !== colName);
           return mergePendingAcceptedStudents([...others, ...preparedDocs]);
         });
         setLoading(false);
@@ -1190,15 +1711,29 @@ export default function AgentPanel() {
           })
         ).then((enrichedDocs) => {
           if (queueSnapshotVersionRef.current !== snapshotVersion) return;
-          setAssignedStudents(prev => {
-            const others = prev.filter(p => p.collectionName !== colName);
-            const previousById = new Map(prev.filter(p => p.collectionName === colName).map(p => [p.id, p]));
-            const mergedDocs = enrichedDocs.map(student => applyCompletedOverride({
-              ...(previousById.get(student.id) || {}),
-              ...student,
-              documents: normalizeDocuments(student.documents, student.vaultDocuments, previousById.get(student.id)?.documents, previousById.get(student.id)?.vaultDocuments),
-              vaultDocuments: normalizeDocuments(student.vaultDocuments, student.documents, previousById.get(student.id)?.vaultDocuments),
-            }));
+          setAssignedStudents((prev) => {
+            const others = prev.filter((p) => p.collectionName !== colName);
+            const previousById = new Map(prev.filter((p) => p.collectionName === colName).map((p) => [p.id, p]));
+            const mergedDocs = enrichedDocs.map((student) =>
+              applyCompletedOverride({
+                ...(previousById.get(student.id) || {}),
+                ...student,
+                tokenWhatsappSent: Boolean(
+                  student.tokenWhatsappSent || previousById.get(student.id)?.tokenWhatsappSent
+                ),
+                documents: normalizeDocuments(
+                  student.documents,
+                  student.vaultDocuments,
+                  previousById.get(student.id)?.documents,
+                  previousById.get(student.id)?.vaultDocuments
+                ),
+                vaultDocuments: normalizeDocuments(
+                  student.vaultDocuments,
+                  student.documents,
+                  previousById.get(student.id)?.vaultDocuments
+                ),
+              })
+            );
             return mergePendingAcceptedStudents([...others, ...mergedDocs]);
           });
         });
@@ -1206,18 +1741,29 @@ export default function AgentPanel() {
       unsubBookings.push(unsub);
     });
 
-    const qCamps = query(collection(db, "Camp_Requests"), where("status", "==", "Completed"));
+    const qCamps = query(collection(db, 'Camp_Requests'), where('status', '==', 'Completed'));
     const unsubCamps = onSnapshot(qCamps, (snapshot) => {
-      const instList = []; snapshot.forEach(doc => { if(doc.data()?.instituteName) instList.push(doc.data().instituteName); });
-      setApprovedInstitutes([...new Set(instList)].filter(name => name !== 'Ribosome Institute' && name !== 'Unacademy'));
+      const instList = [];
+      snapshot.forEach((d) => {
+        if (d.data()?.instituteName) instList.push(d.data().instituteName);
+      });
+      setApprovedInstitutes(
+        [...new Set(instList)].filter((name) => name !== 'Ribosome Institute' && name !== 'Unacademy')
+      );
     });
 
-    const bookingRef = doc(db, "PlatformSettings", "bookingControls");
-    const unsubBooking = onSnapshot(bookingRef, (docSnap) => { if (docSnap.exists()) setBookingSettings(docSnap.data() || {}); });
+    const unsubBooking = onSnapshot(doc(db, 'PlatformSettings', 'bookingControls'), (docSnap) => {
+      if (docSnap.exists()) setBookingSettings(docSnap.data() || {});
+    });
 
-    return () => { unsubBookings.forEach(unsub => unsub()); unsubCamps(); unsubBooking(); };
+    return () => {
+      unsubBookings.forEach((unsub) => unsub());
+      unsubCamps();
+      unsubBooking();
+    };
   }, [isAuthenticated, agentData?.id, agentData?.name]);
 
+  // ---------- Rescue assigned student when agent is locked as busy ----------
   useEffect(() => {
     if (!isAuthenticated || !agentData?.id) return undefined;
 
@@ -1227,10 +1773,10 @@ export default function AgentPanel() {
       agentData?.currentLiveRequestId ||
       agentData?.currentStudentId
     );
-
     if (!busyLocked) return undefined;
 
     let cancelled = false;
+    const QUEUE_COLLECTIONS = ['Other_Students', 'Ribosome_Students', 'Unacademy_Students', 'Slot_Bookings'];
 
     const addRescuedStudent = (student) => {
       if (cancelled || !student) return false;
@@ -1256,27 +1802,20 @@ export default function AgentPanel() {
 
     const fetchQueueDocById = async (studentId) => {
       if (!studentId) return false;
-
-      for (const col of ['Other_Students', 'Ribosome_Students', 'Unacademy_Students', 'Slot_Bookings']) {
+      for (const col of QUEUE_COLLECTIONS) {
         try {
           const snap = await getDoc(doc(db, col, studentId));
           if (snap.exists()) {
-            return addRescuedStudent({
-              id: snap.id,
-              collectionName: col,
-              ...snap.data(),
-            });
+            return addRescuedStudent({ id: snap.id, collectionName: col, ...snap.data() });
           }
         } catch (_) {}
       }
-
       return false;
     };
 
     const fetchQueueDocByField = async (field, value) => {
       if (!value) return false;
-
-      for (const col of ['Other_Students', 'Ribosome_Students', 'Unacademy_Students', 'Slot_Bookings']) {
+      for (const col of QUEUE_COLLECTIONS) {
         try {
           const snap = await getDocs(query(collection(db, col), where(field, '==', value)));
           for (const docSnap of snap.docs) {
@@ -1287,22 +1826,16 @@ export default function AgentPanel() {
               String(data.assignedTo).trim().toLowerCase() === String(agentData.name).trim().toLowerCase();
 
             if (sameAgent && data.status !== 'Completed' && data.status !== 'Cancelled' && data.status !== 'Absent') {
-              return addRescuedStudent({
-                id: docSnap.id,
-                collectionName: col,
-                ...data,
-              });
+              return addRescuedStudent({ id: docSnap.id, collectionName: col, ...data });
             }
           }
         } catch (_) {}
       }
-
       return false;
     };
 
     const fetchLiveRequestById = async (requestId) => {
       if (!requestId) return false;
-
       try {
         const snap = await getDoc(doc(db, 'Live_Form_Requests', requestId));
         if (snap.exists()) {
@@ -1312,24 +1845,20 @@ export default function AgentPanel() {
           }
         }
       } catch (_) {}
-
       return false;
     };
 
     const fetchLiveRequestByAgent = async () => {
       const checks = [];
-
       if (agentData?.id) checks.push(['agentId', agentData.id]);
       if (agentData?.name) checks.push(['agentName', agentData.name]);
 
       for (const [field, value] of checks) {
         try {
           const snap = await getDocs(query(collection(db, 'Live_Form_Requests'), where(field, '==', value)));
-
           for (const docSnap of snap.docs) {
             const data = docSnap.data() || {};
             const status = String(data.status || '').toLowerCase();
-
             if (
               (status === 'accepted' || status === 'in_progress' || status === 'in progress') &&
               data.completed !== true &&
@@ -1341,7 +1870,6 @@ export default function AgentPanel() {
           }
         } catch (_) {}
       }
-
       return false;
     };
 
@@ -1349,7 +1877,6 @@ export default function AgentPanel() {
       try {
         const data = await liveApiFetch(`/api/live/agent/${agentData.id}/queue`, { timeoutMs: 8000 });
         const queue = (data.queue || []).map(normalizeBackendQueueStudent).filter((student) => student?.id);
-
         if (queue.length) {
           queue.forEach(addRescuedStudent);
           return true;
@@ -1359,9 +1886,7 @@ export default function AgentPanel() {
       try {
         const data = await liveApiFetch('/api/live/admin/requests', { timeoutMs: 8000 });
         const requestId = String(agentData?.currentLiveRequestId || '');
-        const requests = data.requests || [];
-
-        const matched = requests.find((req) => {
+        const matched = (data.requests || []).find((req) => {
           const reqId = String(req._id || req.requestId || req.id || '');
           const firebaseId = String(req.firebaseRequestId || '');
           const acceptedAgentId = String(req.acceptedAgentEmployeeId || req.acceptedAgentId || req.agentId || '');
@@ -1396,7 +1921,7 @@ export default function AgentPanel() {
 
       addRescuedStudent({
         id: currentStudentId || currentRequestId || `busy_${agentData.id}`,
-        collectionName: '__backend_live_queue__',
+        collectionName: VIRTUAL_QUEUE_COLLECTION,
         fullName: 'Assigned Student',
         mobile: 'N/A',
         exam: 'Live Form',
@@ -1435,6 +1960,7 @@ export default function AgentPanel() {
     agentData?.currentStudentId,
   ]);
 
+  // ---------- Live agent sync / offers / socket ----------
   useEffect(() => {
     if (!isOnlineAgent || !isLiveOnline || !agentData?.id) {
       liveOfferIdsRef.current = '';
@@ -1461,14 +1987,13 @@ export default function AgentPanel() {
         });
 
         registerLiveAgent(agentData.id);
-
         await liveApiFetch(`/api/live/agent/${agentData.id}/heartbeat`, { method: 'POST' });
 
         const data = await liveApiFetch(`/api/live/agent/${agentData.id}/offers`);
         const offers = (data.offers || []).map(normalizeLiveOffer).filter((offer) => offer.id);
         if (mounted && !isAgentBusyRef.current) setLiveRequestsIfChanged(offers);
-      } catch (error) {
-        console.error('Live agent sync/listen failed:', error);
+      } catch (err) {
+        console.error('Live agent sync/listen failed:', err);
       }
     };
 
@@ -1477,7 +2002,10 @@ export default function AgentPanel() {
       const offer = normalizeLiveOffer(payload);
       if (!offer.id) return;
       setLiveRequestsIfChanged([offer]);
-      const expiry = getExactMillis(offer.offerExpiresAt || offer.expiresAt, Date.now() + LIVE_OFFER_DURATION_MS);
+      const expiry = getExactMillis(
+        offer.offerExpiresAt || offer.expiresAt,
+        Date.now() + LIVE_OFFER_DURATION_MS
+      );
       setOfferCountdown(Math.max(0, Math.ceil((expiry - Date.now()) / 1000)));
     };
 
@@ -1489,21 +2017,25 @@ export default function AgentPanel() {
     const handleCompleted = (payload = {}) => {
       const id = payload.requestId || payload.firebaseRequestId;
       if (!id) return;
-      setLiveRequests(prev => prev.filter(item => item?.id !== id && item?.backendRequestId !== id && item?.firebaseRequestId !== id));
-      setAssignedStudents(prev => prev.map(item => {
-        if (item?.backendRequestId === id || item?.liveRequestId === id || item?.firebaseRequestId === id) {
-          const updates = {
-            status: 'Completed',
-            completed: true,
-            isCompleted: true,
-            completedAt: new Date().toISOString(),
-            applicationNumber: payload.applicationNumber || item.applicationNumber || 'N/A',
-          };
-          saveCompletedOverride(item, updates);
-          return applyCompletedOverride({ ...item, ...updates });
-        }
-        return applyCompletedOverride(item);
-      }));
+      setLiveRequests((prev) =>
+        prev.filter((item) => item?.id !== id && item?.backendRequestId !== id && item?.firebaseRequestId !== id)
+      );
+      setAssignedStudents((prev) =>
+        prev.map((item) => {
+          if (item?.backendRequestId === id || item?.liveRequestId === id || item?.firebaseRequestId === id) {
+            const updates = {
+              status: 'Completed',
+              completed: true,
+              isCompleted: true,
+              completedAt: new Date().toISOString(),
+              applicationNumber: payload.applicationNumber || item.applicationNumber || 'N/A',
+            };
+            saveCompletedOverride(item, updates);
+            return applyCompletedOverride({ ...item, ...updates });
+          }
+          return applyCompletedOverride(item);
+        })
+      );
     };
 
     const syncBackendQueue = async () => {
@@ -1514,24 +2046,21 @@ export default function AgentPanel() {
           .filter((student) => student?.id);
 
         if (!backendQueue.length) return;
-
         backendQueue.forEach(storePendingAcceptedStudent);
 
         if (mounted) {
-          setAssignedStudents(prev => {
+          setAssignedStudents((prev) => {
             const merged = [...prev];
-
             backendQueue.forEach((student) => {
               if (!merged.some((item) => sameQueueStudent(item, student))) {
                 merged.push(student);
               }
             });
-
             return mergePendingAcceptedStudents(merged);
           });
         }
-      } catch (error) {
-        console.warn('Backend queue sync skipped:', error);
+      } catch (err) {
+        console.warn('Backend queue sync skipped:', err);
       }
     };
 
@@ -1567,27 +2096,37 @@ export default function AgentPanel() {
     };
   }, [isOnlineAgent, isLiveOnline, agentData?.id]);
 
+  // ---------- Walk-in capacity / booked slots ----------
   useEffect(() => {
-    if(!walkInForm.institute) return;
-    let colName = walkInForm.institute === "Ribosome Institute" ? "Ribosome_Students" : walkInForm.institute === "Unacademy" ? "Unacademy_Students" : "Other_Students";
-    
+    if (!walkInForm.institute) return undefined;
+    const colName =
+      walkInForm.institute === 'Ribosome Institute'
+        ? 'Ribosome_Students'
+        : walkInForm.institute === 'Unacademy'
+          ? 'Unacademy_Students'
+          : 'Other_Students';
+
     const checkCapacity = async () => {
-      const qAgents = query(collection(db, "Employees"), where("institute", "==", walkInForm.institute), where("active", "==", true));
+      const qAgents = query(
+        collection(db, 'Employees'),
+        where('institute', '==', walkInForm.institute),
+        where('active', '==', true)
+      );
       const agentSnap = await getDocs(qAgents);
       let activeAgents = 0;
-      agentSnap.forEach(docSnap => { 
+      agentSnap.forEach((docSnap) => {
         const data = docSnap.data() || {};
         const isOnLeave = data.leaves?.includes(todayStr);
-        if (data.onBreak !== true && !isOnLeave) activeAgents++; 
+        if (data.onBreak !== true && !isOnLeave) activeAgents++;
       });
       setInstituteCapacity(activeAgents);
     };
     checkCapacity();
 
-    const qBookings = query(collection(db, colName), where("slotDate", "==", todayStr));
+    const qBookings = query(collection(db, colName), where('slotDate', '==', todayStr));
     const unsub = onSnapshot(qBookings, (snapshot) => {
       const slotCounts = {};
-      snapshot.forEach(docSnap => {
+      snapshot.forEach((docSnap) => {
         const data = docSnap.data() || {};
         if (data.status === 'Pending' || data.status === 'In Progress' || data.status === 'Assigned') {
           slotCounts[data.slotTime] = (slotCounts[data.slotTime] || 0) + 1;
@@ -1599,29 +2138,37 @@ export default function AgentPanel() {
     return () => unsub();
   }, [walkInForm.institute, todayStr]);
 
+  // ---------- Auth ----------
   const handleLogin = async (e) => {
-    e.preventDefault(); setLoggingIn(true); setError('');
+    e.preventDefault();
+    setLoggingIn(true);
+    setError('');
     try {
-      const q = query(collection(db, "Employees"), where("pin", "==", pin));
-      const snap = await getDocs(q); let found = false;
-      snap.forEach(document => { 
-        const data = document.data() || {}; 
-        if (data.name?.trim().toLowerCase() === agentName.trim().toLowerCase()) { 
+      const snap = await getDocs(query(collection(db, 'Employees'), where('pin', '==', pin)));
+      let found = false;
+      snap.forEach((document) => {
+        const data = document.data() || {};
+        if (data.name?.trim().toLowerCase() === agentName.trim().toLowerCase()) {
           setAgentData({ id: document.id, ...data });
           setIsAuthenticated(true);
-          setIsLiveOnline(data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live');
-          found = true; 
+          setIsLiveOnline(
+            data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live'
+          );
+          found = true;
           localStorage.setItem('edufill_agent_session', document.id);
-        } 
+        }
       });
-      if (!found) setError("Invalid Agent ID or PIN.");
-    } catch (err) { setError("Network Error. Check connection."); } finally { setLoggingIn(false); }
+      if (!found) setError('Invalid Agent ID or PIN.');
+    } catch (_) {
+      setError('Network Error. Check connection.');
+    } finally {
+      setLoggingIn(false);
+    }
   };
 
   const handleLiveStatusChange = async (nextStatus) => {
     const nextLiveStatus = Boolean(nextStatus);
     setIsLiveOnline(nextLiveStatus);
-
     if (!agentData?.id) return;
 
     const updates = {
@@ -1651,7 +2198,16 @@ export default function AgentPanel() {
       });
 
       await updateDoc(doc(db, 'Employees', agentData.id), updates);
-      setAgentData(prev => prev ? { ...prev, ...updates, lastSeenAt: new Date().toISOString(), liveUpdatedAt: new Date().toISOString() } : prev);
+      setAgentData((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...updates,
+              lastSeenAt: new Date().toISOString(),
+              liveUpdatedAt: new Date().toISOString(),
+            }
+          : prev
+      );
 
       if (nextLiveStatus) {
         registerLiveAgent(agentData.id);
@@ -1663,10 +2219,10 @@ export default function AgentPanel() {
       } else {
         setLiveRequests([]);
       }
-    } catch (error) {
-      console.error('Live status update failed:', error);
+    } catch (err) {
+      console.error('Live status update failed:', err);
       setIsLiveOnline(!nextLiveStatus);
-      alert(error.message || 'Live status update failed. Please try again.');
+      alert(err.message || 'Live status update failed. Please try again.');
     }
   };
 
@@ -1688,39 +2244,37 @@ export default function AgentPanel() {
         lastSeenAt: serverTimestamp(),
       }).catch(console.error);
     }
-    try { getLiveSocket().disconnect(); } catch(e) {}
+    try {
+      getLiveSocket().disconnect();
+    } catch (_) {}
     setIsAuthenticated(false);
     setAgentData(null);
     setIsLiveOnline(false);
-    setOnlineAgents([]);
     localStorage.removeItem('edufill_agent_session');
   };
-  
-  const toggleBreakStatus = async () => { 
+
+  const toggleBreakStatus = async () => {
     if (!agentData?.id) return;
     const nextBreakStatus = !agentData.onBreak;
 
-    const updates = {
-      onBreak: nextBreakStatus,
-      breakUpdatedAt: serverTimestamp(),
-    };
-
     try {
-      await updateDoc(doc(db, 'Employees', agentData.id), updates);
-      setAgentData(prev => prev ? { ...prev, onBreak: nextBreakStatus } : prev);
-    } catch (error) {
-      console.error('Break status update failed:', error);
+      await updateDoc(doc(db, 'Employees', agentData.id), {
+        onBreak: nextBreakStatus,
+        breakUpdatedAt: serverTimestamp(),
+      });
+      setAgentData((prev) => (prev ? { ...prev, onBreak: nextBreakStatus } : prev));
+    } catch (err) {
+      console.error('Break status update failed:', err);
       alert('Failed to update break status. Please try again.');
     }
   };
 
+  // ---------- Local state helpers ----------
   const upsertAssignedStudent = (student) => {
     if (!student?.id && !student?.backendRequestId && !student?.liveRequestId) return;
-
     const safeStudent = storePendingAcceptedStudent(student);
-
-    setAssignedStudents(prev => {
-      const withoutSame = prev.filter(item => !sameQueueStudent(item, safeStudent));
+    setAssignedStudents((prev) => {
+      const withoutSame = prev.filter((item) => !sameQueueStudent(item, safeStudent));
       return mergePendingAcceptedStudents([safeStudent, ...withoutSame]);
     });
     setLoading(false);
@@ -1729,8 +2283,8 @@ export default function AgentPanel() {
   const updateStudentInLocalState = (id, colName, updates = {}) => {
     if (!id || !colName) return;
 
-    setAssignedStudents(prev => {
-      const next = prev.map(item => {
+    setAssignedStudents((prev) => {
+      const next = prev.map((item) => {
         if (item.id === id && item.collectionName === colName) {
           const updated = applyCompletedOverride({ ...item, ...updates });
           storePendingAcceptedStudent(updated);
@@ -1738,189 +2292,145 @@ export default function AgentPanel() {
         }
         return applyCompletedOverride(item);
       });
-
       return mergePendingAcceptedStudents(next);
     });
 
-    setSelectedStudent(prev =>
-      prev?.id === id && prev?.collectionName === colName ? applyCompletedOverride({ ...prev, ...updates }) : prev
+    setSelectedStudent((prev) =>
+      prev?.id === id && prev?.collectionName === colName
+        ? applyCompletedOverride({ ...prev, ...updates })
+        : prev
     );
   };
 
   const removeLiveRequestLocally = (requestIdToRemove) => {
     if (!requestIdToRemove) return;
-    setLiveRequests(prev => prev.filter(item => item?.id !== requestIdToRemove));
+    setLiveRequests((prev) => prev.filter((item) => item?.id !== requestIdToRemove));
   };
 
-
-  const fetchAvailableOnlineAgents = async () => {
-    try {
-      const snap = await getDocs(collection(db, 'Employees'));
-      const agents = [];
-      snap.forEach((docSnap) => {
-        const data = docSnap.data() || {};
-        const agent = { id: docSnap.id, ...data };
-        if (isOnlineAgentEmployee(agent)) agents.push(agent);
-      });
-      return agents;
-    } catch (error) {
-      console.warn('Fresh online agent lookup failed:', error);
-      return onlineAgentsRef.current || [];
+  // ---------- WhatsApp Token & Reminder Handlers ----------
+  const sendTokenOnWhatsApp = async (student) => {
+    const cleanMobile = normalizePhone(student?.mobile);
+    if (cleanMobile.length !== 10) {
+      alert('Valid 10-digit mobile number nahi mila.');
+      return;
     }
-  };
 
-  const routeRequestToNextAgent = async (request, options = {}) => {
-    if (!request?.id) return null;
-    if (routingRequestRef.current.has(request.id)) return null;
+    const message = buildTokenWhatsAppMessage(student);
+    const waUrl = `https://wa.me/91${cleanMobile}?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
 
-    routingRequestRef.current.add(request.id);
+    const updates = {
+      tokenWhatsappSent: true,
+      tokenWhatsappSentAt: new Date().toISOString(),
+    };
+    updateStudentInLocalState(student?.id, student?.collectionName, updates);
 
-    try {
-      const freshAgents = await fetchAvailableOnlineAgents();
-      const reqRef = doc(db, "Live_Form_Requests", request.id);
-
-      const routedRequest = await runTransaction(db, async (transaction) => {
-        const snap = await transaction.get(reqRef);
-        if (!snap.exists()) return null;
-
-        const latestData = snap.data() || {};
-        const latestRequest = { id: snap.id, ...latestData };
-
-        if (latestData.status !== 'Searching') return null;
-
-        const hasOfferOwner = Boolean(getCurrentOfferAgentId(latestRequest) || getCurrentOfferAgentName(latestRequest));
-        const offerStillActive = hasOfferOwner && !isOfferExpired(latestRequest);
-
-        if (offerStillActive && !options.force) return null;
-
-        let requestForPick = { ...latestRequest };
-        let skippedByThisStep = null;
-
-        if (hasOfferOwner && isOfferExpired(latestRequest)) {
-          skippedByThisStep = {
-            id: getCurrentOfferAgentId(latestRequest),
-            name: latestRequest.offerAgentName || latestRequest.currentOfferAgentName || getCurrentOfferAgentName(latestRequest) || 'Previous agent',
-          };
-          requestForPick = buildSkippedRequest(requestForPick, skippedByThisStep);
-        }
-
-        if (options.skipAgentId || options.skipAgentName) {
-          skippedByThisStep = {
-            id: options.skipAgentId || agentData?.id,
-            name: options.skipAgentName || agentData?.name,
-          };
-          requestForPick = buildSkippedRequest(requestForPick, skippedByThisStep);
-        }
-
-        const nextAgent = pickNextOnlineAgentForRequest(
-          requestForPick,
-          freshAgents,
-          options.allowFallbackToCurrent ? { ...agentData, isLiveOnline: true, liveStatus: 'online' } : null
-        );
-
-        const updatePayload = {
-          status: 'Searching',
-          agentId: null,
-          agentName: null,
-          skippedAgentIds: requestForPick.skippedAgentIds || [],
-          skippedAgentNames: requestForPick.skippedAgentNames || [],
-          lastRoutingAt: serverTimestamp(),
-          routingReason: options.reason || 'rapido_sequential_dispatch',
-        };
-
-        if (skippedByThisStep?.id || skippedByThisStep?.name) {
-          updatePayload.lastSkippedBy = skippedByThisStep?.name || 'Agent';
-          updatePayload.lastSkippedAgentId = skippedByThisStep?.id || null;
-          updatePayload.lastSkippedAt = serverTimestamp();
-          updatePayload.lastSkipReason = options.reason || 'skip_or_timeout';
-          updatePayload.skipCount = increment(1);
-        }
-
-        if (nextAgent?.id) {
-          const offerPayload = buildOfferPayload(nextAgent);
-          Object.assign(updatePayload, offerPayload, {
-            routingStatus: 'offered',
-            noAgentAvailable: false,
-            nextOfferAgentId: nextAgent.id,
-            nextOfferAgentName: nextAgent.name || 'Agent',
-          });
-
-          transaction.update(reqRef, updatePayload);
-          transaction.update(doc(db, 'Employees', nextAgent.id), {
-            lastLiveOfferAt: serverTimestamp(),
-            lastSeenAt: serverTimestamp(),
-          });
-
-          return { ...latestRequest, ...updatePayload, ...offerPayload };
-        }
-
-        transaction.update(reqRef, {
-          ...updatePayload,
-          ...clearOfferPayload(),
-          routingStatus: 'waiting_for_online_agent',
-          noAgentAvailable: true,
-          nextOfferAgentId: null,
-          nextOfferAgentName: null,
+    if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
+      try {
+        await updateDoc(doc(db, student.collectionName, student.id), {
+          tokenWhatsappSent: true,
+          tokenWhatsappSentAt: serverTimestamp(),
         });
-
-        return null;
-      });
-
-      if (routedRequest && isRequestOfferedToAgent(routedRequest, agentData)) {
-        setLiveRequests([routedRequest]);
-        setOfferCountdown(Math.max(0, Math.ceil((getOfferExpiryMs(routedRequest) - Date.now()) / 1000)));
+      } catch (err) {
+        console.warn('Could not save tokenWhatsappSent flag:', err);
       }
-
-      return routedRequest;
-    } catch (error) {
-      console.warn('Rapido-style request routing failed:', error);
-      return null;
-    } finally {
-      routingRequestRef.current.delete(request.id);
     }
   };
 
-  const claimLiveRequestForAgent = async (request) => {
-    return routeRequestToNextAgent(request, {
-      reason: 'claim_free_request',
-      allowFallbackToCurrent: true,
-    });
+  const sendReminder = (mobile, name, reportingTime) => {
+    const cleanMobile = normalizePhone(mobile);
+    if (cleanMobile.length !== 10) {
+      alert('Valid 10-digit mobile number nahi mila.');
+      return;
+    }
+    const text = `Hello *${name || 'Student'}* 👋\n\nReminder from *EduFill*: Your form-filling slot is coming up soon. Please reach by *${reportingTime || 'your slot time'}* with all required documents. Reply YES if coming.`;
+    window.open(
+      `https://wa.me/91${cleanMobile}?text=${encodeURIComponent(text)}`,
+      '_blank',
+      'noopener,noreferrer'
+    );
   };
 
+  // ---------- Walk-in ----------
   const handleWalkInChange = (e) => {
     if (e.target.name === 'slotDate' && bookingSettings?.holidays?.includes(e.target.value)) {
-      alert("Center is closed today (Holiday)."); setWalkInForm({ ...walkInForm, slotDate: '' }); return;
+      alert('Center is closed today (Holiday).');
+      setWalkInForm({ ...walkInForm, slotDate: '' });
+      return;
     }
     setWalkInForm({ ...walkInForm, [e.target.name]: e.target.value });
   };
-  
+
   const submitWalkIn = async (e) => {
-    e.preventDefault(); setSavingWalkIn(true);
+    e.preventDefault();
+    setSavingWalkIn(true);
     try {
-      if(instituteCapacity === 0) { alert("No agents available. Cannot add walk-in."); setSavingWalkIn(false); return; }
-      let col = walkInForm.institute === "Ribosome Institute" ? "Ribosome_Students" : walkInForm.institute === "Unacademy" ? "Unacademy_Students" : "Other_Students";
-      const walkInPayload = { 
-        ...walkInForm, tokenNumber: "EDU-" + Math.floor(100000 + Math.random() * 900000), status: 'Arrived', paymentStatus: 'Due', photoDelivered: false, confirmationDelivered: false, assignedTo: agentData.name, timestamp: serverTimestamp() 
+      if (instituteCapacity === 0) {
+        alert('No agents available. Cannot add walk-in.');
+        setSavingWalkIn(false);
+        return;
+      }
+      const col =
+        walkInForm.institute === 'Ribosome Institute'
+          ? 'Ribosome_Students'
+          : walkInForm.institute === 'Unacademy'
+            ? 'Unacademy_Students'
+            : 'Other_Students';
+      const walkInPayload = {
+        ...walkInForm,
+        tokenNumber: 'EDU-' + Math.floor(100000 + Math.random() * 900000),
+        status: 'Arrived',
+        paymentStatus: 'Due',
+        tokenWhatsappSent: false,
+        assignedTo: agentData.name,
+        timestamp: serverTimestamp(),
       };
       const newDocRef = await addDoc(collection(db, col), walkInPayload);
-      upsertAssignedStudent({ ...walkInPayload, id: newDocRef.id, collectionName: col, timestamp: new Date().toISOString() });
-      await updateDoc(doc(db, "Employees", agentData.id), { assignedCount: (agentData.assignedCount || 0) + 1 });
-      setIsWalkInModalOpen(false); setWalkInForm({ exam: '', institute: '', fullName: '', mobile: '', batchName: '', category: '', slotDate: todayStr, slotTime: '' });
-      if(window.confirm("Do you want to upload their documents now?")) { 
-        setUploadTarget({id: newDocRef.id, collectionName: col, fullName: walkInForm.fullName, category: walkInForm.category}); setTimeout(() => setIsUploadModalOpen(true), 300); 
+      const createdWalkInStudent = {
+        ...walkInPayload,
+        id: newDocRef.id,
+        collectionName: col,
+        timestamp: new Date().toISOString(),
+      };
+      upsertAssignedStudent(createdWalkInStudent);
+      await updateDoc(doc(db, 'Employees', agentData.id), {
+        assignedCount: (agentData.assignedCount || 0) + 1,
+      });
+
+      const savedFullName = walkInForm.fullName;
+      const savedCategory = walkInForm.category;
+      setIsWalkInModalOpen(false);
+      setWalkInForm(emptyWalkInForm);
+
+      if (window.confirm(`Walk-in added! Token: ${createdWalkInStudent.tokenNumber}\n\nSend Digital Token & Slot Timing to student on WhatsApp now?`)) {
+        sendTokenOnWhatsApp(createdWalkInStudent);
       }
-    } catch (err) { alert("Failed to add Walk-in."); } finally { setSavingWalkIn(false); }
+
+      if (window.confirm('Do you want to upload their documents now?')) {
+        setUploadTarget({
+          id: newDocRef.id,
+          collectionName: col,
+          fullName: savedFullName,
+          category: savedCategory,
+        });
+        setTimeout(() => setIsUploadModalOpen(true), 300);
+      }
+    } catch (_) {
+      alert('Failed to add Walk-in.');
+    } finally {
+      setSavingWalkIn(false);
+    }
   };
 
+  // ---------- Live request skip / accept ----------
   const handleCancelLiveRequest = async (request, options = {}) => {
     if (!request?.id || !agentData?.id) return;
-
     const { auto = false } = options;
 
     if (!auto) {
-      const studentName = request?.name || 'this student';
-      const examName = request?.exam || 'this form';
-      const confirmed = window.confirm(`Skip ${examName} request from ${studentName}? It will be offered to the next available agent.`);
+      const confirmed = window.confirm(
+        `Skip ${request?.exam || 'this form'} request from ${request?.name || 'this student'}? It will be offered to the next available agent.`
+      );
       if (!confirmed) return;
     }
 
@@ -1931,15 +2441,20 @@ export default function AgentPanel() {
     removeLiveRequestLocally(request.id);
 
     try {
-      await liveApiFetch(`/api/live/agent/${agentData.id}/request/${request.backendRequestId || request.id}/skip`, {
-        method: 'POST',
-        body: JSON.stringify({ reason: auto ? 'auto_timeout_10_seconds' : 'manual_skip_before_accept' }),
-      });
-    } catch (error) {
-      console.error(error);
+      await liveApiFetch(
+        `/api/live/agent/${agentData.id}/request/${request.backendRequestId || request.id}/skip`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            reason: auto ? 'auto_timeout_10_seconds' : 'manual_skip_before_accept',
+          }),
+        }
+      );
+    } catch (err) {
+      console.error(err);
       if (!auto) {
-        setLiveRequests(prev => prev.some(item => item?.id === request.id) ? prev : [request, ...prev]);
-        alert(error.message || 'Request skip failed. Please try again.');
+        setLiveRequests((prev) => (prev.some((item) => item?.id === request.id) ? prev : [request, ...prev]));
+        alert(err.message || 'Request skip failed. Please try again.');
       }
     } finally {
       setCancelingLiveId(null);
@@ -1949,20 +2464,24 @@ export default function AgentPanel() {
 
   const handleAcceptLiveRequest = async (request) => {
     if (!request?.id || !agentData?.id) return;
-
     setAcceptingId(request.id);
+
+    const studentToken =
+      getStudentToken(request) ||
+      'LIVE-' + String(request.backendRequestId || request.id).slice(-6).toUpperCase();
 
     const provisionalStudent = storePendingAcceptedStudent({
       id: request.backendRequestId || request.id,
-      collectionName: '__backend_live_queue__',
+      collectionName: VIRTUAL_QUEUE_COLLECTION,
       fullName: request.name || 'Student',
       mobile: request.mobile || 'N/A',
       exam: request.exam || 'N/A',
       institute: 'Online Student (Website)',
       category: 'General',
-      tokenNumber: 'LIVE-' + String(request.backendRequestId || request.id).slice(-6).toUpperCase(),
+      tokenNumber: studentToken,
       status: 'Pending',
       paymentStatus: 'Due',
+      tokenWhatsappSent: false,
       assignedTo: agentData.name,
       slotDate: todayStr,
       slotTime: 'Live',
@@ -1977,16 +2496,20 @@ export default function AgentPanel() {
     });
 
     clearCompletedOverride(provisionalStudent);
-    setAssignedStudents(prev => {
-      const withoutSame = prev.filter(item => !sameQueueStudent(item, provisionalStudent));
-      return mergePendingAcceptedStudents([{ ...provisionalStudent, status: 'Pending', completed: false, isCompleted: false, completedAt: null }, ...withoutSame]);
+    setAssignedStudents((prev) => {
+      const withoutSame = prev.filter((item) => !sameQueueStudent(item, provisionalStudent));
+      return mergePendingAcceptedStudents([
+        { ...provisionalStudent, status: 'Pending', completed: false, isCompleted: false, completedAt: null },
+        ...withoutSame,
+      ]);
     });
     setLoading(false);
 
     try {
-      const data = await liveApiFetch(`/api/live/agent/${agentData.id}/request/${request.backendRequestId || request.id}/accept`, {
-        method: 'POST',
-      });
+      const data = await liveApiFetch(
+        `/api/live/agent/${agentData.id}/request/${request.backendRequestId || request.id}/accept`,
+        { method: 'POST' }
+      );
 
       const liveData = data.request || request;
       const backendRequestId = toLiveRequestId(liveData) || request.backendRequestId || request.id;
@@ -1998,17 +2521,19 @@ export default function AgentPanel() {
         liveData.vaultDocuments
       );
 
+      const finalToken =
+        getStudentToken(liveData) || studentToken || 'WEB-' + Math.floor(100000 + Math.random() * 900000);
+
       const queuePayload = {
         fullName: liveData.name || request.name || 'Student',
         mobile: liveData.mobile || request.mobile || 'N/A',
         exam: liveData.exam || request.exam || 'N/A',
         institute: 'Online Student (Website)',
         category: 'General',
-        tokenNumber: "WEB-" + Math.floor(100000 + Math.random() * 900000),
+        tokenNumber: finalToken,
         status: 'Pending',
         paymentStatus: 'Due',
-        photoDelivered: false,
-        confirmationDelivered: false,
+        tokenWhatsappSent: false,
         assignedTo: agentData.name,
         slotDate: todayStr,
         slotTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
@@ -2024,15 +2549,14 @@ export default function AgentPanel() {
         timestamp: serverTimestamp(),
       };
 
-      const newDocRef = await addDoc(collection(db, "Other_Students"), queuePayload);
-      const localStudent = {
+      const newDocRef = await addDoc(collection(db, 'Other_Students'), queuePayload);
+      const acceptedLocalStudent = {
         ...queuePayload,
         id: newDocRef.id,
         collectionName: 'Other_Students',
         timestamp: new Date().toISOString(),
       };
-
-      upsertAssignedStudent(localStudent);
+      upsertAssignedStudent(acceptedLocalStudent);
       isAgentBusyRef.current = true;
       liveOfferIdsRef.current = '';
       removeLiveRequestLocally(request.id);
@@ -2045,31 +2569,42 @@ export default function AgentPanel() {
         lastAcceptedAt: serverTimestamp(),
       });
 
-      setAgentData(prev => prev ? {
-        ...prev,
-        busy: true,
-        isBusy: true,
-        currentLiveRequestId: backendRequestId,
-        currentStudentId: newDocRef.id,
-      } : prev);
-    } catch (error) {
-      console.error(error);
-      alert(error.message || "Error accepting request.");
+      setAgentData((prev) =>
+        prev
+          ? {
+              ...prev,
+              busy: true,
+              isBusy: true,
+              currentLiveRequestId: backendRequestId,
+              currentStudentId: newDocRef.id,
+            }
+          : prev
+      );
+
+      if (window.confirm(`Request Accepted! Token: ${finalToken}\n\nSend Digital Token & Slot Timing to student on WhatsApp now?`)) {
+        sendTokenOnWhatsApp(acceptedLocalStudent);
+      }
+    } catch (err) {
+      console.error(err);
+      alert(err.message || 'Error accepting request.');
     } finally {
       setAcceptingId(null);
     }
   };
 
+  // Offer countdown + auto skip
   useEffect(() => {
     const currentOffer = liveRequests?.[0];
-
     if (!currentOffer) {
       setOfferCountdown(LIVE_OFFER_DURATION_MS / 1000);
       return undefined;
     }
 
     const tick = () => {
-      const expiryMs = getExactMillis(currentOffer.offerExpiresAt || currentOffer.expiresAt, Date.now() + LIVE_OFFER_DURATION_MS);
+      const expiryMs = getExactMillis(
+        currentOffer.offerExpiresAt || currentOffer.expiresAt,
+        Date.now() + LIVE_OFFER_DURATION_MS
+      );
       const remainingSeconds = Math.max(0, Math.ceil((expiryMs - Date.now()) / 1000));
       setOfferCountdown(remainingSeconds);
 
@@ -2083,6 +2618,7 @@ export default function AgentPanel() {
     return () => window.clearInterval(timer);
   }, [liveRequests, acceptingId, cancelingLiveId]);
 
+  // ---------- Document replace (crop + upload) ----------
   const handleReplaceFileChange = (e, docKey) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2105,11 +2641,12 @@ export default function AgentPanel() {
     });
     reader.readAsDataURL(file);
   };
-  
-  const onReplaceImageLoad = (e) => { 
-    const { width, height } = e.currentTarget; 
-    if(!width || !height) return;
-    let aspect = replaceDocKey === 'profilePicUrl' ? 413/446 : replaceDocKey === 'signatureUrl' ? 3/1 : undefined;
+
+  const onReplaceImageLoad = (e) => {
+    const { width, height } = e.currentTarget;
+    if (!width || !height) return;
+    const aspect =
+      replaceDocKey === 'profilePicUrl' ? 413 / 446 : replaceDocKey === 'signatureUrl' ? 3 / 1 : undefined;
     const nextCrop = aspect
       ? centerCrop(makeAspectCrop({ unit: '%', width: 90 }, aspect, width, height), width, height)
       : { unit: '%', width: 90, height: 90, x: 5, y: 5 };
@@ -2119,7 +2656,6 @@ export default function AgentPanel() {
 
   const handleReplaceRotate = () => {
     if (!replaceImgSrc) return;
-
     const image = new Image();
     image.src = replaceImgSrc;
     image.onload = () => {
@@ -2168,53 +2704,78 @@ export default function AgentPanel() {
     );
 
     return new Promise((resolve) => {
-      canvas.toBlob((blob) => {
-        resolve(new File([blob], `replace_${replaceRawFile.name || 'document.jpg'}`, { type: 'image/jpeg' }));
-      }, 'image/jpeg', 0.95);
+      canvas.toBlob(
+        (blob) =>
+          resolve(new File([blob], `replace_${replaceRawFile.name || 'document.jpg'}`, { type: 'image/jpeg' })),
+        'image/jpeg',
+        0.95
+      );
     });
   };
-  
+
   const handleReplaceCropSave = async () => {
     const processedFile = await getReplaceProcessedFile();
     setReplaceCropModalOpen(false);
     processAndUploadReplace(processedFile, replaceDocKey);
   };
-  const processAndUploadReplace = async (fileBlob, docKey) => {
-    if (!selectedStudent || !selectedStudent.collectionName || !selectedStudent.id) return alert('Student record not found.');
 
-    setReplacingDoc(docKey); 
+  const processAndUploadReplace = async (fileBlob, docKey) => {
+    if (!selectedStudent || !selectedStudent.collectionName || !selectedStudent.id) {
+      return alert('Student record not found.');
+    }
+
+    setReplacingDoc(docKey);
     try {
       const formData = new FormData();
-      formData.append("file", fileBlob);
-      formData.append("upload_preset", "edufill_docs");
+      formData.append('file', fileBlob);
+      formData.append('upload_preset', 'edufill_docs');
 
-      const response = await fetch(`https://api.cloudinary.com/v1_1/dvocl6wvq/auto/upload`, { method: "POST", body: formData });
+      const response = await fetch('https://api.cloudinary.com/v1_1/dvocl6wvq/auto/upload', {
+        method: 'POST',
+        body: formData,
+      });
       const data = await response.json();
       const newFileUrl = data.secure_url;
 
       if (!newFileUrl) throw new Error('Cloudinary upload failed.');
 
-      const updatedDocsMap = normalizeDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments, { [docKey]: newFileUrl });
-      const studentDocRef = doc(db, selectedStudent.collectionName, selectedStudent.id);
-
-      await updateDoc(studentDocRef, {
-        documents: updatedDocsMap,
-        vaultDocuments: updatedDocsMap,
-        documentSource: selectedStudent?.documentSource || 'agent',
-        vaultUserId: selectedStudent?.vaultUserId || null,
+      const updatedDocsMap = normalizeDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments, {
+        [docKey]: newFileUrl,
       });
 
-      if (selectedStudent?.vaultUserId) {
-        await updateDoc(doc(db, 'Users', selectedStudent.vaultUserId), { documents: updatedDocsMap, vaultDocuments: updatedDocsMap });
+      if (isRealFirestoreCollection(selectedStudent.collectionName)) {
+        await updateDoc(doc(db, selectedStudent.collectionName, selectedStudent.id), {
+          documents: updatedDocsMap,
+          vaultDocuments: updatedDocsMap,
+          documentSource: selectedStudent?.documentSource || 'agent',
+          vaultUserId: selectedStudent?.vaultUserId || null,
+        });
       }
 
-      const updatedStudent = { ...selectedStudent, documents: updatedDocsMap };
+      if (selectedStudent?.vaultUserId) {
+        await updateDoc(doc(db, 'Users', selectedStudent.vaultUserId), {
+          documents: updatedDocsMap,
+          vaultDocuments: updatedDocsMap,
+        });
+      }
+
+      const updatedStudent = {
+        ...selectedStudent,
+        documents: updatedDocsMap,
+        vaultDocuments: updatedDocsMap,
+      };
       setSelectedStudent(updatedStudent);
-      setAssignedStudents(prev => prev.map(item => item.id === selectedStudent.id && item.collectionName === selectedStudent.collectionName ? updatedStudent : item));
-      alert("Document Replaced Successfully!");
+      setAssignedStudents((prev) =>
+        prev.map((item) =>
+          item.id === selectedStudent.id && item.collectionName === selectedStudent.collectionName
+            ? updatedStudent
+            : item
+        )
+      );
+      alert('Document Replaced Successfully!');
     } catch (err) {
       console.error(err);
-      alert("Failed to replace document");
+      alert('Failed to replace document');
     } finally {
       setReplacingDoc(null);
       setReplaceRawFile(null);
@@ -2223,94 +2784,87 @@ export default function AgentPanel() {
     }
   };
 
-  const togglePhotoDeliveryStatus = async (id, colName, status) => {
-    const nextStatus = !status;
-    const updates = { photoDelivered: nextStatus, photoDeliveredAt: nextStatus ? new Date().toISOString() : null };
-    updateStudentInLocalState(id, colName, updates);
-    try {
-      await updateDoc(doc(db, colName, id), updates);
-    } catch (error) {
-      console.error(error);
-      updateStudentInLocalState(id, colName, { photoDelivered: status });
-      alert('Photo status update failed.');
-    }
-  };
-
-  const toggleConfirmationStatus = async (id, colName, status) => {
-    const nextStatus = !status;
-    const updates = { confirmationDelivered: nextStatus, confirmationDeliveredAt: nextStatus ? new Date().toISOString() : null };
-    updateStudentInLocalState(id, colName, updates);
-    try {
-      await updateDoc(doc(db, colName, id), updates);
-    } catch (error) {
-      console.error(error);
-      updateStudentInLocalState(id, colName, { confirmationDelivered: status });
-      alert('Confirmation status update failed.');
-    }
-  };
-
+  // ---------- Payment ----------
   const openPaymentModal = (student) => {
-    setPaymentData({ id: student.id, colName: student.collectionName, amount: student.paymentAmount || '', method: student.paymentMethod || 'Online' });
+    setPaymentData({
+      id: student.id,
+      colName: student.collectionName,
+      amount: student.paymentAmount || '',
+      method: student.paymentMethod || 'Online',
+    });
     setIsPaymentModalOpen(true);
   };
 
   const submitPayment = async (e) => {
     e.preventDefault();
     setSavingPayment(true);
-    const updates = { paymentStatus: 'Paid', paymentAmount: paymentData.amount, paymentMethod: paymentData.method };
+    const updates = {
+      paymentStatus: 'Paid',
+      paymentAmount: paymentData.amount,
+      paymentMethod: paymentData.method,
+    };
     updateStudentInLocalState(paymentData.id, paymentData.colName, updates);
     setIsPaymentModalOpen(false);
     try {
-      await updateDoc(doc(db, paymentData.colName, paymentData.id), updates);
-    } catch (error) {
-      console.error(error);
+      if (isRealFirestoreCollection(paymentData.colName) && paymentData.id) {
+        await updateDoc(doc(db, paymentData.colName, paymentData.id), updates);
+      }
+    } catch (err) {
+      console.error(err);
       alert('Payment update failed. Please try again.');
     } finally {
       setSavingPayment(false);
     }
   };
 
+  // ---------- Student status ----------
   const markAsArrived = async (id, col) => {
     updateStudentInLocalState(id, col, { status: 'Arrived' });
     try {
-      await updateDoc(doc(db, col, id), { status: 'Arrived' });
-    } catch (error) {
-      console.error(error);
+      if (isRealFirestoreCollection(col) && id) {
+        await updateDoc(doc(db, col, id), { status: 'Arrived' });
+      }
+    } catch (err) {
+      console.error(err);
       alert('Failed to mark arrived.');
     }
   };
 
   const markAsAbsent = async (id, col) => {
-    if(window.confirm("Marking Absent will reopen this time slot for others. Continue?")) {
+    if (window.confirm('Marking Absent will reopen this time slot for others. Continue?')) {
       updateStudentInLocalState(id, col, { status: 'Absent' });
       try {
-        await updateDoc(doc(db, col, id), { status: 'Absent' });
-        await updateDoc(doc(db, "Employees", agentData.id), { assignedCount: Math.max(0, (agentData.assignedCount || 1) - 1) });
-      } catch (error) {
-        console.error(error);
+        if (isRealFirestoreCollection(col) && id) {
+          await updateDoc(doc(db, col, id), { status: 'Absent' });
+        }
+        await updateDoc(doc(db, 'Employees', agentData.id), {
+          assignedCount: Math.max(0, (agentData.assignedCount || 1) - 1),
+        });
+      } catch (err) {
+        console.error(err);
         alert('Failed to mark absent.');
       }
     }
   };
 
-  // 🌟 FIX: Made Application Number Mandatory before completing 🌟
+  // Application Number mandatory before completing
   const markAsCompleted = async (student) => {
-    const appNumber = window.prompt("Enter Generated Application Number to Mark Done:");
-    
-    if (appNumber === null) return; // User clicked Cancel
-    
+    const appNumber = window.prompt('Enter Generated Application Number to Mark Done:');
+    if (appNumber === null) return;
+
     if (appNumber.trim() === '') {
-      alert("❌ Application Number is mandatory to mark the form as completed.");
-      return; 
+      alert('❌ Application Number is mandatory to mark the form as completed.');
+      return;
     }
 
     const applicationNumber = appNumber.trim();
+    const completedBy = agentData?.name || student?.assignedTo || null;
 
     const completePayload = {
       status: 'Completed',
       applicationNumber,
       completedAt: serverTimestamp(),
-      completedBy: agentData?.name || student?.assignedTo || null,
+      completedBy,
       completed: true,
       isCompleted: true,
     };
@@ -2319,7 +2873,7 @@ export default function AgentPanel() {
       status: 'Completed',
       applicationNumber,
       completedAt: new Date().toISOString(),
-      completedBy: agentData?.name || student?.assignedTo || null,
+      completedBy,
       completed: true,
       isCompleted: true,
     };
@@ -2327,22 +2881,18 @@ export default function AgentPanel() {
     saveCompletedOverride(student, localUpdates);
     updateStudentInLocalState(student?.id, student?.collectionName, localUpdates);
 
-    const liveRequestIdForBackend = student?.backendRequestId || student?.liveRequestId || student?.firebaseRequestId || null;
+    const liveRequestIdForBackend =
+      student?.backendRequestId || student?.liveRequestId || student?.firebaseRequestId || null;
     const firebaseRequestIdForFirestore = student?.firebaseRequestId || student?.liveRequestId || null;
 
-    if (liveRequestIdForBackend) {
-      try { getLiveSocket().emit('close_and_delete_chat', { roomId: liveRequestIdForBackend }); } catch(e){}
-      setChatTarget(null);
-    }
-
     const tryUpdateDocSafe = async (collectionName, id, data, label = 'doc') => {
-      if (!collectionName || !id) return false;
+      if (!isRealFirestoreCollection(collectionName) || !id) return false;
       try {
         await updateDoc(doc(db, collectionName, id), data);
         console.info(`✅ ${label} completed:`, collectionName, id);
         return true;
-      } catch (error) {
-        console.warn(`⚠️ ${label} update skipped:`, collectionName, id, error);
+      } catch (err) {
+        console.warn(`⚠️ ${label} update skipped:`, collectionName, id, err);
         return false;
       }
     };
@@ -2364,7 +2914,7 @@ export default function AgentPanel() {
           const sameStudent =
             !student?.mobile ||
             !row.mobile ||
-            String(row.mobile).replace(/\D/g, '').slice(-10) === String(student.mobile).replace(/\D/g, '').slice(-10);
+            normalizePhone(row.mobile) === normalizePhone(student.mobile);
 
           if (sameAgent || sameStudent || field.includes('RequestId')) {
             await updateDoc(doc(db, collectionName, docSnap.id), data);
@@ -2374,10 +2924,19 @@ export default function AgentPanel() {
 
         if (count) console.info(`✅ ${label} completed:`, collectionName, field, value, count);
         return count;
-      } catch (error) {
-        console.warn(`⚠️ ${label} lookup skipped:`, collectionName, field, value, error);
+      } catch (err) {
+        console.warn(`⚠️ ${label} lookup skipped:`, collectionName, field, value, err);
         return 0;
       }
+    };
+
+    const unlockAgentLocally = () => {
+      isAgentBusyRef.current = false;
+      setAgentData((prev) =>
+        prev
+          ? { ...prev, busy: false, isBusy: false, currentLiveRequestId: null, currentStudentId: null }
+          : prev
+      );
     };
 
     let firestoreWriteCount = 0;
@@ -2409,14 +2968,7 @@ export default function AgentPanel() {
       }
 
       if (firebaseRequestIdForFirestore) {
-        if (await tryUpdateDocSafe('Live_Form_Requests', firebaseRequestIdForFirestore, {
-          status: 'Completed',
-          applicationNumber,
-          completedAt: serverTimestamp(),
-          completedBy: agentData?.name || student?.assignedTo || null,
-          completed: true,
-          isCompleted: true,
-        }, 'legacy Live_Form_Requests')) {
+        if (await tryUpdateDocSafe('Live_Form_Requests', firebaseRequestIdForFirestore, completePayload, 'legacy Live_Form_Requests')) {
           firestoreWriteCount += 1;
         }
       }
@@ -2444,8 +2996,8 @@ export default function AgentPanel() {
           currentLiveRequestId: null,
           currentStudentId: null,
           lastCompletedAt: serverTimestamp(),
-        }).catch((error) => {
-          console.warn('⚠️ Employee Firestore unlock skipped:', error);
+        }).catch((err) => {
+          console.warn('⚠️ Employee Firestore unlock skipped:', err);
         });
 
         await liveApiFetch(`/api/live/agent/${agentData.id}/unblock`, {
@@ -2472,15 +3024,7 @@ export default function AgentPanel() {
           }
         });
 
-        isAgentBusyRef.current = false;
-        isAgentBusyRef.current = false;
-        setAgentData(prev => prev ? {
-          ...prev,
-          busy: false,
-          isBusy: false,
-          currentLiveRequestId: null,
-          currentStudentId: null,
-        } : prev);
+        unlockAgentLocally();
       }
 
       saveCompletedOverride(student, localUpdates);
@@ -2491,8 +3035,8 @@ export default function AgentPanel() {
       }
 
       alert('Marked Done successfully. Agent is unlocked for next request.');
-    } catch (error) {
-      console.error('Emergency Mark Done fallback used:', error);
+    } catch (err) {
+      console.error('Emergency Mark Done fallback used:', err);
 
       try {
         if (agentData?.id) {
@@ -2516,13 +3060,7 @@ export default function AgentPanel() {
             }).catch(() => {});
           }
 
-          setAgentData(prev => prev ? {
-            ...prev,
-            busy: false,
-            isBusy: false,
-            currentLiveRequestId: null,
-            currentStudentId: null,
-          } : prev);
+          unlockAgentLocally();
         }
 
         saveCompletedOverride(student, localUpdates);
@@ -2535,14 +3073,12 @@ export default function AgentPanel() {
     }
   };
 
-  // 🌟 FIX: Implemented logic to Edit Application Number 🌟
   const editApplicationNumber = async (student) => {
-    const currentAppNum = student?.applicationNumber && student.applicationNumber !== 'N/A' ? student.applicationNumber : '';
-    const newAppNum = window.prompt("Edit Application Number:", currentAppNum);
+    const currentAppNum =
+      student?.applicationNumber && student.applicationNumber !== 'N/A' ? student.applicationNumber : '';
+    const newAppNum = window.prompt('Edit Application Number:', currentAppNum);
 
-    if (newAppNum === null || newAppNum.trim() === '' || newAppNum.trim() === currentAppNum) {
-      return; 
-    }
+    if (newAppNum === null || newAppNum.trim() === '' || newAppNum.trim() === currentAppNum) return;
 
     const applicationNumber = newAppNum.trim();
     const localUpdates = { applicationNumber };
@@ -2551,22 +3087,20 @@ export default function AgentPanel() {
     updateStudentInLocalState(student?.id, student?.collectionName, localUpdates);
 
     try {
-      if (student?.collectionName && student?.id) {
+      if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
         await updateDoc(doc(db, student.collectionName, student.id), { applicationNumber });
       }
       const firebaseRequestIdForFirestore = student?.firebaseRequestId || student?.liveRequestId || null;
       if (firebaseRequestIdForFirestore) {
-         await updateDoc(doc(db, 'Live_Form_Requests', firebaseRequestIdForFirestore), { applicationNumber }).catch(() => {});
+        await updateDoc(doc(db, 'Live_Form_Requests', firebaseRequestIdForFirestore), {
+          applicationNumber,
+        }).catch(() => {});
       }
-      alert("Application Number updated successfully.");
-    } catch (error) {
-      console.error("Failed to edit app number:", error);
-      alert("Failed to update application number in database.");
+      alert('Application Number updated successfully.');
+    } catch (err) {
+      console.error('Failed to edit app number:', err);
+      alert('Failed to update application number in database.');
     }
-  };
-
-  const sendReminder = (mobile, name, reportingTime) => {
-    window.open(`https://wa.me/91${mobile || ''}?text=${encodeURIComponent(`Hello ${name || 'Student'}, your EduFill slot is soon. Please reach by ${reportingTime || 'your slot time'}. Reply YES if coming.`)}`, '_blank');
   };
 
   const handleDownloadDoc = async (url, docLabel, studentName) => {
@@ -2576,13 +3110,13 @@ export default function AgentPanel() {
       const blobUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = blobUrl;
-      
+
       const cleanLabel = docLabel.replace(/[^\w\s]/gi, '').trim().replace(/\s+/g, '_');
       const cleanName = (studentName || 'Student').replace(/[^\w\s]/gi, '').trim().replace(/\s+/g, '_');
-      
+
       let ext = url.split('.').pop().split(/#|\?/)[0];
       if (!['jpg', 'jpeg', 'png', 'pdf'].includes(ext.toLowerCase())) {
-         ext = blob.type.includes('pdf') ? 'pdf' : 'jpg';
+        ext = blob.type.includes('pdf') ? 'pdf' : 'jpg';
       }
 
       link.download = `${cleanName}_${cleanLabel}.${ext}`;
@@ -2590,27 +3124,51 @@ export default function AgentPanel() {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
-    } catch (error) {
-      console.error('Download failed, opening in new tab instead', error);
+    } catch (err) {
+      console.error('Download failed, opening in new tab instead', err);
       window.open(url, '_blank');
     }
   };
 
-  const getAvailableSlots = () => {
-    const sIdx = MASTER_TIME_SLOTS.indexOf(bookingSettings?.startTime) !== -1 ? MASTER_TIME_SLOTS.indexOf(bookingSettings?.startTime) : 0; 
-    const eIdx = MASTER_TIME_SLOTS.indexOf(bookingSettings?.endTime) !== -1 ? MASTER_TIME_SLOTS.indexOf(bookingSettings?.endTime) : 47;
-    const now = new Date();
-    return MASTER_TIME_SLOTS.slice(sIdx, eIdx + 1).filter(slotTimeStr => {
-      const [time, modifier] = slotTimeStr.split(' '); let [hours, minutes] = time.split(':').map(Number);
-      if (hours === 12) hours = 0; if (modifier === 'PM') hours += 12;
-      const slotDate = new Date(); slotDate.setHours(hours, minutes, 0, 0);
-      return now <= slotDate; 
-    });
-  };
-  const availableSlots = getAvailableSlots();
+  const availableSlots = useMemo(() => {
+    const startIdx = MASTER_TIME_SLOTS.indexOf(bookingSettings?.startTime);
+    const endIdx = MASTER_TIME_SLOTS.indexOf(bookingSettings?.endTime);
+    const sIdx = startIdx !== -1 ? startIdx : 0;
+    const eIdx = endIdx !== -1 ? endIdx : MASTER_TIME_SLOTS.length - 1;
+    const nowDate = new Date();
 
-  if (isInitializing) return <div className="min-h-screen flex items-center justify-center bg-[#0B1121]"><Loader2 className="animate-spin text-indigo-500 w-12 h-12" /></div>;
-  if (!isAuthenticated) return <AgentLogin agentName={agentName} setAgentName={setAgentName} pin={pin} setPin={setPin} handleLogin={handleLogin} loggingIn={loggingIn} error={error} />;
+    return MASTER_TIME_SLOTS.slice(sIdx, eIdx + 1).filter((slotTimeStr) => {
+      const [time, modifier] = slotTimeStr.split(' ');
+      let [hours, minutes] = time.split(':').map(Number);
+      if (hours === 12) hours = 0;
+      if (modifier === 'PM') hours += 12;
+      const slotDate = new Date();
+      slotDate.setHours(hours, minutes, 0, 0);
+      return nowDate <= slotDate;
+    });
+  }, [bookingSettings?.startTime, bookingSettings?.endTime]);
+
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0B1121]">
+        <Loader2 className="animate-spin text-emerald-500 w-12 h-12" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <AgentLogin
+        agentName={agentName}
+        setAgentName={setAgentName}
+        pin={pin}
+        setPin={setPin}
+        handleLogin={handleLogin}
+        loggingIn={loggingIn}
+        error={error}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col relative font-sans selection:bg-emerald-500/25">
@@ -2618,36 +3176,52 @@ export default function AgentPanel() {
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.06),transparent_20%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.06),transparent_22%)]"></div>
 
       {/* --- MODALS --- */}
-      <PaymentModal isOpen={isPaymentModalOpen} onClose={() => setIsPaymentModalOpen(false)} paymentData={paymentData} setPaymentData={setPaymentData} submitPayment={submitPayment} savingPayment={savingPayment} />
-      <WalkInModal isOpen={isWalkInModalOpen} onClose={() => setIsWalkInModalOpen(false)} walkInForm={walkInForm} handleWalkInChange={handleWalkInChange} submitWalkIn={submitWalkIn} savingWalkIn={savingWalkIn} approvedInstitutes={approvedInstitutes} availableSlots={availableSlots} bookedSlotsInfo={bookedSlotsInfo} instituteCapacity={instituteCapacity} isHolidayToday={bookingSettings?.holidays?.includes(todayStr)} todayStr={todayStr} />
-      
-      {chatTarget && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md animate-in zoom-in-95">
-            <button onClick={() => setChatTarget(null)} className="absolute -top-14 right-0 bg-white hover:bg-gray-100 text-gray-800 p-2.5 rounded-full transition-colors shadow-lg">
-              <X size={20} />
-            </button>
-            <div className="bg-white rounded-[2rem] overflow-hidden shadow-2xl border border-gray-100">
-              <LiveChatBox 
-                roomId={chatTarget?.liveRequestId} 
-                currentUserType="agent" 
-                currentUserId={agentData?.id} 
-                otherPersonName={chatTarget?.fullName || 'Student'} 
-                onChatClose={() => setChatTarget(null)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-      
+      <PaymentModal
+        isOpen={isPaymentModalOpen}
+        onClose={() => setIsPaymentModalOpen(false)}
+        paymentData={paymentData}
+        setPaymentData={setPaymentData}
+        submitPayment={submitPayment}
+        savingPayment={savingPayment}
+      />
+      <WalkInModal
+        isOpen={isWalkInModalOpen}
+        onClose={() => setIsWalkInModalOpen(false)}
+        walkInForm={walkInForm}
+        handleWalkInChange={handleWalkInChange}
+        submitWalkIn={submitWalkIn}
+        savingWalkIn={savingWalkIn}
+        approvedInstitutes={approvedInstitutes}
+        availableSlots={availableSlots}
+        bookedSlotsInfo={bookedSlotsInfo}
+        instituteCapacity={instituteCapacity}
+        isHolidayToday={bookingSettings?.holidays?.includes(todayStr)}
+        todayStr={todayStr}
+      />
+
       {isUploadModalOpen && uploadTarget && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm">
           <div className="bg-white rounded-3xl p-6 w-full max-w-2xl relative shadow-2xl animate-in zoom-in-95">
             <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
               <h3 className="font-black text-xl text-gray-900">Upload Documents</h3>
-              <button onClick={() => setIsUploadModalOpen(false)} className="bg-gray-100 p-2 rounded-full hover:bg-gray-200 transition-colors"><X size={20}/></button>
+              <button
+                onClick={() => setIsUploadModalOpen(false)}
+                className="bg-gray-100 p-2 rounded-full hover:bg-gray-200 transition-colors"
+              >
+                <X size={20} />
+              </button>
             </div>
-            <DocumentUploader studentId={uploadTarget?.id} collectionName={uploadTarget?.collectionName} studentName={uploadTarget?.fullName} category={uploadTarget?.category} onComplete={() => { alert("All Documents Uploaded Securely!"); setIsUploadModalOpen(false); setUploadTarget(null); }} />
+            <DocumentUploader
+              studentId={uploadTarget?.id}
+              collectionName={uploadTarget?.collectionName}
+              studentName={uploadTarget?.fullName}
+              category={uploadTarget?.category}
+              onComplete={() => {
+                alert('All Documents Uploaded Securely!');
+                setIsUploadModalOpen(false);
+                setUploadTarget(null);
+              }}
+            />
           </div>
         </div>
       )}
@@ -2656,75 +3230,147 @@ export default function AgentPanel() {
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-gray-900/95 backdrop-blur-md">
           <div className="bg-white rounded-[2rem] w-full max-w-2xl flex flex-col overflow-hidden max-h-[90vh] shadow-2xl animate-in zoom-in-95">
             <div className="p-5 border-b border-gray-100 flex justify-between bg-white items-center">
-              <h3 className="font-black text-lg flex items-center gap-2 text-gray-900"><CropIcon size={20} className="text-indigo-600"/> Precision Crop Tool</h3>
-              <button onClick={() => setReplaceCropModalOpen(false)} className="bg-gray-100 p-2 rounded-full hover:bg-gray-200"><X size={20}/></button>
+              <h3 className="font-black text-lg flex items-center gap-2 text-gray-900">
+                <CropIcon size={20} className="text-indigo-600" /> Precision Crop Tool
+              </h3>
+              <button
+                onClick={() => setReplaceCropModalOpen(false)}
+                className="bg-gray-100 p-2 rounded-full hover:bg-gray-200"
+              >
+                <X size={20} />
+              </button>
             </div>
             <div className="flex-1 overflow-auto bg-gray-50/50 p-4 flex justify-center items-center">
               <div className="bg-white p-2 rounded-xl shadow-sm border border-gray-200">
-                <ReactCrop crop={replaceCrop} onChange={(_, c) => setReplaceCrop(c)} onComplete={c => setReplaceCompletedCrop(c)}>
-                  <img ref={replaceImgRef} src={replaceImgSrc} onLoad={onReplaceImageLoad} alt="Crop" style={{ maxHeight: '60vh' }} className="rounded-lg"/>
+                <ReactCrop
+                  crop={replaceCrop}
+                  onChange={(_, c) => setReplaceCrop(c)}
+                  onComplete={(c) => setReplaceCompletedCrop(c)}
+                >
+                  <img
+                    ref={replaceImgRef}
+                    src={replaceImgSrc}
+                    onLoad={onReplaceImageLoad}
+                    alt="Crop"
+                    style={{ maxHeight: '60vh' }}
+                    className="rounded-lg"
+                  />
                 </ReactCrop>
               </div>
             </div>
             <div className="p-5 bg-white border-t border-gray-100 flex flex-col sm:flex-row gap-3">
-              <button onClick={() => setReplaceCropModalOpen(false)} className="flex-1 bg-gray-100 text-gray-700 font-bold py-3.5 rounded-xl hover:bg-gray-200 transition-colors">Cancel</button>
-              <button onClick={handleReplaceRotate} className="flex-1 bg-white border border-gray-200 text-gray-700 font-bold py-3.5 rounded-xl hover:bg-gray-50 transition-colors flex items-center justify-center gap-2">
-                <RotateCw size={18}/> Rotate
+              <button
+                onClick={() => setReplaceCropModalOpen(false)}
+                className="flex-1 bg-gray-100 text-gray-700 font-bold py-3.5 rounded-xl hover:bg-gray-200 transition-colors"
+              >
+                Cancel
               </button>
-              <button onClick={handleReplaceCropSave} disabled={!!replacingDoc} className="flex-[2] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-70 text-white font-black py-3.5 rounded-xl shadow-lg transition-transform active:scale-95 flex justify-center items-center gap-2">
-                {replacingDoc ? <Loader2 size={18} className="animate-spin"/> : <Check size={18}/>} Process & Replace
+              <button
+                onClick={handleReplaceRotate}
+                className="flex-1 bg-white border border-gray-200 text-gray-700 font-bold py-3.5 rounded-xl hover:bg-gray-50 transition-colors flex items-center justify-center gap-2"
+              >
+                <RotateCw size={18} /> Rotate
+              </button>
+              <button
+                onClick={handleReplaceCropSave}
+                disabled={!!replacingDoc}
+                className="flex-[2] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-70 text-white font-black py-3.5 rounded-xl shadow-lg transition-transform active:scale-95 flex justify-center items-center gap-2"
+              >
+                {replacingDoc ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Process & Replace
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {docsModalOpen && selectedStudent && hasAnyDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm">
-          <div className="bg-white rounded-[2rem] p-6 w-full max-w-xl shadow-2xl animate-in zoom-in-95">
-            <div className="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
-              <div>
-                <h3 className="text-xl font-black text-gray-900 flex items-center gap-2"><FileText size={24} className="text-indigo-600"/> Digital Locker</h3>
-                <p className="text-xs font-bold text-gray-500 mt-1">{selectedStudent?.fullName}'s Documents {selectedStudent?.documentSource === 'vault' ? '• Synced from Vault' : ''}</p>
+      {docsModalOpen &&
+        selectedStudent &&
+        hasAnyDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments) && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm">
+            <div className="bg-white rounded-[2rem] p-6 w-full max-w-xl shadow-2xl animate-in zoom-in-95">
+              <div className="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
+                <div>
+                  <h3 className="text-xl font-black text-gray-900 flex items-center gap-2">
+                    <FileText size={24} className="text-indigo-600" /> Digital Locker
+                  </h3>
+                  <p className="text-xs font-bold text-gray-500 mt-1">
+                    {selectedStudent?.fullName}&apos;s Documents{' '}
+                    {selectedStudent?.documentSource === 'vault' ? '• Synced from Vault' : ''}
+                  </p>
+                  {getStudentToken(selectedStudent) && (
+                    <p className="text-[11px] font-black text-emerald-700 mt-1.5 flex items-center gap-1">
+                      <Ticket size={12} /> Token: {getStudentToken(selectedStudent)}
+                    </p>
+                  )}
+                </div>
+                <button
+                  onClick={() => setDocsModalOpen(false)}
+                  className="bg-gray-100 p-2 rounded-full hover:bg-gray-200 transition-colors"
+                >
+                  <X size={20} />
+                </button>
               </div>
-              <button onClick={() => setDocsModalOpen(false)} className="bg-gray-100 p-2 rounded-full hover:bg-gray-200 transition-colors"><X size={20}/></button>
-            </div>
-            <div className="space-y-3 max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
-              {DOCUMENT_ITEMS.map(item => {
-                const url = extractDocumentUrl(normalizeDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments)?.[item.key]); if (!url) return null; 
-                return (
-                  <div key={item.key} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-gray-50 hover:bg-white border border-gray-100 hover:border-emerald-100 rounded-2xl transition-all shadow-sm group gap-3">
-                    <span className="font-black text-gray-800 text-sm group-hover:text-emerald-700 transition-colors">{item.label}</span>
-                    <div className="flex gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
-                      <a href={url} target="_blank" rel="noreferrer" className="flex-1 sm:flex-none px-3 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl text-xs font-black shadow-sm transition-colors flex items-center justify-center gap-1.5">
-                        <Search size={14}/> View
-                      </a>
-                      
-                      <button onClick={() => handleDownloadDoc(url, item.label, selectedStudent?.fullName)} className="flex-1 sm:flex-none px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl text-xs font-black shadow-sm transition-colors flex items-center justify-center gap-1.5">
-                        <Download size={14}/> Download
-                      </button>
+              <div className="space-y-3 max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
+                {DOCUMENT_ITEMS.map((item) => {
+                  const url = extractDocumentUrl(
+                    normalizeDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments)?.[item.key]
+                  );
+                  if (!url) return null;
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-gray-50 hover:bg-white border border-gray-100 hover:border-emerald-100 rounded-2xl transition-all shadow-sm group gap-3"
+                    >
+                      <span className="font-black text-gray-800 text-sm group-hover:text-emerald-700 transition-colors">
+                        {item.label}
+                      </span>
+                      <div className="flex gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex-1 sm:flex-none px-3 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl text-xs font-black shadow-sm transition-colors flex items-center justify-center gap-1.5"
+                        >
+                          <Eye size={14} /> View
+                        </a>
 
-                      <label className="flex-1 sm:flex-none px-3 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors rounded-xl font-black text-xs cursor-pointer shadow-sm flex items-center justify-center gap-1.5">
-                        <Upload size={14}/> Replace
-                        <input type="file" className="hidden" accept="image/*,application/pdf" onChange={(e) => handleReplaceFileChange(e, item.key)} />
-                      </label>
+                        <button
+                          onClick={() => handleDownloadDoc(url, item.label, selectedStudent?.fullName)}
+                          className="flex-1 sm:flex-none px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl text-xs font-black shadow-sm transition-colors flex items-center justify-center gap-1.5"
+                        >
+                          <Download size={14} /> Download
+                        </button>
+
+                        <label className="flex-1 sm:flex-none px-3 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors rounded-xl font-black text-xs cursor-pointer shadow-sm flex items-center justify-center gap-1.5">
+                          <Upload size={14} /> Replace
+                          <input
+                            type="file"
+                            className="hidden"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => handleReplaceFileChange(e, item.key)}
+                          />
+                        </label>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* --- MAIN UI --- */}
-      <AgentHeader 
-        agentData={agentData} toggleBreakStatus={toggleBreakStatus} setIsWalkInModalOpen={setIsWalkInModalOpen} 
-        handleLogout={handleLogout} isLiveOnline={isLiveOnline} setIsLiveOnline={handleLiveStatusChange} isOnlineAgent={isOnlineAgent}
+      <AgentHeader
+        agentData={agentData}
+        toggleBreakStatus={toggleBreakStatus}
+        setIsWalkInModalOpen={setIsWalkInModalOpen}
+        handleLogout={handleLogout}
+        isLiveOnline={isLiveOnline}
+        setIsLiveOnline={handleLiveStatusChange}
+        isOnlineAgent={isOnlineAgent}
       />
-      
-      <main className="flex-1 max-w-[1400px] mx-auto w-full p-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
+      <main className="flex-1 max-w-[1400px] mx-auto w-full p-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <section className="relative overflow-hidden rounded-[2rem] border border-emerald-100 bg-gradient-to-r from-[#081527] via-[#0c1d34] to-[#123458] text-white shadow-xl">
           <div className="absolute inset-y-0 right-0 w-72 bg-emerald-500/10 blur-3xl"></div>
           <div className="relative p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -2735,22 +3381,32 @@ export default function AgentPanel() {
                 </div>
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-300">EduFill Operations</p>
-                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">Smart Agent Control Panel</h2>
+                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
+                    Smart Agent Control Panel
+                  </h2>
                 </div>
               </div>
               <p className="text-sm sm:text-base text-slate-200 font-medium leading-relaxed max-w-2xl">
-                Handle bookings, walk-ins, documents, payments, queue management, and live student requests from a single secure workspace built for EduFill agents.
+                Handle bookings, walk-ins, digital tokens, WhatsApp confirmations, documents, payments, and date-wise form records from a single secure workspace built for EduFill agents.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">Fast Queue Handling</span>
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">Live Support Flow</span>
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">Secure Document Access</span>
+                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">
+                  Fast Queue Handling
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">
+                  1-Click WhatsApp Token
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">
+                  Secure Document Access
+                </span>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3 sm:gap-4 w-full lg:w-[360px]">
               <div className="rounded-2xl bg-white/10 border border-white/10 p-4 backdrop-blur-sm">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-slate-300 font-black">Mode</p>
-                <p className="mt-2 text-lg font-black text-white">{isOnlineAgent ? 'Online Agent' : 'Camp Agent'}</p>
+                <p className="mt-2 text-lg font-black text-white">
+                  {isOnlineAgent ? 'Online Agent' : 'Camp Agent'}
+                </p>
               </div>
               <div className="rounded-2xl bg-white/10 border border-white/10 p-4 backdrop-blur-sm">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-slate-300 font-black">Agent Name</p>
@@ -2758,25 +3414,34 @@ export default function AgentPanel() {
               </div>
               <div className="rounded-2xl bg-white/10 border border-white/10 p-4 backdrop-blur-sm col-span-2">
                 <p className="text-[11px] uppercase tracking-[0.2em] text-slate-300 font-black">Workspace</p>
-                <p className="mt-2 text-sm font-bold text-slate-100 leading-relaxed">{isOnlineAgent ? 'Handling online student requests and real-time assistance.' : `Assigned center: ${agentData?.institute || 'N/A'} • Manage walk-ins and on-site queue.`}</p>
+                <p className="mt-2 text-sm font-bold text-slate-100 leading-relaxed">
+                  {isOnlineAgent
+                    ? 'Handling online student requests and real-time form submissions.'
+                    : `Assigned center: ${agentData?.institute || 'N/A'} • Manage walk-ins and on-site queue.`}
+                </p>
               </div>
             </div>
           </div>
         </section>
-        
+
         {/* LIVE REQUESTS WIDGET (For Online Agents) */}
         {isOnlineAgent && isLiveOnline && (
           <div className="bg-gradient-to-r from-indigo-900 to-blue-900 rounded-[2rem] p-6 sm:p-8 shadow-2xl relative overflow-hidden">
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none"></div>
-            
+
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 relative z-10 gap-4">
               <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-3">
-                <div className="p-2 bg-white/10 rounded-xl"><Zap size={20} className="sm:w-6 sm:h-6 text-amber-400 animate-pulse"/></div> 
+                <div className="p-2 bg-white/10 rounded-xl">
+                  <Zap size={20} className="sm:w-6 sm:h-6 text-amber-400 animate-pulse" />
+                </div>
                 Live Form Requests
               </h2>
               {!isAgentBusy && (
                 <span className="bg-white text-indigo-900 text-xs font-black px-4 py-1.5 rounded-full shadow-md flex items-center gap-2">
-                  <span className="relative flex h-2 w-2"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span><span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span></span>
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                  </span>
                   {liveRequests?.length ? '1 Offered' : '0 Waiting'}
                 </span>
               )}
@@ -2784,31 +3449,49 @@ export default function AgentPanel() {
 
             {isAgentBusy ? (
               <div className="text-center py-10 text-white relative z-10 bg-black/20 rounded-[1.5rem] border border-white/10 backdrop-blur-sm px-4">
-                <AlertCircle className="mx-auto mb-3 text-amber-400" size={36}/>
+                <AlertCircle className="mx-auto mb-3 text-amber-400" size={36} />
                 <p className="font-black text-lg sm:text-xl">Terminal is Currently Busy</p>
-                <p className="text-xs sm:text-sm font-medium text-gray-300 mt-2 max-w-md mx-auto">Please finish your current student's application and mark it as 'Done' to unlock the live queue.</p>
+                <p className="text-xs sm:text-sm font-medium text-gray-300 mt-2 max-w-md mx-auto">
+                  Please finish your current student&apos;s application and mark it as &apos;Done&apos; to unlock the live queue.
+                </p>
               </div>
             ) : liveRequests?.length === 0 ? (
               <div className="text-center py-12 text-indigo-200 relative z-10 border-2 border-dashed border-white/20 rounded-[1.5rem] bg-white/5 px-4">
-                <Loader2 className="animate-spin mx-auto mb-3 text-white" size={32}/>
+                <Loader2 className="animate-spin mx-auto mb-3 text-white" size={32} />
                 <p className="font-black text-base sm:text-lg text-white">Scanning Network...</p>
-                <p className="text-xs sm:text-sm font-medium mt-1">Waiting for your turn to receive the next student request.</p>
+                <p className="text-xs sm:text-sm font-medium mt-1">
+                  Waiting for your turn to receive the next student request.
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 relative z-10">
-                {liveRequests.map(req => (
-                  <div key={req?.id} className="bg-white p-5 rounded-[1.5rem] shadow-xl hover:shadow-2xl transition-all border border-indigo-100 animate-in slide-in-from-bottom-4 group flex flex-col justify-between">
+                {liveRequests.map((req) => (
+                  <div
+                    key={req?.id}
+                    className="bg-white p-5 rounded-[1.5rem] shadow-xl hover:shadow-2xl transition-all border border-indigo-100 animate-in slide-in-from-bottom-4 group flex flex-col justify-between"
+                  >
                     <div className="flex justify-between items-start mb-4 gap-3">
                       <div>
-                        <p className="font-black text-gray-900 text-base sm:text-lg leading-tight">{req?.name || 'Student'}</p>
-                        <p className="text-xs font-bold text-gray-500 flex items-center gap-1.5 mt-1.5"><MessageCircle size={14}/> {req?.mobile || 'N/A'}</p>
+                        <p className="font-black text-gray-900 text-base sm:text-lg leading-tight">
+                          {req?.name || 'Student'}
+                        </p>
+                        <p className="text-xs font-bold text-gray-500 flex items-center gap-1.5 mt-1.5">
+                          <Phone size={13} /> {req?.mobile || 'N/A'}
+                        </p>
+                        {getStudentToken(req) && (
+                          <p className="text-[11px] font-black text-emerald-700 flex items-center gap-1 mt-1.5">
+                            <Ticket size={12} /> {getStudentToken(req)}
+                          </p>
+                        )}
                       </div>
                       <span className="bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-widest px-2 sm:px-3 py-1.5 rounded-lg border border-indigo-100 text-right shrink-0">
                         {req?.exam?.split(' ')?.[0] || 'Form'}
                       </span>
                     </div>
                     <div className="mb-4 rounded-xl bg-amber-50 border border-amber-100 px-3 py-2 flex items-center justify-between gap-3">
-                      <span className="text-[11px] font-black text-amber-700 uppercase tracking-widest">Accept within</span>
+                      <span className="text-[11px] font-black text-amber-700 uppercase tracking-widest">
+                        Accept within
+                      </span>
                       <span className="text-lg font-black text-amber-700 tabular-nums">{offerCountdown}s</span>
                     </div>
                     <div className="grid grid-cols-2 gap-2 mt-2">
@@ -2817,16 +3500,24 @@ export default function AgentPanel() {
                         disabled={acceptingId === req?.id || cancelingLiveId === req?.id}
                         className="w-full bg-amber-50 hover:bg-amber-100 disabled:opacity-60 text-amber-700 border border-amber-100 font-black py-3 sm:py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 active:scale-95 shadow-sm text-sm sm:text-base"
                       >
-                        {cancelingLiveId === req?.id ? <Loader2 size={18} className="animate-spin"/> : <X size={18}/>}
+                        {cancelingLiveId === req?.id ? (
+                          <Loader2 size={18} className="animate-spin" />
+                        ) : (
+                          <X size={18} />
+                        )}
                         {cancelingLiveId === req?.id ? 'Skipping...' : 'Skip'}
                       </button>
 
-                      <button 
+                      <button
                         onClick={() => handleAcceptLiveRequest(req)}
                         disabled={acceptingId === req?.id || cancelingLiveId === req?.id}
                         className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white font-black py-3 sm:py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 active:scale-95 shadow-md text-sm sm:text-base"
                       >
-                        {acceptingId === req?.id ? <Loader2 size={18} className="animate-spin"/> : <CheckCircle size={18}/>}
+                        {acceptingId === req?.id ? (
+                          <Loader2 size={18} className="animate-spin" />
+                        ) : (
+                          <CheckCircle size={18} />
+                        )}
                         {acceptingId === req?.id ? 'Connecting...' : 'Accept'}
                       </button>
                     </div>
@@ -2837,23 +3528,47 @@ export default function AgentPanel() {
           </div>
         )}
 
-        {/* 🌟 METRICS DASHBOARD 🌟 */}
-        <AgentStats 
-          assignedStudents={visibleAssignedStudents} 
-          pendingCount={visibleAssignedStudents.filter(s => s?.status === 'Pending' || s?.status === 'Arrived').length} 
-          completedCount={visibleAssignedStudents.filter(s => s?.status === 'Completed').length} 
-          totalCollection={visibleAssignedStudents.reduce((sum, s) => s?.paymentStatus === 'Paid' ? sum + Number(s.paymentAmount || 0) : sum, 0)} 
+        {/* 🌟 METRICS DASHBOARD (Synced with Date Filter) 🌟 */}
+        <AgentStats
+          totalCount={dateFilteredStudents.length}
+          pendingCount={dateFilteredStudents.filter((s) => ACTIVE_STATUSES.includes(s?.status)).length}
+          completedCount={dateFilteredStudents.filter((s) => s?.status === 'Completed').length}
+          totalCollection={dateFilteredStudents.reduce(
+            (sum, s) => (s?.paymentStatus === 'Paid' ? sum + Number(s.paymentAmount || 0) : sum),
+            0
+          )}
+          scopeLabel={statsScopeLabel}
         />
-        
-        {/* 🌟 QUEUE TABLE (The Core Panel) 🌟 */}
-        <QueueTable 
-          loading={loading && visibleAssignedStudents.length === 0} assignedStudents={visibleAssignedStudents} openPaymentModal={openPaymentModal} 
-          togglePhotoDeliveryStatus={togglePhotoDeliveryStatus} toggleConfirmationStatus={toggleConfirmationStatus} 
-          setSelectedStudent={setSelectedStudent} setDocsModalOpen={setDocsModalOpen} setUploadTarget={setUploadTarget} 
-          setIsUploadModalOpen={setIsUploadModalOpen} sendReminder={sendReminder} markAsArrived={markAsArrived} 
-          markAsAbsent={markAsAbsent} markAsCompleted={markAsCompleted} editApplicationNumber={editApplicationNumber}
-          isOnlineAgent={isOnlineAgent} 
-          setChatTarget={setChatTarget}
+
+        {/* 🌟 QUEUE TABLE (Search + Date-Wise Grouping + Digital Token + WA Sender) 🌟 */}
+        <QueueTable
+          loading={loading && visibleAssignedStudents.length === 0}
+          allCount={visibleAssignedStudents.length}
+          filteredCount={filteredStudents.length}
+          groupedStudents={groupedStudents}
+          dateCounts={dateCounts}
+          todayStr={todayStr}
+          yesterdayStr={yesterdayStr}
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+          dateFilter={dateFilter}
+          setDateFilter={setDateFilter}
+          customDate={customDate}
+          setCustomDate={setCustomDate}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          openPaymentModal={openPaymentModal}
+          setSelectedStudent={setSelectedStudent}
+          setDocsModalOpen={setDocsModalOpen}
+          setUploadTarget={setUploadTarget}
+          setIsUploadModalOpen={setIsUploadModalOpen}
+          sendTokenOnWhatsApp={sendTokenOnWhatsApp}
+          sendReminder={sendReminder}
+          markAsArrived={markAsArrived}
+          markAsAbsent={markAsAbsent}
+          markAsCompleted={markAsCompleted}
+          editApplicationNumber={editApplicationNumber}
+          isOnlineAgent={isOnlineAgent}
         />
       </main>
     </div>

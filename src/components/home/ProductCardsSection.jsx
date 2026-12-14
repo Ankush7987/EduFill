@@ -11,8 +11,10 @@ export default function ProductCardsSection({ onGoToProduct }) {
     const route = String(card?.route || '').toLowerCase();
 
     return (
-      title.includes('book') && title.includes('slot')
-    ) || route.includes('book-slot') || route.includes('slot-booking');
+      (title.includes('book') && title.includes('slot')) ||
+      route.includes('book-slot') ||
+      route.includes('slot-booking')
+    );
   };
 
   const handleCardOpen = (card) => {
@@ -34,61 +36,83 @@ export default function ProductCardsSection({ onGoToProduct }) {
   return (
     <section
       id="slot-booking"
-      className="max-w-[1400px] mx-auto px-4 md:px-8 py-10 sm:py-12 md:py-16"
+      className="max-w-[1400px] mx-auto px-4 md:px-8 py-8 sm:py-12 md:py-16"
     >
-      <div className="flex items-center justify-center gap-4 mb-7 sm:mb-10">
+      <div className="flex items-center justify-center gap-4 mb-6 sm:mb-10">
         <div className="hidden sm:block h-px bg-gradient-to-r from-transparent to-emerald-300 w-32" />
-        <h2 className="text-2xl md:text-3xl font-black text-gray-950 text-center leading-tight">
+        <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-950 text-center leading-tight">
           Everything You Need, All in One Place
         </h2>
         <div className="hidden sm:block h-px bg-gradient-to-r from-emerald-300 to-transparent w-32" />
       </div>
 
-      {/* Mobile: horizontal swipe cards. Desktop: grid. */}
-      <div className="-mx-4 px-4 flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 xl:grid-cols-5 sm:overflow-visible sm:pb-0">
-        {productCards.map((card) => {
+      {/* Mobile: clean 2-col grid with full-width featured top card. Desktop: 5-col grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-5 sm:gap-4">
+        {productCards.map((card, index) => {
           const tone = toneMap[card.tone];
           const opensBookSlot = isBookSlotCard(card);
+          const isFeaturedMobile = index === 0;
 
           return (
             <article
               key={card.title}
-              className={`relative snap-start shrink-0 w-[78vw] min-[420px]:w-[68vw] sm:w-auto rounded-[1.55rem] sm:rounded-[1.7rem] p-5 sm:p-6 border shadow-sm hover:shadow-xl transition-all duration-300 min-h-[245px] sm:min-h-[285px] flex flex-col items-center text-center ${tone.card}`}
+              onClick={() => handleCardOpen(card)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleCardOpen(card);
+                }
+              }}
+              className={`relative cursor-pointer rounded-[1.35rem] sm:rounded-[1.7rem] border shadow-sm hover:shadow-xl transition-all duration-300 flex ${
+                isFeaturedMobile
+                  ? 'col-span-2 sm:col-span-1 flex-row sm:flex-col items-center sm:text-center gap-4 sm:gap-0 p-4 sm:p-6 min-h-0 sm:min-h-[285px]'
+                  : 'flex-col items-center text-center p-4 sm:p-6 min-h-[210px] sm:min-h-[285px]'
+              } ${tone.card}`}
             >
               {card.tag && (
-                <span className={`absolute top-4 right-4 text-[8px] sm:text-[9px] font-black uppercase px-2.5 py-1 rounded-full ${tone.badge}`}>
+                <span className={`absolute top-3 right-3 sm:top-4 sm:right-4 text-[9px] font-black uppercase px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full ${tone.badge}`}>
                   {card.tag}
                 </span>
               )}
 
-              <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full ${tone.icon} flex items-center justify-center mb-4 sm:mb-5 shadow-sm`}>
+              <div
+                className={`rounded-2xl sm:rounded-full ${tone.icon} flex items-center justify-center shrink-0 shadow-sm ${
+                  isFeaturedMobile
+                    ? 'w-14 h-14 sm:w-24 sm:h-24 sm:mb-5'
+                    : 'w-14 h-14 sm:w-24 sm:h-24 mb-3 sm:mb-5'
+                }`}
+              >
                 {card.icon}
               </div>
 
-              <h3 className={`text-base sm:text-lg font-black mb-2 sm:mb-3 ${tone.title}`}>
-                {card.title}
-              </h3>
-              <p className="text-[11px] sm:text-xs text-gray-600 font-medium leading-relaxed mb-5 sm:mb-6 flex-1">
-                {card.desc}
-              </p>
+              <div className={`flex flex-col flex-1 min-w-0 ${isFeaturedMobile ? 'items-start text-left sm:items-center sm:text-center' : 'items-center text-center'}`}>
+                <h3 className={`text-sm sm:text-lg font-black mb-1 sm:mb-3 leading-snug ${tone.title}`}>
+                  {card.title}
+                </h3>
+                <p className="text-[11px] sm:text-xs text-gray-600 font-medium leading-relaxed mb-3 sm:mb-6 flex-1 line-clamp-3">
+                  {card.desc}
+                </p>
 
-              <button
-                type="button"
-                onClick={() => handleCardOpen(card)}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full text-white flex items-center justify-center shadow-md transition-transform active:scale-95 hover:scale-105 ${tone.button}`}
-                aria-label={opensBookSlot ? 'Open Book Your Slot page' : `Open ${card.title}`}
-                title={opensBookSlot ? 'Book Your Slot' : card.title}
-              >
-                <ArrowRight size={17} />
-              </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleCardOpen(card);
+                  }}
+                  className={`rounded-full text-white flex items-center justify-center gap-1.5 shadow-md transition-transform active:scale-95 hover:scale-105 text-xs font-black px-3.5 py-2 sm:w-11 sm:h-11 sm:p-0 ${tone.button}`}
+                  aria-label={opensBookSlot ? 'Open Book Your Slot page' : `Open ${card.title}`}
+                  title={opensBookSlot ? 'Book Your Slot' : card.title}
+                >
+                  <span className="sm:hidden">Open</span>
+                  <ArrowRight size={15} />
+                </button>
+              </div>
             </article>
           );
         })}
       </div>
-
-      <p className="sm:hidden text-center text-[11px] font-bold text-gray-400 mt-2">
-        Swipe to see all EduFill features →
-      </p>
     </section>
   );
 }

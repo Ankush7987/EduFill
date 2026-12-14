@@ -54,7 +54,7 @@ const Header = ({ isFormLive, navigate }) => (
       <button onClick={() => navigate(-1)} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors text-gray-600"><ArrowLeft size={20} /></button>
       <div className="flex items-center gap-3">
         <div className="bg-gradient-to-br from-emerald-400 to-emerald-600 w-8 h-8 rounded-lg flex items-center justify-center shadow-md"><span className="font-black text-white text-xs">EF</span></div>
-        <h1 className="text-xl font-black text-blue-950 hidden md:block">Secure Application Portal</h1>
+        <span className="text-xl font-black text-blue-950 hidden md:block">Secure Application Portal</span>
       </div>
     </div>
     
@@ -390,16 +390,22 @@ export default function ExamFormPage() {
       {/* 🚀 FIXED: GSC Canonical Tag and Rich SEO dynamically generated 🚀 */}
       <SEO 
         title={`Fill ${examData.title} Application Form Online Error-Free | EduFill`}
-        description={`Skip the cyber cafe queue! Let EduFill experts fill your ${examData.title} admission forms with 100% accuracy and zero rejection guarantee. Starts at ${examData.startDate}.`}
-        keywords={`${examData.title} online form filling, ${examData.examValue} application form, registration, online cyber cafe, error free admission form`}
-        url={`/apply/${examId}`} 
+        description={`Skip the cyber cafe queue! Let EduFill experts fill your ${examData.title} admission forms with 100% accuracy and zero rejection guarantee.`}
+        keywords={`${examData.title} online form filling, ${examData.examValue} application form, registration, online cyber cafe, error free admission form, EduFill`}
+        url={`/apply/${examId}`}
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Exams', url: '/exams' },
+          { name: examData.title, url: `/apply/${examId}` },
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
           "name": `${examData.title} Online Form Filling`,
           "provider": {
             "@type": "Organization",
-            "name": "EduFill"
+            "name": "EduFill",
+            "url": "https://edufills.com"
           },
           "description": examData.desc,
           "areaServed": "India"

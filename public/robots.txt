@@ -1,10 +1,13 @@
 User-agent: *
 Allow: /
 
-# Disallow indexing of private dashboards
+# Disallow indexing of private dashboards, APIs, and legacy redirects
 Disallow: /admin
+Disallow: /admin/
 Disallow: /agent
 Disallow: /admin-secret-panel
+Disallow: /api/
+Disallow: /forms/
 
-# Tell Google where your sitemap is
+# Sitemap location
 Sitemap: https://edufills.com/sitemap.xml

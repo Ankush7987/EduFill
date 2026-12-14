@@ -890,7 +890,7 @@ export default function AuthVaultWeb() {
     const filteredDocs = REQUIRED_DOCS.filter(d => d.label.toLowerCase().includes(docSearchQuery.toLowerCase()));
     return (
       <div className="min-h-screen bg-[#F8FAFC] font-sans selection:bg-emerald-200 pb-20">
-        <SEO title="My Vault | EduFill" url="/vault" />
+        <SEO title="My Document Vault | EduFill" url="/vault" noindex={true} />
 
         {/* 🌟 FULLY WORKING NAVBAR HEADER 🌟 */}
         <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
@@ -1315,7 +1315,24 @@ export default function AuthVaultWeb() {
   // ========================================================
   return (
     <div className="min-h-screen flex font-sans selection:bg-indigo-500/30">
-      <SEO title="EduFill Vault | Secure Login" url="/vault" />
+      <SEO
+        title="EduFill Student Document Vault | Secure Exam Document Locker"
+        description="Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates securely in EduFill Document Vault for fast exam form filling."
+        keywords="EduFill document vault, student document locker, exam form document storage, secure marksheet vault"
+        url="/vault"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Student Vault', url: '/vault' },
+        ]}
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'EduFill Student Document Vault',
+          applicationCategory: 'UtilitiesApplication',
+          operatingSystem: 'Any',
+          url: 'https://edufills.com/vault',
+        }}
+      />
 
       {/* LEFT PANEL: BRANDING (Hidden on Mobile) */}
       <div className="hidden lg:flex w-[45%] bg-[#0B1121] relative overflow-hidden flex-col justify-between p-12 border-r border-white/10 shadow-2xl z-10">

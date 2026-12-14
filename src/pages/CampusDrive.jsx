@@ -135,10 +135,22 @@ export default function CampusDrive() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-emerald-200">
       <SEO
-        title="Campus Drive & B2B Partnerships | EduFill"
-        description="Partner with EduFill for campus form-filling drives, document support, mock test assistance and student application support."
-        keywords="EduFill campus drive, B2B partnership, institute tie-up, bulk form filling, school registration partner, Indore form filling"
+        title="Campus Drive & Institute Form-Filling Partnerships | EduFill"
+        description="Partner with EduFill to organize error-free campus form-filling drives, document verification camps, PYQ mock test arenas, and admission support at your school or coaching institute."
+        keywords="EduFill campus drive, B2B institute partnership, bulk form filling camp, coaching center tie-up, NEET camp, Indore form filling"
         url="/campus-drive"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Campus Drive', url: '/campus-drive' },
+        ]}
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'Service',
+          name: 'EduFill Campus Drive & Institute Form-Filling Camp',
+          serviceType: 'Institutional Student Form Filling & Exam Camp',
+          areaServed: 'India',
+          provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+        }}
       />
 
       <header className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-100 sticky top-0 z-40 transition-all">

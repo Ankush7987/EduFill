@@ -292,7 +292,7 @@ export default function Tools() {
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#f7fafc] flex flex-col font-sans selection:bg-[#00a67e]/30 pb-20 lg:pb-0">
+    <div className="min-h-screen overflow-x-clip bg-[#f7fafc] flex flex-col font-sans selection:bg-[#00a67e]/30 pb-24 lg:pb-0">
       <SEO
         title="EduFill Tools | Free Photo Resizer, PDF Maker & Document Tools"
         description="Use free EduFill tools for exam forms: add name and date on photo, resize photo and signature, convert image to PDF, and compress PDF files online."
@@ -310,47 +310,47 @@ export default function Tools() {
         <div className="absolute left-10 top-24 h-60 w-60 rounded-full bg-emerald-100/60 blur-3xl" />
         <div className="absolute right-16 top-20 h-72 w-72 rounded-full bg-blue-100/70 blur-3xl" />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-10 lg:pt-14 pb-8">
-          <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-8 lg:gap-10 items-center">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-10 lg:pt-14 pb-6 sm:pb-8">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-5 sm:gap-8 lg:gap-10 items-center">
             <div>
-              <h1 className="text-[2.35rem] sm:text-5xl lg:text-[4.2rem] font-black text-[#0f172a] leading-[1.05] tracking-tight mb-4">
+              <h1 className="text-[2rem] min-[380px]:text-[2.35rem] sm:text-5xl lg:text-[4.2rem] font-black text-[#0f172a] leading-[1.06] tracking-tight mb-3 sm:mb-4">
                 Free Tools for <br />
-                Exam <span className="text-[#00a67e]">Forms & Documents</span>
+                Exam <span className="text-[#00a67e]">Forms &amp; Documents</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-gray-600 font-semibold leading-relaxed max-w-xl mb-6">
-                Smart, fast & secure tools to make your exam form filling journey simple and error-free.
+              <p className="text-xs sm:text-base text-gray-600 font-semibold leading-relaxed max-w-xl mb-5 sm:mb-6">
+                Smart, fast &amp; secure tools to make your exam form filling journey simple and error-free.
               </p>
 
               <form
                 onSubmit={handleHeroSearch}
-                className="relative max-w-xl bg-white border border-gray-200 rounded-2xl shadow-[0_10px_35px_rgba(15,23,42,0.08)] p-2 flex gap-2"
+                className="relative max-w-xl bg-white border border-gray-200 rounded-2xl shadow-[0_10px_35px_rgba(15,23,42,0.08)] p-1.5 sm:p-2 flex gap-2"
               >
-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-gray-400" size={20} aria-hidden="true" />
+                <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 text-gray-400" size={18} aria-hidden="true" />
                 <input
                   type="search"
                   placeholder="Search tools... e.g., photo, pdf, resize"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-11 pr-3 py-3 rounded-xl outline-none text-sm font-bold text-gray-700 placeholder:text-gray-400"
+                  className="w-full pl-10 sm:pl-11 pr-3 py-2.5 sm:py-3 rounded-xl outline-none text-sm font-bold text-gray-700 placeholder:text-gray-400"
                   aria-label="Search EduFill tools"
                 />
                 <button
                   type="submit"
-                  className="hidden sm:flex bg-emerald-600 hover:bg-emerald-700 text-white font-black px-7 rounded-xl items-center justify-center text-sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-black px-4 sm:px-7 rounded-xl flex items-center justify-center text-xs sm:text-sm shrink-0"
                 >
                   Search
                 </button>
               </form>
             </div>
 
-            <div className="relative flex justify-center lg:justify-end">
+            <div className="hidden sm:flex relative justify-center lg:justify-end">
               <div className="relative w-full max-w-[520px]">
                 <div className="absolute inset-0 bg-emerald-200/30 blur-3xl rounded-full" />
                 <img
                   src="/student-laptop.png"
                   alt="EduFill tools kit"
-                  className="relative z-10 w-full max-h-[330px] sm:max-h-[390px] object-contain drop-shadow-[0_28px_55px_rgba(15,23,42,0.16)]"
+                  className="relative z-10 w-full max-h-[300px] sm:max-h-[390px] object-contain drop-shadow-[0_28px_55px_rgba(15,23,42,0.16)]"
                   loading="eager"
                   fetchPriority="high"
                   onError={(e) => {

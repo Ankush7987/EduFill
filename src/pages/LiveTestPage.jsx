@@ -446,31 +446,31 @@ export default function LiveTestPage() {
             <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[100%] bg-indigo-600/20 blur-[120px] pointer-events-none"></div>
             <div className="absolute bottom-[-20%] right-[-10%] w-[40%] h-[80%] bg-emerald-600/10 blur-[100px] pointer-events-none"></div>
             
-            <div className="max-w-7xl mx-auto px-4 md:px-8 pt-8 pb-16 relative z-10">
-              <div className="flex justify-between items-center mb-10">
-                <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-                  <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-10 w-auto object-contain" />
-                  <span className="text-3xl font-extrabold tracking-tight text-white">Edu<span className="text-emerald-500">Fill</span></span>
+            <div className="max-w-7xl mx-auto px-4 md:px-8 pt-6 pb-12 sm:pt-8 sm:pb-16 relative z-10">
+              <div className="flex justify-between items-center mb-6 sm:mb-10">
+                <div className="flex items-center gap-2.5 sm:gap-3 cursor-pointer" onClick={() => navigate('/')}>
+                  <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-8 sm:h-10 w-auto object-contain" />
+                  <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Edu<span className="text-emerald-500">Fill</span></span>
                 </div>
-                <button onClick={() => navigate('/')} className="text-gray-400 hover:text-white flex items-center gap-1.5 text-sm font-bold transition-colors border border-gray-700 bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full">
-                  <ArrowLeft size={16}/> Home
+                <button onClick={() => navigate('/')} className="text-gray-300 hover:text-white flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-colors border border-gray-700 bg-white/5 hover:bg-white/10 px-3.5 py-2 rounded-full">
+                  <ArrowLeft size={15}/> Home
                 </button>
               </div>
 
               <div className="max-w-2xl">
-                <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-4 shadow-sm">
+                <div className="inline-flex items-center gap-2 bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-3 sm:mb-4 shadow-sm">
                    <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></span> 
                    Live CBT Engine
                 </div>
-                <h1 className="text-4xl md:text-5xl font-black text-white leading-tight mb-4">
+                <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white leading-tight mb-3 sm:mb-4">
                   {selectedYear ? `${selectedExamCategory !== 'All' ? selectedExamCategory : ''} Mock Tests of ${selectedYear}` : 'Ultimate Mock Test Library.'}
                 </h1>
-                <p className="text-gray-400 text-base md:text-lg font-medium">Practice official PYQs on India's most advanced Exam Simulation Engine.</p>
+                <p className="text-gray-400 text-sm sm:text-base md:text-lg font-medium">Practice official PYQs on India&apos;s most advanced Exam Simulation Engine.</p>
               </div>
             </div>
           </div>
 
-          <div className="max-w-7xl mx-auto px-4 md:px-8 py-10 -mt-10 relative z-20">
+          <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 sm:py-10 -mt-8 sm:-mt-10 relative z-20">
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-8 bg-white p-4 rounded-[2rem] shadow-sm border border-gray-100">
               {!selectedYear && (
                  <div className="flex overflow-x-auto gap-2 custom-scrollbar w-full md:w-auto pb-2 md:pb-0">
@@ -506,20 +506,20 @@ export default function LiveTestPage() {
             ) : (
               <>
                 {!selectedYear && (
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 md:gap-6 animate-in fade-in zoom-in-95 duration-300">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5 md:gap-6 animate-in fade-in zoom-in-95 duration-300">
                         {yearsList.map(year => (
                             <button 
                                 key={year} 
                                 onClick={() => setSelectedYear(year)}
-                                className="bg-white rounded-[2rem] p-6 shadow-sm border-2 border-transparent hover:border-indigo-100 hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-4 group text-left relative overflow-hidden"
+                                className="bg-white rounded-2xl sm:rounded-[2rem] p-4 sm:p-6 shadow-sm border-2 border-transparent hover:border-indigo-100 hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 sm:gap-4 group text-left relative overflow-hidden"
                             >
-                                <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-indigo-50 to-blue-50 opacity-50 rounded-bl-full -z-10 group-hover:scale-150 transition-transform duration-500"></div>
-                                <div className="w-16 h-16 rounded-2xl bg-indigo-50/50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300 border border-indigo-100">
-                                    <FolderOpen size={32} />
+                                <div className="absolute top-0 right-0 w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-indigo-50 to-blue-50 opacity-50 rounded-bl-full -z-10 group-hover:scale-150 transition-transform duration-500"></div>
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50/50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300 border border-indigo-100">
+                                    <FolderOpen size={26} className="sm:w-8 sm:h-8" />
                                 </div>
                                 <div className="text-center">
-                                    <h3 className="text-2xl font-black text-gray-900 group-hover:text-indigo-600 transition-colors">{year}</h3>
-                                    <p className="text-xs font-bold text-gray-500 mt-1 uppercase tracking-widest">{groupedPapers[year].length} Papers</p>
+                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 group-hover:text-indigo-600 transition-colors">{year}</h3>
+                                    <p className="text-[11px] sm:text-xs font-bold text-gray-500 mt-0.5 uppercase tracking-widest">{groupedPapers[year].length} Papers</p>
                                 </div>
                             </button>
                         ))}
@@ -867,7 +867,7 @@ export default function LiveTestPage() {
                       <button 
                         key={q.id || idx} 
                         onClick={() => handleNavigate(idx)} 
-                        className={`w-full aspect-square rounded-lg flex items-center justify-center font-black text-[10px] sm:text-xs border transition-all ${bgColor} ${isCurrent ? 'ring-2 ring-indigo-600 ring-offset-1 scale-105 !border-indigo-600' : ''}`}>
+                        className={`w-full aspect-square min-h-[40px] rounded-xl flex items-center justify-center font-black text-xs border transition-all ${bgColor} ${isCurrent ? 'ring-2 ring-indigo-600 ring-offset-1 scale-105 !border-indigo-600' : ''}`}>
                         {idx + 1}
                       </button>
                     );
@@ -1054,11 +1054,43 @@ export default function LiveTestPage() {
   return (
     <>
       <SEO 
-        title={activePaper ? `${activePaper.title} | Live Mock Test` : 'Live Test Engine | Professional Mock CBT | EduFill'}
-        description={activePaper ? `Practice the official ${activePaper.examName} ${activePaper.year} previous year question paper online with the NTA marking scheme.` : "Central India's leading platform for error-free competitive exam form filling, live mock tests, and AI college prediction."}
-        keywords={activePaper ? `${activePaper.examName} ${activePaper.year} PYQ, ${activePaper.title} online test, free mock test` : "Live Mock Test, PYQ, NEET, JEE"}
+        title={activePaper ? `${activePaper.title} | Free Live Mock Test | EduFill` : 'Free NEET & JEE PYQ Mock Test Engine 2026 | EduFill'}
+        description={activePaper ? `Practice the official ${activePaper.examName} ${activePaper.year} previous year question paper online with real CBT timer and NTA marking scheme.` : "Practice NEET, JEE & CUET previous year question (PYQ) papers in a real NTA-style CBT mock test interface with instant scorecards and bilingual solutions."}
+        keywords={activePaper ? `${activePaper.examName} ${activePaper.year} PYQ, ${activePaper.title} online test, free mock test, EduFill` : "Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, EduFill"}
         url={canonicalUrl}
-        type="article"
+        type={activePaper ? 'article' : 'website'}
+        breadcrumbs={
+          activePaper
+            ? [
+                { name: 'Home', url: '/' },
+                { name: 'Mock Tests', url: '/mock-test' },
+                { name: activePaper.title, url: canonicalUrl },
+              ]
+            : [
+                { name: 'Home', url: '/' },
+                { name: 'Mock Tests', url: '/mock-test' },
+              ]
+        }
+        schema={
+          activePaper
+            ? {
+                '@context': 'https://schema.org',
+                '@type': 'Quiz',
+                name: activePaper.title,
+                educationalLevel: activePaper.examName || 'Competitive Entrance Exam',
+                about: `${activePaper.examName || 'Exam'} ${activePaper.year || ''} Previous Year Question Paper`,
+                provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+              }
+            : {
+                '@context': 'https://schema.org',
+                '@type': 'SoftwareApplication',
+                name: 'EduFill Live PYQ Mock Test Engine',
+                applicationCategory: 'EducationalApplication',
+                operatingSystem: 'Any',
+                offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+                url: 'https://edufills.com/mock-test',
+              }
+        }
       />
       {renderScreen()}
     </>

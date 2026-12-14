@@ -21,6 +21,7 @@ import {
   Send,
   Shield,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Train,
   TrendingUp,
@@ -40,7 +41,7 @@ const API_BASE_URL = (
   (import.meta.env.DEV ? 'http://localhost:5000' : '')
 ).replace(/\/$/, '');
 
-const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufill.in').replace(/\/$/, '');
+const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 
 const JOB_CATEGORIES = [
   { id: 'All', label: 'View All', icon: LayoutGrid, color: 'text-emerald-600', iconBg: 'bg-emerald-50' },
@@ -262,7 +263,7 @@ function StatCard({ icon, title, desc }) {
   );
 }
 
-function ExamCard({ exam, onViewDetails, onApply }) {
+function ExamCard({ exam, onApply }) {
   const daysLeft = getDaysLeft(exam.lastDate);
   const isClosingSoon = daysLeft <= 15 && daysLeft >= 0;
   const isClosed = daysLeft < 0;
@@ -331,13 +332,12 @@ function ExamCard({ exam, onViewDetails, onApply }) {
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
-          <button
-            type="button"
-            onClick={onViewDetails}
-            className="w-full py-3 md:py-2.5 px-3 rounded-xl border-2 border-emerald-600 text-emerald-700 font-black text-xs hover:bg-emerald-50 transition-colors bg-white shadow-sm active:scale-95"
+          <Link
+            to={getExamDetailsPath(exam)}
+            className="w-full py-3 md:py-2.5 px-3 rounded-xl border-2 border-emerald-600 text-emerald-700 font-black text-xs hover:bg-emerald-50 transition-colors bg-white shadow-sm active:scale-95 text-center"
           >
             View Details
-          </button>
+          </Link>
           <button
             type="button"
             onClick={onApply}
@@ -384,6 +384,7 @@ export default function Exams() {
   const [qualificationFilter, setQualificationFilter] = useState('Any');
   const [jobTypeFilter, setJobTypeFilter] = useState('All Types');
   const [sortBy, setSortBy] = useState('Newest First');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
 
   const navigate = useNavigate();
 
@@ -566,82 +567,106 @@ export default function Exams() {
   }, [filteredExams]);
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#F6F8FB] flex flex-col font-sans selection:bg-emerald-200 pb-20 lg:pb-0">
+    <div className="min-h-screen overflow-x-clip bg-[#F6F8FB] flex flex-col font-sans selection:bg-emerald-200 pb-24 lg:pb-0">
       <SEO
-        title={`${selectedCategory === 'All' ? 'Latest Job Updates & Exam Forms' : `${selectedCategory} Job Updates & Forms`} | EduFill`}
+        title={`${selectedCategory === 'All' ? 'Latest Job Updates & Exam Forms 2026' : `${selectedCategory} Job Updates & Forms`} | EduFill`}
         description="Find government and private jobs, application deadlines, eligibility, exam dates and verified job updates in one place. Apply online instantly."
-        keywords="latest job updates, government jobs, private jobs, exam forms, admit card, result, EduFill"
+        keywords="latest job updates, government jobs 2026, private jobs, exam forms, admit card, result, SSC, Railway, Banking, NEET, EduFill"
         url="/exams"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Latest Exams', url: '/exams' },
+        ]}
+        schema={generateSchema}
       />
-      
-      {/* Injecting SEO Schema */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(generateSchema) }} />
 
       <Header currentUser={null} onOpenFeedback={() => {}} />
 
-      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-[#0b2530] to-emerald-950 pt-8 sm:pt-10 lg:pt-14 pb-16 sm:pb-20 lg:pb-28 border-b border-emerald-900/30">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_2px_2px,rgba(255,255,255,0.09)_1px,transparent_0)] [background-size:28px_28px] opacity-40" />
-        <div className="absolute -top-24 -left-16 w-72 h-72 bg-emerald-500/20 rounded-full blur-3xl" />
-        <div className="absolute -bottom-28 right-0 w-[420px] h-[420px] bg-blue-500/15 rounded-full blur-3xl" />
+      <section className="relative overflow-hidden bg-gradient-to-br from-slate-950 via-[#0b2530] to-emerald-950 pt-6 sm:pt-10 lg:pt-14 pb-12 sm:pb-20 lg:pb-28 border-b border-emerald-900/30">
+        <div className="hidden sm:block absolute inset-0 bg-[radial-gradient(circle_at_2px_2px,rgba(255,255,255,0.09)_1px,transparent_0)] [background-size:28px_28px] opacity-40" />
+        <div className="hidden sm:block absolute -top-24 -left-16 w-72 h-72 bg-emerald-500/20 rounded-full blur-3xl" />
+        <div className="hidden sm:block absolute -bottom-28 right-0 w-[420px] h-[420px] bg-blue-500/15 rounded-full blur-3xl" />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1fr_480px] gap-10 lg:gap-12 items-center">
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid lg:grid-cols-[1fr_480px] gap-6 lg:gap-12 items-center">
           <div className="text-white max-w-3xl">
-            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-4 py-2 text-[11px] sm:text-xs font-black uppercase tracking-widest text-emerald-200 backdrop-blur-sm mb-5">
-              <BellRing size={15} /> Verified Latest Updates
+            <div className="inline-flex items-center gap-2 bg-white/10 border border-white/15 rounded-full px-3.5 py-1.5 text-[10px] sm:text-xs font-black uppercase tracking-widest text-emerald-200 backdrop-blur-sm mb-4">
+              <BellRing size={14} /> Verified Latest Updates
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.05] mb-5">
-              Latest Job Updates, <span className="text-emerald-300">Deadlines</span> & Forms
+            <h1 className="text-[1.95rem] min-[380px]:text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] mb-3.5 sm:mb-5">
+              Latest Job Updates, <span className="text-emerald-300">Deadlines</span> &amp; Forms
             </h1>
 
-            <p className="text-sm sm:text-base lg:text-lg text-slate-300 font-semibold leading-relaxed max-w-2xl mb-7">
+            <p className="text-xs sm:text-base lg:text-lg text-slate-300 font-semibold leading-relaxed max-w-2xl mb-5 sm:mb-7">
               Find government and private job alerts, exam last dates, eligibility and form-filling support in one clean EduFill dashboard.
             </p>
 
-            <form onSubmit={handleSearchSubmit} className="bg-white/10 border border-white/15 backdrop-blur-xl p-2 rounded-2xl max-w-2xl shadow-2xl">
+            <form onSubmit={handleSearchSubmit} className="bg-white/10 border border-white/15 backdrop-blur-xl p-1.5 sm:p-2 rounded-2xl max-w-2xl shadow-2xl">
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={19} />
+                  <Search className="absolute left-3.5 sm:left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                   <input
                     type="text"
                     placeholder="Search job, department, category..."
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
-                    className="w-full bg-white text-slate-900 placeholder:text-slate-400 rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold text-sm focus:ring-4 focus:ring-emerald-400/20"
+                    className="w-full bg-white text-slate-900 placeholder:text-slate-400 rounded-xl py-3 sm:py-3.5 pl-10 sm:pl-11 pr-4 outline-none font-bold text-sm focus:ring-4 focus:ring-emerald-400/20"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="bg-emerald-500 hover:bg-emerald-400 text-white font-black py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-emerald-900/20"
+                  className="bg-emerald-500 hover:bg-emerald-400 text-white font-black py-3 sm:py-3.5 px-6 rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-lg shadow-emerald-900/20 text-sm"
                 >
-                  Search Jobs <Search size={17} />
+                  Search Jobs <Search size={16} />
                 </button>
               </div>
             </form>
 
-            <div className="grid grid-cols-3 gap-3 sm:gap-4 mt-7 max-w-xl">
-              <div className="rounded-2xl bg-white/10 border border-white/10 p-3 sm:p-4 backdrop-blur-sm">
-                <p className="text-2xl sm:text-3xl font-black text-white">{exams.length || 0}+</p>
-                <p className="text-[10px] sm:text-xs text-slate-300 font-bold mt-1">Total Updates</p>
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 mt-5 sm:mt-7 max-w-xl">
+              <div className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 p-2.5 sm:p-4 backdrop-blur-sm text-center sm:text-left">
+                <p className="text-lg sm:text-3xl font-black text-white">{exams.length || 0}+</p>
+                <p className="text-[10px] sm:text-xs text-slate-300 font-bold mt-0.5 sm:mt-1">Total Updates</p>
               </div>
-              <div className="rounded-2xl bg-white/10 border border-white/10 p-3 sm:p-4 backdrop-blur-sm">
-                <p className="text-2xl sm:text-3xl font-black text-white">{activeExams.length || 0}</p>
-                <p className="text-[10px] sm:text-xs text-slate-300 font-bold mt-1">Active Forms</p>
+              <div className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 p-2.5 sm:p-4 backdrop-blur-sm text-center sm:text-left">
+                <p className="text-lg sm:text-3xl font-black text-white">{activeExams.length || 0}</p>
+                <p className="text-[10px] sm:text-xs text-slate-300 font-bold mt-0.5 sm:mt-1">Active Forms</p>
               </div>
-              <div className="rounded-2xl bg-white/10 border border-white/10 p-3 sm:p-4 backdrop-blur-sm">
-                <p className="text-2xl sm:text-3xl font-black text-white">10L+</p>
-                <p className="text-[10px] sm:text-xs text-slate-300 font-bold mt-1">Aspirants</p>
+              <div className="rounded-xl sm:rounded-2xl bg-white/10 border border-white/10 p-2.5 sm:p-4 backdrop-blur-sm text-center sm:text-left">
+                <p className="text-lg sm:text-3xl font-black text-white">10L+</p>
+                <p className="text-[10px] sm:text-xs text-slate-300 font-bold mt-0.5 sm:mt-1">Aspirants</p>
               </div>
             </div>
           </div>
 
-          <HeroIllustration featuredExam={featuredExam} onApply={() => navigate('/live-connect')} />
+          <div className="hidden lg:block">
+            <HeroIllustration featuredExam={featuredExam} onApply={() => navigate('/live-connect')} />
+          </div>
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 -mt-9 sm:-mt-12 relative z-20">
-        <div className="bg-white rounded-[1.5rem] sm:rounded-[1.75rem] shadow-[0_20px_70px_rgba(15,23,42,0.10)] p-4 md:p-5 border border-gray-100">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4">
+      <section className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-12 relative z-20">
+        <div className="bg-white rounded-[1.25rem] sm:rounded-[1.75rem] shadow-[0_20px_70px_rgba(15,23,42,0.10)] p-3.5 sm:p-4 md:p-5 border border-gray-100">
+          <div className="flex items-center justify-between md:hidden mb-1">
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters((prev) => !prev)}
+              className="flex items-center gap-2 text-xs font-black text-slate-800"
+            >
+              <SlidersHorizontal size={15} className="text-emerald-600" />
+              {showMobileFilters ? 'Hide Filters' : 'Filter by Title, Location, Qualification'}
+            </button>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-xs font-black text-emerald-700"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+
+          <div className={`${showMobileFilters ? 'grid mt-3' : 'hidden'} md:grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4`}>
             <FilterSelect label="Job Title" value={jobTitleFilter} onChange={setJobTitleFilter} options={filterOptions.title} />
             <FilterSelect label="Location" value={locationFilter} onChange={setLocationFilter} options={filterOptions.location} />
             <FilterSelect label="Qualification" value={qualificationFilter} onChange={setQualificationFilter} options={filterOptions.qualification} />
@@ -733,7 +758,6 @@ export default function Exams() {
                 <ExamCard
                   key={exam._id || exam.slug || `${exam.title}-${exam.lastDate}`}
                   exam={exam}
-                  onViewDetails={() => navigate(getExamDetailsPath(exam))}
                   onApply={() => navigate('/live-connect')}
                 />
               ))

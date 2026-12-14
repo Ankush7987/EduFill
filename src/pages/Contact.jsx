@@ -1,7 +1,7 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { Mail, Phone, ArrowLeft, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 const SITE_URL = 'https://edufills.com';
 
@@ -31,19 +31,17 @@ export default function Contact() {
 
   return (
     <>
-      <Helmet>
-        <title>Contact EduFill Support | Form Filling Help</title>
-        <meta
-          name="description"
-          content="Need help with NEET, JEE, CUET, college admission, or exam form filling? Contact EduFill support via WhatsApp, call, or email."
-        />
-        <meta
-          name="keywords"
-          content="EduFill contact number, EduFill support, form filling help, NEET form support, JEE registration assistance"
-        />
-        <link rel="canonical" href={pageUrl} />
-        <script type="application/ld+json">{JSON.stringify(contactSchema)}</script>
-      </Helmet>
+      <SEO
+        title="Contact EduFill Support | Form Filling Help"
+        description="Need help with NEET, JEE, CUET, college admission, or exam form filling? Contact EduFill support via WhatsApp, call, or email."
+        keywords="EduFill contact number, EduFill support, form filling help, NEET form support, JEE registration assistance"
+        url="/contact"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Contact Support', url: '/contact' },
+        ]}
+        schema={contactSchema}
+      />
 
       <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8 font-sans">
         <div className="max-w-3xl mx-auto mb-6">

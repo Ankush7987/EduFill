@@ -279,51 +279,66 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     : ["All", "B.Sc", "B.A", "B.Com", "BBA", "BCA", "B.Tech"];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans overflow-x-hidden pb-20 lg:pb-0">
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans overflow-x-clip pb-24 lg:pb-0">
       <SEO
         title="Free NEET & 12th Board College Predictor 2026 | EduFill"
-        description="Enter your expected score/rank to instantly predict your dream medical or graduation college. Accurate state quota and all India rank cutoffs for MBBS, B.Sc, B.Com."
-        keywords="NEET college predictor, 12th board college predictor, MBBS predictor, B.Sc admission predictor, cutoff rank predictor 2026, AI college predictor, EduFill"
+        description="Enter your expected score or rank to instantly predict your dream medical or graduation college. Accurate state quota and All India Rank cutoffs for MBBS, BDS, B.Sc & B.Com."
+        keywords="NEET college predictor 2026, 12th board college predictor, MBBS college predictor, B.Sc admission predictor, cutoff rank predictor, AI college predictor, EduFill"
         url="/college-predictor"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'College Predictor', url: '/college-predictor' },
+        ]}
+        schema={{
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'EduFill AI College Predictor 2026',
+          applicationCategory: 'EducationalApplication',
+          operatingSystem: 'Any',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          url: 'https://edufills.com/college-predictor',
+          description:
+            'Predict MBBS, BDS, B.Sc Nursing, and graduation colleges using NEET score, AIR, or 12th board percentage.',
+        }}
       />
 
-      {/* Fixed Header: always stays at top */}
-      <div className="fixed left-0 right-0 top-0 z-[90]">
+      {/* Sticky Header: never overlaps mobile content */}
+      <div className="sticky top-0 z-[90]">
         <Header currentUser={null} onOpenFeedback={() => {}} />
       </div>
 
       {/* FIXED LEFT + SCROLLING FORM */}
-      <main className="relative flex-1 bg-[#F8FAFC] pt-[61px] lg:pt-[65px]">
-        <div className="absolute -top-28 left-10 h-72 w-72 rounded-full bg-emerald-100 blur-3xl pointer-events-none" />
-        <div className="absolute top-16 right-0 h-80 w-80 rounded-full bg-blue-100/80 blur-3xl pointer-events-none" />
+      <main className="relative flex-1 bg-[#F8FAFC]">
+        <div className="hidden sm:block absolute -top-28 left-10 h-72 w-72 rounded-full bg-emerald-100 blur-3xl pointer-events-none" />
+        <div className="hidden sm:block absolute top-16 right-0 h-80 w-80 rounded-full bg-blue-100/80 blur-3xl pointer-events-none" />
 
         <div className="relative w-full">
-          {/* LEFT BRANDING - Fixed on desktop, normal on mobile */}
-          <aside className="relative px-4 md:px-8 py-8 sm:py-10 lg:fixed lg:left-0 lg:top-[65px] lg:h-[calc(100vh-65px)] lg:w-[42%] lg:overflow-hidden lg:border-r lg:border-gray-100 lg:bg-gradient-to-br lg:from-white lg:via-emerald-50/70 lg:to-blue-50 lg:px-8 xl:px-12 lg:py-10">
+          {/* LEFT BRANDING - Compact on mobile, fixed on desktop */}
+          <aside className="relative px-4 md:px-8 pt-5 pb-3 sm:py-8 lg:fixed lg:left-0 lg:top-[65px] lg:h-[calc(100vh-65px)] lg:w-[42%] lg:overflow-hidden lg:border-r lg:border-gray-100 lg:bg-gradient-to-br lg:from-white lg:via-emerald-50/70 lg:to-blue-50 lg:px-8 xl:px-12 lg:py-10">
             <div className="hidden lg:block absolute -top-24 -left-24 h-72 w-72 rounded-full bg-emerald-200/50 blur-3xl pointer-events-none" />
             <div className="hidden lg:block absolute bottom-0 right-0 h-80 w-80 rounded-full bg-blue-200/40 blur-3xl pointer-events-none" />
             <div className="relative z-10 max-w-2xl mx-auto lg:max-w-none">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700 shadow-sm mb-5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 py-1.5 text-[10px] font-black uppercase tracking-widest text-emerald-700 shadow-sm mb-3 sm:mb-5">
                 <Sparkles size={14} className="text-emerald-500" />
                 AI Powered College Matching
               </div>
 
-              <h1 className="text-[2.35rem] sm:text-5xl lg:text-[4.1rem] font-black text-gray-950 leading-[1.05] tracking-tight mb-5">
-                Find Your <br />
+              <h1 className="text-[1.85rem] min-[380px]:text-[2.15rem] sm:text-5xl lg:text-[4.1rem] font-black text-gray-950 leading-[1.08] tracking-tight mb-3 sm:mb-5">
+                Find Your <br className="hidden sm:block" />
                 <span className="text-emerald-600">Dream College</span> Faster.
               </h1>
 
-              <p className="text-sm sm:text-base lg:text-lg text-gray-600 font-semibold leading-relaxed max-w-2xl mb-6">
-                NEET rank, score ya 12th percentage ke basis par possible colleges predict karo. EduFill algorithm cutoff, category, state aur course filters ko analyze karta hai.
+              <p className="text-xs sm:text-base lg:text-lg text-gray-600 font-semibold leading-relaxed max-w-2xl mb-4 sm:mb-6">
+                NEET rank, score ya 12th percentage ke basis par possible colleges predict karein — category, quota aur state filters ke sath.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-3 mb-6">
-                <TrustMini icon={<Database size={18} />} title="10K+ Colleges" text="Indexed database" />
-                <TrustMini icon={<Target size={18} />} title="Smart Match" text="Category + quota based" />
-                <TrustMini icon={<ShieldCheck size={18} />} title="Safe & Free" text="Student-friendly tool" />
+              <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-1 xl:grid-cols-3 mb-2 sm:mb-6">
+                <TrustMini icon={<Database size={16} />} title="10K+ Colleges" text="Indexed database" />
+                <TrustMini icon={<Target size={16} />} title="Smart Match" text="Category + quota" />
+                <TrustMini icon={<ShieldCheck size={16} />} title="Safe & Free" text="Instant results" />
               </div>
 
-              <div className="rounded-[1.5rem] border border-emerald-100 bg-white/85 p-4 shadow-sm">
+              <div className="hidden sm:block rounded-[1.5rem] border border-emerald-100 bg-white/85 p-4 shadow-sm">
                 <div className="flex items-start gap-3">
                   <div className="h-11 w-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                     <Lock size={20} />
@@ -352,7 +367,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
           </aside>
 
           {/* RIGHT FORM / RESULT CARD - Only this side scrolls on desktop */}
-          <section className="relative w-full px-4 md:px-8 py-8 sm:py-10 lg:ml-[42%] lg:w-[58%] lg:min-h-[calc(100vh-65px)] lg:px-8 xl:px-12 lg:py-10">
+          <section className="relative w-full px-3 sm:px-6 md:px-8 py-3 sm:py-8 lg:ml-[42%] lg:w-[58%] lg:min-h-[calc(100vh-65px)] lg:px-8 xl:px-12 lg:py-10">
             <div className="w-full max-w-3xl mx-auto">
               <div className="w-full rounded-[2rem] bg-white border border-gray-100 shadow-[0_22px_65px_rgba(15,23,42,0.10)] overflow-hidden">
                 {!predictionResult ? (

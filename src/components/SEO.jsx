@@ -6,32 +6,39 @@ const DEFAULT_IMAGE = `${SITE_URL}/seo-banner.jpg`;
 
 function makeAbsoluteUrl(value, fallback = SITE_URL) {
   if (!value) return fallback;
-  if (String(value).startsWith('http')) return value;
-  return `${SITE_URL}${String(value).startsWith('/') ? value : `/${value}`}`;
+  const str = String(value).trim();
+  if (/^https?:\/\//i.test(str)) {
+    return str.length > SITE_URL.length && str.endsWith('/') ? str.slice(0, -1) : str;
+  }
+  const normalizedPath = str.startsWith('/') ? str : `/${str}`;
+  if (normalizedPath === '/') return `${SITE_URL}/`;
+  return `${SITE_URL}${normalizedPath.replace(/\/+$/, '')}`;
 }
 
-function truncateText(text = '', max = 155) {
-  if (!text) return '';
-  return text.length > max ? `${text.substring(0, max - 3)}...` : text;
+function truncateText(text = '', max = 160) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  return clean.length > max ? `${clean.substring(0, max - 3).trim()}...` : clean;
 }
 
 function cleanKeywords(keywords) {
   if (Array.isArray(keywords)) return keywords.filter(Boolean).join(', ');
-  return keywords || '';
+  return String(keywords || '').trim();
 }
 
 function normalizeSchema(schema) {
   if (!schema) return [];
-  return Array.isArray(schema) ? schema : [schema];
+  return Array.isArray(schema) ? schema.filter(Boolean) : [schema];
 }
 
 export default function SEO({
-  title = 'EduFill | Exam Form Filling & Education Services',
-  description = "EduFill helps students with exam form filling, latest exam updates, education tools and expert support.",
-  keywords = 'EduFill, exam form filling, latest jobs, exam updates, government jobs, education services',
+  title = "EduFill | India's #1 Online Form Filling & Exam Portal",
+  description = 'EduFill helps students fill NEET, JEE, CUET & govt exam forms online with privacy-first expert support, college predictor, mock tests and document tools.',
+  keywords = 'EduFill, exam form filling, NEET form, JEE form, CUET form, latest jobs, exam updates, college predictor, mock tests',
   url = '/',
   canonical,
   image = DEFAULT_IMAGE,
+  imageAlt = 'EduFill - Online Form Filling & Exam Support Platform',
   type = 'website',
 
   // old prop support
@@ -40,6 +47,7 @@ export default function SEO({
 
   // new prop support
   schema = null,
+  breadcrumbs = null,
   robots,
   author = 'EduFill Solutions',
   publishedTime,
@@ -50,127 +58,169 @@ export default function SEO({
   const fullUrl = makeAbsoluteUrl(url);
   const canonicalUrl = makeAbsoluteUrl(canonical || url);
   const finalImage = makeAbsoluteUrl(image, DEFAULT_IMAGE);
-  const safeDescription = truncateText(description, 155);
+  const safeDescription = truncateText(description, 160);
   const safeKeywords = cleanKeywords(keywords);
+  const normalizedTags = Array.isArray(tags)
+    ? tags.filter(Boolean)
+    : String(tags || '')
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
 
   const finalRobots = noindex
-    ? 'noindex, nofollow'
+    ? 'noindex, nofollow, noarchive'
     : robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
+    '@id': `${SITE_URL}/#organization`,
     name: 'EduFill',
     url: SITE_URL,
-    logo: `${SITE_URL}/logo.png`,
+    logo: {
+      '@type': 'ImageObject',
+      url: `${SITE_URL}/logo.png`,
+    },
     image: DEFAULT_IMAGE,
     description:
-      "India's smart platform for online exam form filling, latest exam updates, education tools and expert support.",
+      "India's privacy-first platform for online exam form filling, latest exam updates, college prediction, mock tests, and document tools.",
     contactPoint: {
       '@type': 'ContactPoint',
       telephone: '+91-9752519051',
       contactType: 'customer service',
+      email: 'support@edufills.com',
       areaServed: 'IN',
       availableLanguage: ['English', 'Hindi'],
     },
     sameAs: [
       'https://www.instagram.com/edufills',
-      'https://www.facebook.com/edufills',
+      'https://x.com/EduFills',
+      'https://www.linkedin.com/company/edufills/',
+      'https://www.youtube.com/channel/UCJ7CAoqsawF-6fTI4Z9q1uQ',
     ],
   };
 
   const websiteSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
+    '@id': `${SITE_URL}/#website`,
     name: 'EduFill',
     url: SITE_URL,
+    inLanguage: 'en-IN',
+    publisher: { '@id': `${SITE_URL}/#organization` },
     potentialAction: {
       '@type': 'SearchAction',
-      target: `${SITE_URL}/search?q={search_term_string}`,
+      target: `${SITE_URL}/exams?search={search_term_string}`,
       'query-input': 'required name=search_term_string',
     },
   };
 
-  const webpageSchema = {
-    '@context': 'https://schema.org',
-    '@type': type === 'article' ? 'Article' : 'WebPage',
-    headline: title,
-    description: safeDescription,
-    url: fullUrl,
-    image: finalImage,
-    author: {
-      '@type': 'Organization',
-      name: 'EduFill',
-    },
-    publisher: {
-      '@type': 'Organization',
-      name: 'EduFill',
-      logo: {
-        '@type': 'ImageObject',
-        url: `${SITE_URL}/logo.png`,
-      },
-    },
-    ...(publishedTime ? { datePublished: publishedTime } : {}),
-    ...(modifiedTime ? { dateModified: modifiedTime } : {}),
-    ...(section ? { articleSection: section } : {}),
-    ...(tags?.length ? { keywords: tags.join(', ') } : {}),
-  };
+  const webpageSchema = !noindex
+    ? {
+        '@context': 'https://schema.org',
+        '@type': type === 'article' ? 'Article' : 'WebPage',
+        headline: title,
+        name: title,
+        description: safeDescription,
+        url: canonicalUrl,
+        inLanguage: 'en-IN',
+        image: finalImage,
+        isPartOf: { '@id': `${SITE_URL}/#website` },
+        author: {
+          '@type': 'Organization',
+          name: typeof author === 'object' ? author?.name || 'EduFill' : author || 'EduFill',
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: 'EduFill',
+          logo: {
+            '@type': 'ImageObject',
+            url: `${SITE_URL}/logo.png`,
+          },
+        },
+        ...(publishedTime ? { datePublished: publishedTime } : {}),
+        ...(modifiedTime ? { dateModified: modifiedTime } : {}),
+        ...(section ? { articleSection: section } : {}),
+        ...(normalizedTags.length ? { keywords: normalizedTags.join(', ') } : {}),
+      }
+    : null;
 
-  const customSchemas = [
-    ...normalizeSchema(schemaMarkup),
-    ...normalizeSchema(schema),
-  ];
+  const breadcrumbSchema =
+    Array.isArray(breadcrumbs) && breadcrumbs.length > 0
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbs.map((crumb, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: crumb.name,
+            item: makeAbsoluteUrl(crumb.url),
+          })),
+        }
+      : null;
 
-  const finalSchemas = [
-    organizationSchema,
-    websiteSchema,
-    webpageSchema,
-    ...customSchemas,
-  ];
+  // Deduplicate schema & schemaMarkup if identical references/JSON are passed
+  const customCandidates = [...normalizeSchema(schema), ...normalizeSchema(schemaMarkup)];
+  const seenSchemas = new Set();
+  const customSchemas = customCandidates.filter((item) => {
+    const serialized = JSON.stringify(item);
+    if (seenSchemas.has(serialized)) return false;
+    seenSchemas.add(serialized);
+    return true;
+  });
+
+  const finalSchemas = noindex
+    ? []
+    : [
+        organizationSchema,
+        websiteSchema,
+        webpageSchema,
+        breadcrumbSchema,
+        ...customSchemas,
+      ].filter(Boolean);
 
   return (
     <Helmet>
-      {/* Basic SEO */}
       <html lang="en-IN" />
       <title>{title}</title>
       <meta name="description" content={safeDescription} />
       {safeKeywords ? <meta name="keywords" content={safeKeywords} /> : null}
-      <meta name="author" content={author} />
+      <meta name="author" content={typeof author === 'object' ? author?.name || 'EduFill Solutions' : author} />
       <meta name="publisher" content="EduFill" />
       <meta name="robots" content={finalRobots} />
       <meta name="googlebot" content={finalRobots} />
       <meta name="bingbot" content={finalRobots} />
       <meta name="theme-color" content="#10b981" />
 
-      {/* Canonical */}
       <link rel="canonical" href={canonicalUrl} />
 
-      {/* Open Graph / Facebook / WhatsApp */}
       <meta property="og:type" content={type} />
-      <meta property="og:url" content={fullUrl} />
+      <meta property="og:url" content={canonicalUrl} />
       <meta property="og:title" content={title} />
       <meta property="og:description" content={safeDescription} />
       <meta property="og:image" content={finalImage} />
       <meta property="og:image:secure_url" content={finalImage} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={imageAlt || title} />
       <meta property="og:site_name" content="EduFill" />
       <meta property="og:locale" content="en_IN" />
 
-      {/* Article SEO */}
       {publishedTime ? <meta property="article:published_time" content={publishedTime} /> : null}
       {modifiedTime ? <meta property="article:modified_time" content={modifiedTime} /> : null}
       {section ? <meta property="article:section" content={section} /> : null}
-      {tags?.map((tag) => (
+      {normalizedTags.map((tag) => (
         <meta key={tag} property="article:tag" content={tag} />
       ))}
 
-      {/* Twitter Card */}
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:url" content={fullUrl} />
+      <meta name="twitter:site" content="@EduFills" />
+      <meta name="twitter:url" content={canonicalUrl} />
       <meta name="twitter:title" content={title} />
       <meta name="twitter:description" content={safeDescription} />
       <meta name="twitter:image" content={finalImage} />
+      <meta name="twitter:image:alt" content={imageAlt || title} />
 
-      {/* JSON-LD Structured Data */}
       {finalSchemas.map((item, index) => (
         <script key={index} type="application/ld+json">
           {JSON.stringify(item)}
