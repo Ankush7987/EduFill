@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload, Trash2, Search, Database, FileText, Loader2, AlertCircle, RefreshCw, Filter, AlertTriangle, Sparkles, Plus, Edit, Save, X, Lock, LogOut, GraduationCap, Activity, Download, ChevronDown, MapPin } from 'lucide-react';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from '../firebase';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 // 🚀 FIXED: Added custom SEO component for noindex feature
 import SEO from '../components/SEO';
 
-const API_BASE_URL = "https://edufill-server.onrender.com";
+const API_BASE_URL = getApiBaseUrl();
+const TOKEN_STORAGE_KEY = 'edufill_college_admin_token';
 
 // 🌟 DYNAMIC STATE & DISTRICT DATA
 const stateDistricts = {
@@ -97,35 +101,75 @@ const SearchableDropdown = ({ label, value, onChange, options, placeholder, requ
 };
 
 export default function AdminDashboard() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem(TOKEN_STORAGE_KEY) || '');
+  const [authMode, setAuthMode] = useState('firebase');
+  const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [tokenInput, setTokenInput] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
-    const isAuth = localStorage.getItem('edufill_admin_auth');
-    if (isAuth === 'true') {
-      setIsAuthenticated(true);
-    }
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user || null);
+      setAuthReady(true);
+    });
+    return () => unsub();
   }, []);
 
-  const handleLogin = (e) => {
-    e.preventDefault();
-    const ADMIN_PASSWORD = import.meta.env.VITE_ADMIN_MASTER_PASSWORD || "admin7987"; 
+  const isAuthenticated = Boolean(firebaseUser || adminToken);
 
-    if (passwordInput === ADMIN_PASSWORD) {
-      setIsAuthenticated(true);
-      localStorage.setItem('edufill_admin_auth', 'true'); 
-      setLoginError('');
-    } else {
-      setLoginError('❌ Incorrect Password! Access Denied.');
-      setPasswordInput('');
+  const getAuthHeaders = async (extra = {}) => {
+    if (auth.currentUser) {
+      const idToken = await auth.currentUser.getIdToken();
+      return { ...extra, Authorization: `Bearer ${idToken}` };
+    }
+    if (adminToken) {
+      return { ...extra, Authorization: `Bearer ${adminToken}` };
+    }
+    throw new Error('Admin session missing. Please sign in again.');
+  };
+
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError('');
+    setLoggingIn(true);
+    try {
+      if (authMode === 'token') {
+        const cleanToken = tokenInput.trim();
+        if (!cleanToken) throw new Error('Please enter your Admin API token.');
+        const verifyRes = await fetch(`${API_BASE_URL}/api/colleges/admin-search?exam=NEET`, {
+          headers: { Authorization: `Bearer ${cleanToken}` },
+        });
+        if (!verifyRes.ok) {
+          const errBody = await verifyRes.json().catch(() => ({}));
+          throw new Error(errBody.message || errBody.error || 'Invalid Admin API token.');
+        }
+        sessionStorage.setItem(TOKEN_STORAGE_KEY, cleanToken);
+        setAdminToken(cleanToken);
+        setTokenInput('');
+      } else {
+        await signInWithEmailAndPassword(auth, emailInput.trim(), passwordInput);
+        setPasswordInput('');
+      }
+    } catch (err) {
+      setLoginError(err?.message || 'Access denied. Please check your admin credentials.');
+    } finally {
+      setLoggingIn(false);
     }
   };
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
+  const handleLogout = async () => {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem('edufill_admin_auth');
+    setAdminToken('');
     setPasswordInput('');
+    setDataError('');
+    if (auth.currentUser) {
+      await signOut(auth).catch(() => {});
+    }
   };
   
   const [activeExamMode, setActiveExamMode] = useState('NEET'); 
@@ -137,6 +181,7 @@ export default function AdminDashboard() {
   const [colleges, setColleges] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
   const [loadingData, setLoadingData] = useState(true);
+  const [dataError, setDataError] = useState('');
   
   const [searchTerm, setSearchTerm] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
@@ -154,19 +199,32 @@ export default function AdminDashboard() {
 
   const fetchColleges = async () => {
     setLoadingData(true);
+    setDataError('');
     try {
       const url = new URL(`${API_BASE_URL}/api/colleges/admin-search`);
       if (searchTerm) url.searchParams.append("search", searchTerm);
       if (activeFilter !== 'All') url.searchParams.append("filter", activeFilter);
       url.searchParams.append("exam", activeExamMode); 
 
-      const response = await fetch(url);
-      const data = await response.json();
-      
+      const headers = await getAuthHeaders();
+      const response = await fetch(url, { headers });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || `Request failed (${response.status})`);
+      }
+
       setColleges(data.colleges || []); 
       setTotalRecords(data.totalFound || 0); 
     } catch (error) {
       console.error("Error fetching data:", error);
+      setColleges([]);
+      setTotalRecords(0);
+      setDataError(
+        error?.message === 'Failed to fetch'
+          ? `Cannot reach backend at ${API_BASE_URL}. Ensure backend server is running.`
+          : error?.message || 'Failed to load colleges from MongoDB.'
+      );
     } finally {
       setLoadingData(false);
     }
@@ -180,8 +238,12 @@ export default function AdminDashboard() {
   }, [searchTerm, activeFilter, activeExamMode, isAuthenticated]);
 
   const clearBackendCache = async () => {
-    try { await fetch(`${API_BASE_URL}/api/colleges/clear-cache`, { method: "POST" }); } 
-    catch(e) { console.error("Cache Clear Error:", e); }
+    try {
+      const headers = await getAuthHeaders();
+      await fetch(`${API_BASE_URL}/api/colleges/clear-cache`, { method: "POST", headers });
+    } catch (e) {
+      console.error("Cache Clear Error:", e);
+    }
   };
 
   const handleUpload = async (e) => {
@@ -192,8 +254,11 @@ export default function AdminDashboard() {
     uploadData.append('pdf', file);
 
     try {
+      const headers = await getAuthHeaders();
       const response = await fetch(`${API_BASE_URL}/api/colleges/upload-pdf`, {
-        method: "POST", body: uploadData,
+        method: "POST",
+        headers,
+        body: uploadData,
       });
       const result = await response.json();
       if (response.ok) {
@@ -204,10 +269,10 @@ export default function AdminDashboard() {
            fetchColleges(); 
         }, 1500);
       } else {
-        setUploadMessage("❌ Error: " + (result.error || "Upload failed"));
+        setUploadMessage("❌ Error: " + (result.error || result.message || "Upload failed"));
       }
     } catch (error) {
-      setUploadMessage("❌ Server se connect nahi ho paya.");
+      setUploadMessage("❌ " + (error?.message || "Server se connect nahi ho paya."));
     } finally {
       setUploading(false);
     }
@@ -243,8 +308,9 @@ export default function AdminDashboard() {
         }
 
         setUploadMessage(`Importing ${collegesData.length} records to Database...`);
+        const headers = await getAuthHeaders({ "Content-Type": "application/json" });
         const response = await fetch(`${API_BASE_URL}/api/colleges/bulk-add`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
+          method: "POST", headers,
           body: JSON.stringify({ exam: activeExamMode, colleges: collegesData })
         });
         
@@ -255,7 +321,7 @@ export default function AdminDashboard() {
           await clearBackendCache(); 
           fetchColleges();
         } else {
-          throw new Error(result.error);
+          throw new Error(result.error || result.message || 'CSV upload failed');
         }
 
       } catch (err) { 
@@ -279,12 +345,14 @@ export default function AdminDashboard() {
   const handleDelete = async (id, name) => {
     if (window.confirm(`Kya aap sach me "${name}" ko delete karna chahte hain?`)) {
       try {
-        const response = await fetch(`${API_BASE_URL}/api/colleges/delete/${id}`, { method: "DELETE" });
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${API_BASE_URL}/api/colleges/delete/${id}`, { method: "DELETE", headers });
         if (response.ok) {
           await clearBackendCache();
           fetchColleges(); 
         } else {
-          alert("Delete failed.");
+          const errBody = await response.json().catch(() => ({}));
+          alert("Delete failed: " + (errBody.message || errBody.error || response.status));
         }
       } catch (error) {
         alert("Delete error: " + error.message);
@@ -300,15 +368,19 @@ export default function AdminDashboard() {
     if (window.confirm(warningMsg)) {
       setIsDeletingBulk(true);
       try {
+        const headers = await getAuthHeaders({ "Content-Type": "application/json" });
         const response = await fetch(`${API_BASE_URL}/api/colleges/bulk-delete`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({ filter: activeFilter, search: searchTerm, exam: activeExamMode })
         });
         if (response.ok) {
           alert(`✅ Successfully deleted ${totalRecords} records!`);
           await clearBackendCache();
           fetchColleges(); 
+        } else {
+          const errBody = await response.json().catch(() => ({}));
+          alert("Bulk delete failed: " + (errBody.message || errBody.error || response.status));
         }
       } catch (error) {
         alert("Bulk delete fail ho gaya: " + error.message);
@@ -322,11 +394,14 @@ export default function AdminDashboard() {
     if (!window.confirm("Kya aap database scan karke saare Duplicate records delete karna chahte hain?")) return;
     setIsDeletingBulk(true); 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/colleges/clean-duplicates`, { method: "POST" });
+      const headers = await getAuthHeaders();
+      const response = await fetch(`${API_BASE_URL}/api/colleges/clean-duplicates`, { method: "POST", headers });
       const result = await response.json();
       if (response.ok) {
         alert(result.message);
         if (result.deletedCount > 0) { await clearBackendCache(); fetchColleges(); }
+      } else {
+        alert(result.message || result.error || "Failed to clean duplicates.");
       }
     } catch (error) {
       alert("Error: " + error.message);
@@ -384,9 +459,10 @@ export default function AdminDashboard() {
         }
       };
 
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
       const response = await fetch(url, {
         method: method,
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify(payload) 
       });
 
@@ -396,7 +472,7 @@ export default function AdminDashboard() {
         setIsModalOpen(false); 
       } else {
         const err = await response.json();
-        alert("Operation failed: " + err.error);
+        alert("Operation failed: " + (err.error || err.message || response.status));
       }
     } catch (error) {
       alert("Error saving data: " + error.message);
@@ -409,6 +485,14 @@ export default function AdminDashboard() {
     ? ["All", "MBBS", "BDS", "B.Sc. Nursing", "AIIMS"] 
     : ["All", "B.Sc", "B.A", "B.Com", "BCA", "BBA", "B.Tech"];
 
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 font-sans">
+        <Loader2 className="animate-spin text-indigo-600" size={32} />
+      </div>
+    );
+  }
+
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 font-sans">
@@ -420,26 +504,65 @@ export default function AdminDashboard() {
             <Lock size={40} />
           </div>
           <h2 className="text-3xl font-black text-center text-gray-900 mb-2">Restricted Area</h2>
-          <p className="text-center text-gray-500 font-medium mb-8">Please enter the master password to access Edufills Control Room.</p>
+          <p className="text-center text-gray-500 font-medium mb-6">
+            Sign in with your Edufills Admin account or Admin API token to access the Control Room.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl mb-5">
+            <button
+              type="button"
+              onClick={() => { setAuthMode('firebase'); setLoginError(''); }}
+              className={`py-2 rounded-xl text-xs font-black transition ${authMode === 'firebase' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`}
+            >
+              Firebase Admin
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('token'); setLoginError(''); }}
+              className={`py-2 rounded-xl text-xs font-black transition ${authMode === 'token' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`}
+            >
+              Admin Token
+            </button>
+          </div>
           
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div>
-              <input 
-                type="password" 
-                value={passwordInput} 
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors text-center font-bold tracking-widest text-lg" 
-                placeholder="••••••••"
+          <form onSubmit={handleLogin} className="space-y-4">
+            {authMode === 'firebase' ? (
+              <>
+                <input
+                  type="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors font-semibold text-sm"
+                  placeholder="Admin Email (e.g. admin@edufill.com)"
+                  required
+                />
+                <input
+                  type="password"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors font-semibold text-sm"
+                  placeholder="Password"
+                  required
+                />
+              </>
+            ) : (
+              <input
+                type="password"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors text-center font-bold tracking-wider text-sm"
+                placeholder="Paste Admin API Token"
                 required
               />
-            </div>
+            )}
             {loginError && (
               <div className="bg-red-50 text-red-600 text-sm font-bold p-3 rounded-xl text-center flex items-center justify-center gap-2">
                 <AlertCircle size={16}/> {loginError}
               </div>
             )}
-            <button type="submit" className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-xl shadow-lg transition-transform active:scale-95 text-lg">
-              Unlock Dashboard
+            <button type="submit" disabled={loggingIn} className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-black py-4 rounded-xl shadow-lg transition-transform active:scale-95 text-base flex items-center justify-center gap-2">
+              {loggingIn && <Loader2 size={18} className="animate-spin" />}
+              {loggingIn ? 'Verifying...' : 'Unlock Control Room'}
             </button>
           </form>
         </div>
@@ -585,6 +708,18 @@ export default function AdminDashboard() {
                 <div className="h-full flex flex-col items-center justify-center text-gray-400 gap-3">
                   <Loader2 className="animate-spin text-blue-500" size={32} />
                   <p className="font-bold">Searching Database...</p>
+                </div>
+              ) : dataError ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-6 gap-3">
+                  <AlertCircle className="text-red-500" size={36} />
+                  <p className="font-black text-gray-900 text-sm max-w-md">{dataError}</p>
+                  <button
+                    type="button"
+                    onClick={fetchColleges}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black"
+                  >
+                    Retry
+                  </button>
                 </div>
               ) : colleges.length === 0 ? (
                 <div className="h-full flex items-center justify-center text-gray-400 font-bold">No data found for this search.</div>
