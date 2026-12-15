@@ -76,7 +76,7 @@ const ExamInfoPanel = ({ examData }) => (
     </div>
 
     <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100"><h3 className="text-sm font-black text-gray-800 uppercase tracking-widest mb-4 flex items-center gap-2 border-b pb-3"><FileText className="text-blue-500"/> Required Documents</h3><ul className="space-y-3">{examData.requirements?.map((req, idx) => (<li key={idx} className="flex items-start gap-3 text-sm text-gray-700 font-medium"><CheckCircle2 size={18} className="shrink-0 mt-0.5 text-blue-500" /><span>{req}</span></li>))}</ul></div>
-    <div className="bg-gradient-to-br from-indigo-50 to-blue-50 p-6 rounded-3xl border border-indigo-100 shadow-sm"><h3 className="text-sm font-black uppercase tracking-widest mb-3 text-indigo-800 flex items-center gap-2"><ShieldCheck size={20}/> Why Book With EduFills?</h3><p className="text-sm text-indigo-900/80 leading-relaxed font-medium">{examData.edufillPromise}</p></div>
+    <div className="bg-gradient-to-br from-indigo-50 to-blue-50 p-6 rounded-3xl border border-indigo-100 shadow-sm"><h3 className="text-sm font-black uppercase tracking-widest mb-3 text-indigo-800 flex items-center gap-2"><ShieldCheck size={20}/> Why Book With Edufills?</h3><p className="text-sm text-indigo-900/80 leading-relaxed font-medium">{examData.edufillPromise}</p></div>
   </div>
 );
 
@@ -342,7 +342,7 @@ export default function ExamFormPage() {
       setGeneratedToken(newToken);
       
       const businessNumber = "919752519051"; 
-      const textMessage = `Hello EduFill Support, 👋\n\nI booked my slot for ${formData.exam}.\n*Token:* ${newToken}\n*Slot:* ${formData.slotTime}\n*Reporting Time:* ${reportingTime} (10 mins early)\n*Expert:* ${assignedAgentName}\n\nPlease verify!`;
+      const textMessage = `Hello Edufills Support, 👋\n\nI booked my slot for ${formData.exam}.\n*Token:* ${newToken}\n*Slot:* ${formData.slotTime}\n*Reporting Time:* ${reportingTime} (10 mins early)\n*Expert:* ${assignedAgentName}\n\nPlease verify!`;
       setWhatsappLink(`https://wa.me/${businessNumber}?text=${encodeURIComponent(textMessage)}`);
       
       setStep(2); 
@@ -389,9 +389,9 @@ export default function ExamFormPage() {
       
       {/* 🚀 FIXED: GSC Canonical Tag and Rich SEO dynamically generated 🚀 */}
       <SEO 
-        title={`Fill ${examData.title} Application Form Online Error-Free | EduFill`}
-        description={`Skip the cyber cafe queue! Let EduFill experts fill your ${examData.title} admission forms with 100% accuracy and zero rejection guarantee.`}
-        keywords={`${examData.title} online form filling, ${examData.examValue} application form, registration, online cyber cafe, error free admission form, EduFill`}
+        title={`Fill ${examData.title} Application Form Online Error-Free | Edufills`}
+        description={`Skip the cyber cafe queue! Let Edufills experts fill your ${examData.title} admission forms with 100% accuracy and zero rejection guarantee.`}
+        keywords={`${examData.title} online form filling, ${examData.examValue} application form, registration, online cyber cafe, error free admission form, Edufills, Edufill`}
         url={`/apply/${examId}`}
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -404,7 +404,7 @@ export default function ExamFormPage() {
           "name": `${examData.title} Online Form Filling`,
           "provider": {
             "@type": "Organization",
-            "name": "EduFill",
+            "name": "Edufills",
             "url": "https://edufills.com"
           },
           "description": examData.desc,

@@ -416,7 +416,7 @@ export default function LiveTestPage() {
     const totalAttempted = scoreData.correct + scoreData.incorrect;
     const accuracy = totalAttempted > 0 ? Math.round((scoreData.correct / totalAttempted) * 100) : 0;
     
-    const shareText = `🎯 I just scored ${scoreData.marks} Marks with ${accuracy}% accuracy in the "${activePaper?.title}" mock test on EduFill!\n\n✅ Correct: ${scoreData.correct}\n❌ Incorrect: ${scoreData.incorrect}\n\nThink you can beat my score? Try it now! 🚀`;
+    const shareText = `🎯 I just scored ${scoreData.marks} Marks with ${accuracy}% accuracy in the "${activePaper?.title}" mock test on Edufills!\n\n✅ Correct: ${scoreData.correct}\n❌ Incorrect: ${scoreData.incorrect}\n\nThink you can beat my score? Try it now! 🚀`;
 
     if (navigator.share) {
       try {
@@ -449,7 +449,7 @@ export default function LiveTestPage() {
             <div className="max-w-7xl mx-auto px-4 md:px-8 pt-6 pb-12 sm:pt-8 sm:pb-16 relative z-10">
               <div className="flex justify-between items-center mb-6 sm:mb-10">
                 <div className="flex items-center gap-2.5 sm:gap-3 cursor-pointer" onClick={() => navigate('/')}>
-                  <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-8 sm:h-10 w-auto object-contain" />
+                  <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-8 sm:h-10 w-auto object-contain" />
                   <span className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">Edu<span className="text-emerald-500">Fill</span></span>
                 </div>
                 <button onClick={() => navigate('/')} className="text-gray-300 hover:text-white flex items-center gap-1.5 text-xs sm:text-sm font-bold transition-colors border border-gray-700 bg-white/5 hover:bg-white/10 px-3.5 py-2 rounded-full">
@@ -1054,9 +1054,9 @@ export default function LiveTestPage() {
   return (
     <>
       <SEO 
-        title={activePaper ? `${activePaper.title} | Free Live Mock Test | EduFill` : 'Free NEET & JEE PYQ Mock Test Engine 2026 | EduFill'}
+        title={activePaper ? `${activePaper.title} | Free Live Mock Test | Edufills` : 'Free NEET & JEE PYQ Mock Test Engine 2026 | Edufills'}
         description={activePaper ? `Practice the official ${activePaper.examName} ${activePaper.year} previous year question paper online with real CBT timer and NTA marking scheme.` : "Practice NEET, JEE & CUET previous year question (PYQ) papers in a real NTA-style CBT mock test interface with instant scorecards and bilingual solutions."}
-        keywords={activePaper ? `${activePaper.examName} ${activePaper.year} PYQ, ${activePaper.title} online test, free mock test, EduFill` : "Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, EduFill"}
+        keywords={activePaper ? `${activePaper.examName} ${activePaper.year} PYQ, ${activePaper.title} online test, free mock test, Edufills` : "Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, Edufills"}
         url={canonicalUrl}
         type={activePaper ? 'article' : 'website'}
         breadcrumbs={
@@ -1079,12 +1079,12 @@ export default function LiveTestPage() {
                 name: activePaper.title,
                 educationalLevel: activePaper.examName || 'Competitive Entrance Exam',
                 about: `${activePaper.examName || 'Exam'} ${activePaper.year || ''} Previous Year Question Paper`,
-                provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+                provider: { '@type': 'Organization', name: 'Edufills', url: 'https://edufills.com' },
               }
             : {
                 '@context': 'https://schema.org',
                 '@type': 'SoftwareApplication',
-                name: 'EduFill Live PYQ Mock Test Engine',
+                name: 'Edufills Live PYQ Mock Test Engine',
                 applicationCategory: 'EducationalApplication',
                 operatingSystem: 'Any',
                 offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },

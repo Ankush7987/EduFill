@@ -74,10 +74,10 @@ export default function ExamDetailModal({
 
           <div className={`${selectedExamInfo.lightBg} ${selectedExamInfo.borderColor} p-6 rounded-2xl border`}>
             <h3 className={`text-xs font-black uppercase tracking-widest mb-2 ${selectedExamInfo.textColor} flex items-center gap-2`}>
-              <ShieldCheck size={18} /> The EduFill Advantage
+              <ShieldCheck size={18} /> The Edufills Advantage
             </h3>
             <p className={`text-sm md:text-base font-bold ${selectedExamInfo.textColor}`}>
-              {selectedExamInfo.edufillPromise || 'EduFill expert verifies your details and fills your form safely.'}
+              {selectedExamInfo.edufillPromise || 'Edufills expert verifies your details and fills your form safely.'}
             </p>
           </div>
 

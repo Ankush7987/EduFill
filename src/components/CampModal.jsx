@@ -39,7 +39,7 @@ const CampModal = ({ isOpen, onClose }) => {
         <div className={`${showSuccess ? 'bg-emerald-600' : 'bg-gradient-to-r from-blue-900 to-indigo-800'} p-6 flex justify-between items-center text-white transition-colors duration-500`}>
           <div>
             <h2 className="text-2xl font-extrabold flex items-center gap-2">
-              <Building size={24}/> {showSuccess ? 'Request Submitted!' : 'Host an EduFill Camp'}
+              <Building size={24}/> {showSuccess ? 'Request Submitted!' : 'Host an Edufills Camp'}
             </h2>
             {!showSuccess && <p className="text-blue-200 text-sm mt-1">Partner with Central India's Leading Form-Filling Platform</p>}
           </div>

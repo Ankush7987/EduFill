@@ -287,7 +287,7 @@ export default function BookSlot() {
         console.warn('Slot booking error:', error);
       }
 
-      alert('Something went wrong while booking your slot. Please try again or contact EduFill support.');
+      alert('Something went wrong while booking your slot. Please try again or contact Edufills support.');
     } finally {
       setLoading(false);
     }
@@ -353,9 +353,9 @@ export default function BookSlot() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-900 selection:bg-emerald-200">
       <SEO
-        title="Book Your Slot | Online & Camp Form Filling Support | EduFill"
-        description="Book an EduFill expert time slot for NEET, JEE, CUET & college admission form filling, photo/signature formatting, and document verification without waiting in queues."
-        keywords="EduFill slot booking, exam form filling slot, NEET form help, JEE form help, CUET form booking, admission form support"
+        title="Book Your Slot | Online & Camp Form Filling Support | Edufills"
+        description="Book an Edufills expert time slot for NEET, JEE, CUET & college admission form filling, photo/signature formatting, and document verification without waiting in queues."
+        keywords="Edufills slot booking, Edufill slot booking, exam form filling slot, NEET form help, JEE form help, CUET form booking, admission form support"
         url="/book-slot"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -364,17 +364,17 @@ export default function BookSlot() {
         schema={{
           '@context': 'https://schema.org',
           '@type': 'Service',
-          name: 'EduFill Expert Form Filling Slot Booking',
+          name: 'Edufills Expert Form Filling Slot Booking',
           serviceType: 'Exam & Admission Form Filling Support',
           areaServed: 'India',
-          provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+          provider: { '@type': 'Organization', name: 'Edufills', url: 'https://edufills.com' },
         }}
       />
 
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-slate-200 shadow-sm">
         <div className="max-w-[1400px] mx-auto px-4 md:px-8 py-4 flex items-center justify-between gap-4">
           <button type="button" onClick={() => navigate('/')} className="flex items-center gap-3 text-left">
-            <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-10 w-auto object-contain" />
+            <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-10 w-auto object-contain" />
             <div className="hidden sm:block">
               <span className="block text-2xl font-black tracking-tight leading-none">
                 Edu<span className="text-emerald-600">Fill</span>
@@ -387,7 +387,7 @@ export default function BookSlot() {
             <button type="button" onClick={() => navigate('/')} className="hover:text-emerald-600">Home</button>
             <button type="button" onClick={() => navigate('/#services')} className="hover:text-emerald-600 flex items-center gap-1">Services <ChevronDown size={14} /></button>
             <button type="button" onClick={() => navigate('/#how-it-works')} className="hover:text-emerald-600">How It Works</button>
-            <button type="button" onClick={() => navigate('/#why-edufill')} className="hover:text-emerald-600">Why EduFill</button>
+            <button type="button" onClick={() => navigate('/#why-edufill')} className="hover:text-emerald-600">Why Edufills</button>
             <button type="button" onClick={() => navigate('/#faq')} className="hover:text-emerald-600">FAQ</button>
             <a href="https://wa.me/919752519051" target="_blank" rel="noreferrer" className="hover:text-emerald-600">Contact</a>
           </nav>
@@ -425,7 +425,7 @@ export default function BookSlot() {
               <div className="flex items-center gap-3 mb-3 sm:mb-5">
                 <div className="w-1.5 sm:w-2 h-12 sm:h-16 bg-emerald-600 rounded-full" />
                 <div>
-                  <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.22em] text-emerald-700 mb-1 sm:mb-2">EduFill Slot Booking</p>
+                  <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.22em] text-emerald-700 mb-1 sm:mb-2">Edufills Slot Booking</p>
                   <h1 className="text-3xl sm:text-4xl md:text-6xl font-black tracking-tight text-slate-950">
                     Book Your <span className="text-emerald-700">Slot</span>
                   </h1>
@@ -635,7 +635,7 @@ export default function BookSlot() {
                 <div className="w-14 h-14 rounded-full bg-emerald-700 text-white flex items-center justify-center shadow-lg shadow-emerald-700/20">
                   <ShieldCheck size={28} />
                 </div>
-                <h3 className="text-xl font-black text-slate-950">Why Book with EduFill?</h3>
+                <h3 className="text-xl font-black text-slate-950">Why Book with Edufills?</h3>
               </div>
 
               <div className="space-y-6">
@@ -676,7 +676,7 @@ export default function BookSlot() {
                 <HelpCircle size={24} className="text-emerald-400 shrink-0 mt-1" />
                 <div>
                   <h4 className="font-black text-lg">Need urgent help?</h4>
-                  <p className="text-sm text-slate-300 font-semibold mt-1 leading-relaxed">Contact EduFill support for exam form filling, documents, photo/signature resize and slot support.</p>
+                  <p className="text-sm text-slate-300 font-semibold mt-1 leading-relaxed">Contact Edufills support for exam form filling, documents, photo/signature resize and slot support.</p>
                   <a href="https://wa.me/919752519051" target="_blank" rel="noreferrer" className="inline-flex mt-4 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl font-black text-sm">WhatsApp Support</a>
                 </div>
               </div>
@@ -685,7 +685,7 @@ export default function BookSlot() {
         </div>
 
         <div className="mt-8 flex items-center justify-center gap-2 text-sm font-bold text-slate-500">
-          <ShieldCheck size={20} className="text-emerald-600" /> EduFill is committed to transparency, accuracy & student success.
+          <ShieldCheck size={20} className="text-emerald-600" /> Edufills is committed to transparency, accuracy & student success.
         </div>
       </main>
 
@@ -697,7 +697,7 @@ export default function BookSlot() {
             </div>
             <h3 className="text-2xl font-black text-slate-950 mb-2">Slot Request Submitted!</h3>
             <p className="text-sm font-semibold text-slate-500 leading-relaxed mb-6">
-              Your booking request has been received. EduFill team will confirm your slot soon.
+              Your booking request has been received. Edufills team will confirm your slot soon.
             </p>
 
             <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 text-left space-y-3 mb-6">

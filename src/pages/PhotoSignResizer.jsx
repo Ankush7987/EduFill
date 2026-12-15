@@ -17,7 +17,7 @@ const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').repla
 const resizerSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'EduFill Photo & Signature Resizer',
+  name: 'Edufills Photo & Signature Resizer',
   applicationCategory: 'UtilitiesApplication',
   operatingSystem: 'Web Browser',
   url: `${SITE_URL}/tools/resizer`,
@@ -37,7 +37,7 @@ const MIN_JPEG_QUALITY = 0.03;
 const getOutputMimeType = (format) => (format === 'PNG' ? 'image/png' : 'image/jpeg');
 const getOutputExtension = (format) => (format === 'PNG' ? 'png' : 'jpg');
 
-const safeBaseName = (name = 'edufill-resized') => name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9-_]/g, '_');
+const safeBaseName = (name = 'edufills-resized') => name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9-_]/g, '_');
 
 const blobToFile = (blob, originalName, format) => {
   const ext = getOutputExtension(format);
@@ -506,9 +506,9 @@ export default function PhotoSignResizer() {
   return (
     <div className="min-h-screen bg-[#F4F7F9] flex flex-col font-sans selection:bg-emerald-200">
       <SEO
-        title="Photo & Signature Resizer | EduFill Tools"
+        title="Photo & Signature Resizer | Edufills Tools"
         description="Resize and compress passport photos and signatures to exact KB sizes for government exam forms, admission forms and document uploads."
-        keywords="photo resizer, signature resizer, compress photo to 50KB, passport photo resizer, exam form photo resize, EduFill tools"
+        keywords="photo resizer, signature resizer, compress photo to 50KB, passport photo resizer, exam form photo resize, Edufills tools"
         url="/tools/resizer"
         canonical={`${SITE_URL}/tools/resizer`}
         schema={resizerSchema}
@@ -811,7 +811,7 @@ export default function PhotoSignResizer() {
                       <button type="button" onClick={() => setViewImage(compressedUrl)} className="px-6 py-3.5 bg-white border border-gray-200 text-gray-700 font-bold rounded-xl text-sm flex justify-center items-center gap-2 hover:bg-gray-50 transition-colors shadow-sm">
                         <Eye size={18}/> Preview Full
                       </button>
-                      <a href={compressedUrl} download={`EduFill_Resized_${(compressedFile.size / 1024).toFixed(0)}KB.${getOutputExtension(outputFormat)}`} className="flex-1 bg-[#00a67e] hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl text-sm flex justify-center items-center gap-2 transition-colors shadow-sm">
+                      <a href={compressedUrl} download={`Edufills_Resized_${(compressedFile.size / 1024).toFixed(0)}KB.${getOutputExtension(outputFormat)}`} className="flex-1 bg-[#00a67e] hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl text-sm flex justify-center items-center gap-2 transition-colors shadow-sm">
                         <Download size={18}/> Download File
                       </a>
                       <button type="button" onClick={resetAll} className="px-6 py-3.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold rounded-xl text-sm flex justify-center items-center gap-2 transition-colors border border-emerald-100">

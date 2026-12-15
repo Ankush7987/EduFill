@@ -221,13 +221,13 @@ export default function Tools() {
     '@graph': [
       {
         '@type': 'CollectionPage',
-        name: 'EduFill Tools',
+        name: 'Edufills Tools',
         url: `${SITE_URL}/tools`,
         description: 'Free exam form tools including photo date maker, photo signature resizer, image to PDF maker, and PDF compressor.',
       },
       {
         '@type': 'ItemList',
-        name: 'EduFill Free Tools',
+        name: 'Edufills Free Tools',
         itemListElement: TOOLS_DATA.map((tool, index) => ({
           '@type': 'ListItem',
           position: index + 1,
@@ -294,9 +294,9 @@ export default function Tools() {
   return (
     <div className="min-h-screen overflow-x-clip bg-[#f7fafc] flex flex-col font-sans selection:bg-[#00a67e]/30 pb-24 lg:pb-0">
       <SEO
-        title="EduFill Tools | Free Photo Resizer, PDF Maker & Document Tools"
-        description="Use free EduFill tools for exam forms: add name and date on photo, resize photo and signature, convert image to PDF, and compress PDF files online."
-        keywords="EduFill tools, photo resizer, signature resizer, image to PDF, PDF compressor, name and date on photo, exam form tools"
+        title="Edufills Tools | Free Photo Resizer, PDF Maker & Document Tools"
+        description="Use free Edufills tools for exam forms: add name and date on photo, resize photo and signature, convert image to PDF, and compress PDF files online."
+        keywords="Edufills tools, Edufill tools, photo resizer, signature resizer, image to PDF, PDF compressor, name and date on photo, exam form tools"
         url="/tools"
         canonical={`${SITE_URL}/tools`}
         schema={toolsSchema}
@@ -333,7 +333,7 @@ export default function Tools() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 sm:pl-11 pr-3 py-2.5 sm:py-3 rounded-xl outline-none text-sm font-bold text-gray-700 placeholder:text-gray-400"
-                  aria-label="Search EduFill tools"
+                  aria-label="Search Edufills tools"
                 />
                 <button
                   type="submit"
@@ -349,7 +349,7 @@ export default function Tools() {
                 <div className="absolute inset-0 bg-emerald-200/30 blur-3xl rounded-full" />
                 <img
                   src="/student-laptop.png"
-                  alt="EduFill tools kit"
+                  alt="Edufills tools kit"
                   className="relative z-10 w-full max-h-[300px] sm:max-h-[390px] object-contain drop-shadow-[0_28px_55px_rgba(15,23,42,0.16)]"
                   loading="eager"
                   fetchPriority="high"
@@ -602,7 +602,7 @@ export default function Tools() {
             <div className="relative z-10 grid grid-cols-1 md:grid-cols-[auto_1fr_auto] gap-6 items-center">
               <img
                 src="/student-laptop.png"
-                alt="Student using EduFill"
+                alt="Student using Edufills"
                 className="hidden md:block h-36 w-44 object-contain drop-shadow-xl"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';

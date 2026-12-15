@@ -1,5 +1,5 @@
 /**
- * Blogs.jsx — EduFill Blog Listing Page
+ * Blogs.jsx — Edufills Blog Listing Page
  *
  * SEO implemented:
  *   ✅ Dynamic <title>, <meta name="description">, <link rel="canonical">
@@ -9,7 +9,7 @@
  *   ✅ JSON-LD: ItemList schema (all visible blog posts)
  *   ✅ JSON-LD: BreadcrumbList schema
  *   ✅ JSON-LD: Organization + WebSite + SearchAction schema
- *   ✅ Exactly one H1 per page (keyword-rich: "EduFill Blog")
+ *   ✅ Exactly one H1 per page (keyword-rich: "Edufills Blog")
  *   ✅ H2 for section headings (Featured, Latest, Editor's Picks, banner)
  *   ✅ H3 for sidebar widget headings
  *   ✅ Semantic HTML: <main>, <article>, <aside>, <nav>, <section>
@@ -64,12 +64,12 @@ const API_BASE_URL = (
 ).replace(/\/$/, '');
 
 const SITE_URL  = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
-const SITE_NAME = 'EduFill';
+const SITE_NAME = 'Edufills';
 const BLOGS_PER_PAGE        = 12;
 const NEWSLETTER_COLLECTION = 'Newsletter_Subscribers';
 const SUBSCRIBE_COOLDOWN_MS = 30_000;
 const DEFAULT_OG_IMAGE      = `${SITE_URL}/og-blog-listing.jpg`;
-const FALLBACK_IMAGE        = 'https://placehold.co/800x500/EFF6FF/0F766E?text=EduFill+Blog';
+const FALLBACK_IMAGE        = 'https://placehold.co/800x500/EFF6FF/0F766E?text=Edufills+Blog';
 
 const apiUrl = (path) => `${API_BASE_URL}${path}`;
 
@@ -86,7 +86,7 @@ const CATEGORIES = [
 
 const RECENT_UPDATES = [
   { id: 1, text: 'Latest exam notifications and form alerts',   date: 'Updated regularly' },
-  { id: 2, text: 'Admit card, result, and answer key updates',  date: 'Live on EduFill' },
+  { id: 2, text: 'Admit card, result, and answer key updates',  date: 'Live on Edufills' },
   { id: 3, text: 'Application deadline reminders for students', date: 'Check daily' },
   { id: 4, text: 'Preparation guides and form filling tips',    date: 'New posts added' },
 ];
@@ -105,7 +105,7 @@ const isoDate = (v) => {
 };
 
 const getAuthorFirstName = (a) =>
-  (typeof a === 'string' ? a.trim().split(' ')[0] : '') || 'EduFill';
+  (typeof a === 'string' ? a.trim().split(' ')[0] : '') || 'Edufills';
 
 const isValidEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
@@ -119,7 +119,7 @@ const getReadingTime = (b) => {
   return Math.max(1, Math.round(w / 200));
 };
 
-const getAlt = (b) => b?.coverImageAlt || b?.title || 'EduFill Blog';
+const getAlt = (b) => b?.coverImageAlt || b?.title || 'Edufills Blog';
 
 // ─── Debounce ─────────────────────────────────────────────────────────────────
 
@@ -145,7 +145,7 @@ function normBlog(b = {}) {
     coverImageAlt: b.coverImageAlt || b.title || '',
     ogImage:      b.ogImage     || b.coverImage || '',
     category:     b.category    || 'Exam Updates',
-    author:       b.author      || 'EduFill Team',
+    author:       b.author      || 'Edufills Team',
     authorUrl:    b.authorUrl   || '',
     publishedAt:  b.publishedAt || b.createdAt || null,
     createdAt:    b.createdAt   || b.updatedAt || null,
@@ -184,17 +184,17 @@ function BlogListingSEO({ blogs, pagination, activeCategory, searchTerm }) {
 
   const title =
     activeCategory && activeCategory !== 'All'
-      ? `${activeCategory} Articles — EduFill Blog`
+      ? `${activeCategory} Articles — Edufills Blog`
       : searchTerm.trim()
-      ? `"${searchTerm}" Search — EduFill Blog`
+      ? `"${searchTerm}" Search — Edufills Blog`
       : pagination.page > 1
-      ? `EduFill Blog — Page ${pagination.page} | Exam Updates & Prep Tips`
-      : 'EduFill Blog | Latest Exam Updates, Results & Preparation Tips 2026';
+      ? `Edufills Blog — Page ${pagination.page} | Exam Updates & Prep Tips`
+      : 'Edufills Blog | Latest Exam Updates, Results & Preparation Tips 2026';
 
   const description =
     activeCategory && activeCategory !== 'All'
-      ? `Read the latest ${activeCategory} articles on EduFill. Expert guides, exam alerts, and preparation tips for Indian students.`
-      : 'Stay ahead with EduFill Blog — latest exam notifications, admit cards, results, job alerts, college reviews, and preparation tips for UPSC, SSC, Banking, and more.';
+      ? `Read the latest ${activeCategory} articles on Edufills. Expert guides, exam alerts, and preparation tips for Indian students.`
+      : 'Stay ahead with Edufills Blog — latest exam notifications, admit cards, results, job alerts, college reviews, and preparation tips for UPSC, SSC, Banking, and more.';
 
   // JSON-LD: CollectionPage + WebSite SearchAction
   const webPageSchema = {
@@ -374,7 +374,7 @@ const BlogCard = React.memo(function BlogCard({ blog, isPriority = false }) {
           className="text-xs text-gray-500 font-medium mb-4 line-clamp-2 leading-relaxed flex-1"
           itemProp="description"
         >
-          {blog.excerpt || 'Read the latest EduFill update and stay informed.'}
+          {blog.excerpt || 'Read the latest Edufills update and stay informed.'}
         </p>
 
         <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-gray-400 mt-auto pt-4 border-t border-gray-50">
@@ -666,7 +666,7 @@ export default function Blogs() {
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] gap-4 px-4 text-center"
         role="status" aria-label="Loading blog posts">
         <div className="animate-spin rounded-full h-12 w-12 border-4 border-emerald-100 border-t-emerald-600" />
-        <p className="text-sm font-bold text-gray-500">Loading EduFill blogs…</p>
+        <p className="text-sm font-bold text-gray-500">Loading Edufills blogs…</p>
       </div>
     );
   }
@@ -692,7 +692,7 @@ export default function Blogs() {
             </span>
             {/* ONE H1 per page — do not add another H1 anywhere */}
             <h1 className="text-3xl min-[390px]:text-4xl md:text-5xl lg:text-6xl font-black text-gray-950 mb-3 sm:mb-4 tracking-tight leading-tight">
-              EduFill <span className="text-emerald-600">Blog</span>
+              Edufills <span className="text-emerald-600">Blog</span>
             </h1>
             <p className="text-gray-600 text-xs sm:text-base md:text-lg font-medium mb-5 sm:mb-7 leading-relaxed max-w-xl mx-auto lg:mx-0">
               Stay updated with the latest exam notifications, job alerts, results, admit cards,
@@ -1013,7 +1013,7 @@ export default function Blogs() {
                   <Sparkles size={14} aria-hidden="true" /> Free Exam Alerts
                 </span>
                 <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black mb-4 leading-tight">
-                  Stay Ahead with EduFill
+                  Stay Ahead with Edufills
                 </h2>
                 <p className="text-emerald-50/90 font-medium text-sm md:text-base max-w-xl mx-auto lg:mx-0 mb-7 leading-relaxed">
                   Get the latest exam updates, job alerts, results, admit cards &amp; preparation tips

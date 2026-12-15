@@ -11,12 +11,12 @@ export default function Contact() {
   const contactSchema = {
     '@context': 'https://schema.org',
     '@type': 'ContactPage',
-    name: 'Contact EduFill Support',
+    name: 'Contact Edufills Support',
     url: pageUrl,
-    description: 'Contact EduFill for exam form filling, admission form support, and student help.',
+    description: 'Contact Edufills for exam form filling, admission form support, and student help.',
     publisher: {
       '@type': 'Organization',
-      name: 'EduFill',
+      name: 'Edufills',
       url: SITE_URL,
       contactPoint: {
         '@type': 'ContactPoint',
@@ -32,9 +32,9 @@ export default function Contact() {
   return (
     <>
       <SEO
-        title="Contact EduFill Support | Form Filling Help"
-        description="Need help with NEET, JEE, CUET, college admission, or exam form filling? Contact EduFill support via WhatsApp, call, or email."
-        keywords="EduFill contact number, EduFill support, form filling help, NEET form support, JEE registration assistance"
+        title="Contact Edufills Support | Form Filling Help"
+        description="Need help with NEET, JEE, CUET, college admission, or exam form filling? Contact Edufills support via WhatsApp, call, or email."
+        keywords="Edufills contact number, Edufills support, Edufill, form filling help, NEET form support, JEE registration assistance"
         url="/contact"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -93,7 +93,7 @@ export default function Contact() {
 
               <div>
                 <h2 className="font-bold text-gray-900 text-xl">WhatsApp</h2>
-                <p className="text-gray-600 mt-1 font-medium text-lg">Chat with EduFill support</p>
+                <p className="text-gray-600 mt-1 font-medium text-lg">Chat with Edufills support</p>
                 <p className="text-sm text-gray-500 mt-2 font-bold">
                   Fast support for form filling queries.
                 </p>

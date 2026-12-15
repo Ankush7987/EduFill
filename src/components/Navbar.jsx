@@ -16,7 +16,7 @@ const Navbar = ({ openBooking, openCamp }) => {
               EF
             </div>
             <span className="text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-900 to-indigo-800 tracking-tight italic">
-              EduFill
+              Edufills
             </span>
           </div>
 

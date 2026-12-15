@@ -51,7 +51,8 @@ function createHomeSchema() {
       {
         '@type': 'Organization',
         '@id': `${SITE_URL}/#organization`,
-        name: 'EduFill',
+        name: 'Edufills',
+        alternateName: ['Edufill', 'EduFills'],
         url: SITE_URL,
         logo: `${SITE_URL}/edufill-brand-logo.svg`,
         description:
@@ -67,7 +68,8 @@ function createHomeSchema() {
       {
         '@type': 'WebSite',
         '@id': `${SITE_URL}/#website`,
-        name: 'EduFill',
+        name: 'Edufills',
+        alternateName: ['Edufill', 'EduFills'],
         url: SITE_URL,
         publisher: {
           '@id': `${SITE_URL}/#organization`,
@@ -83,7 +85,7 @@ function createHomeSchema() {
         areaServed: 'India',
         serviceType: 'Online form filling and student support',
         description:
-          'EduFill helps students fill NEET, JEE, CUET and college admission forms with expert guidance, secure slot booking and document tools.',
+          'Edufills helps students fill NEET, JEE, CUET and college admission forms with expert guidance, secure slot booking and document tools.',
       },
       {
         '@type': 'FAQPage',
@@ -260,7 +262,7 @@ export default function HomePage() {
         console.warn('Homepage feedback submit failed:', error);
       }
 
-      alert('Failed to submit. Please try again or contact EduFill support.');
+      alert('Failed to submit. Please try again or contact Edufills support.');
     } finally {
       setFeedbackLoading(false);
     }
@@ -285,10 +287,10 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans relative selection:bg-emerald-200 pb-24 lg:pb-0 overflow-x-hidden">
       <SEO
-        title="EduFill | India's #1 Online Form Filling, College Predictor & PYQ Mock Tests"
-        description="EduFill helps students fill NEET, JEE, CUET and college admission forms online with privacy-first expert support, secure in-app chat, slot booking, college predictor and live PYQ mock tests."
+        title="Edufills | India's #1 Online Form Filling, College Predictor & PYQ Mock Tests"
+        description="Edufills helps students fill NEET, JEE, CUET and college admission forms online with privacy-first expert support, secure in-app chat, slot booking, college predictor and live PYQ mock tests."
         url="/"
-        keywords="EduFill, online form filling, NEET form filling, JEE form filling, CUET form filling, secure form filling, cyber cafe alternative, college predictor, PYQ mock test, campus drive"
+        keywords="Edufills, Edufill, online form filling, NEET form filling, JEE form filling, CUET form filling, secure form filling, cyber cafe alternative, college predictor, PYQ mock test, campus drive"
         image={`${SITE_URL}/seo-banner.jpg`}
         schema={homeSchema}
       />

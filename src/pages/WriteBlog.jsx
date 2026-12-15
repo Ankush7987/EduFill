@@ -569,7 +569,7 @@ export default function WriteBlog() {
     return (
       <>
         <Helmet>
-          <title>Admin Login | EduFill</title>
+          <title>Admin Login | Edufills</title>
           <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
           <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
         </Helmet>
@@ -588,7 +588,7 @@ export default function WriteBlog() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans">
       <Helmet>
-        <title>Blog Admin | EduFill</title>
+        <title>Blog Admin | Edufills</title>
         <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
         <meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" />
       </Helmet>
@@ -602,7 +602,7 @@ export default function WriteBlog() {
             <div>
               <div className="inline-flex items-center gap-2 bg-white/10 border border-white/10 text-emerald-300 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-3">
                 <FileText size={13} />
-                EduFill Blog Admin
+                Edufills Blog Admin
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
                 Blog Writer & Management
@@ -1004,7 +1004,7 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
 
         <div className="text-center mb-6">
           <h1 className="text-2xl font-black text-gray-950">
-            EduFill Blog Admin
+            Edufills Blog Admin
           </h1>
           <p className="mt-2 text-sm font-semibold text-gray-500">
             Admin password enter karo to blog writer access milega.

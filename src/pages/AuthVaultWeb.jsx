@@ -384,7 +384,7 @@ export default function AuthVaultWeb() {
         try {
           await sendEduFillVerificationEmail(userCred.user);
           startResendCooldown();
-          setResendMessage('EduFill verification link sent again. Please check Inbox, Promotions, or Spam.');
+          setResendMessage('Edufills verification link sent again. Please check Inbox, Promotions, or Spam.');
         } catch (verificationError) {
           if (import.meta.env.DEV) {
             console.warn('Verification email resend failed:', verificationError);
@@ -396,7 +396,7 @@ export default function AuthVaultWeb() {
         setUser(null);
         setVerificationEmail(normalizedEmail);
         setCurrentScreen('verify_email_link');
-        alert("Please verify your email first. EduFill verification link has been sent again.");
+        alert("Please verify your email first. Edufills verification link has been sent again.");
         return;
       }
     } catch (error) {
@@ -461,7 +461,7 @@ export default function AuthVaultWeb() {
       setVerificationEmail(normalizedEmail);
       setCurrentScreen('verify_email_link');
       startResendCooldown();
-      setResendMessage('EduFill verification link sent. Please check Inbox, Promotions, or Spam.');
+      setResendMessage('Edufills verification link sent. Please check Inbox, Promotions, or Spam.');
       alert('Account created. Please verify your email first, then login.');
     } catch (error) {
       alert(safeAlertMessage(error));
@@ -500,7 +500,7 @@ export default function AuthVaultWeb() {
       setUser(null);
       setVerificationEmail(targetEmail);
       startResendCooldown();
-      setResendMessage('New EduFill verification link sent successfully. Please check Inbox, Promotions, or Spam.');
+      setResendMessage('New Edufills verification link sent successfully. Please check Inbox, Promotions, or Spam.');
     } catch (error) {
       alert(safeAlertMessage(error));
     } finally {
@@ -813,7 +813,7 @@ export default function AuthVaultWeb() {
       const blobUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = blobUrl;
-      link.download = `EduFill_${label.replace(/\s+/g, '_')}`;
+      link.download = `Edufills_${label.replace(/\s+/g, '_')}`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -890,13 +890,13 @@ export default function AuthVaultWeb() {
     const filteredDocs = REQUIRED_DOCS.filter(d => d.label.toLowerCase().includes(docSearchQuery.toLowerCase()));
     return (
       <div className="min-h-screen bg-[#F8FAFC] font-sans selection:bg-emerald-200 pb-20">
-        <SEO title="My Document Vault | EduFill" url="/vault" noindex={true} />
+        <SEO title="My Document Vault | Edufills" url="/vault" noindex={true} />
 
         {/* 🌟 FULLY WORKING NAVBAR HEADER 🌟 */}
         <header className="bg-white border-b border-gray-200 sticky top-0 z-40">
           <div className="max-w-[1400px] mx-auto px-4 md:px-8 py-4 flex justify-between items-center">
             <Link to="/" className="flex items-center gap-3">
-              <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-8 w-auto object-contain" />
+              <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-8 w-auto object-contain" />
               <span className="text-xl font-black tracking-tight text-gray-900">Edu<span className="text-emerald-600">Fill</span></span>
             </Link>
             
@@ -945,7 +945,7 @@ export default function AuthVaultWeb() {
           <div className="flex flex-col lg:flex-row justify-between items-center mb-10 gap-8">
             <div className="max-w-xl">
               <h1 className="text-4xl md:text-5xl font-black text-[#0f172a] tracking-tight mb-4">
-                Your <span className="text-[#00a67e]">EduFill</span> Vault
+                Your <span className="text-[#00a67e]">Edufills</span> Vault
               </h1>
               <p className="text-gray-600 text-sm md:text-base font-medium leading-relaxed mb-8">
                 Store your important documents securely and reuse them anytime while filling exam or admission forms.
@@ -1093,7 +1093,7 @@ export default function AuthVaultWeb() {
                     {loadingForms ? (
                       <tbody><tr><td colSpan="4" className="text-center py-8 text-sm font-bold text-gray-400"><Loader2 className="animate-spin inline mr-2" size={16}/> Loading Forms...</td></tr></tbody>
                     ) : recentForms.length === 0 ? (
-                      <tbody><tr><td colSpan="4" className="text-center py-10 text-sm font-bold text-gray-500">You haven't filled any forms using EduFill yet.</td></tr></tbody>
+                      <tbody><tr><td colSpan="4" className="text-center py-10 text-sm font-bold text-gray-500">You haven't filled any forms using Edufills yet.</td></tr></tbody>
                     ) : (
                       <tbody>
                         {recentForms.map((form) => (
@@ -1207,7 +1207,7 @@ export default function AuthVaultWeb() {
           <div className="flex flex-col sm:flex-row items-center justify-between py-6 border-t border-gray-200 text-xs font-bold text-gray-500 gap-4">
             <div className="flex items-center gap-2">
               <ShieldCheck size={18} className="text-gray-400"/>
-              EduFill Vault is your trusted partner for secure document storage and hassle-free form filling.
+              Edufills Vault is your trusted partner for secure document storage and hassle-free form filling.
             </div>
             <div className="flex items-center gap-1.5">
               <HelpCircle size={16} className="text-gray-400"/> Need Help? <a href="https://wa.me/919752519051" target="_blank" rel="noreferrer" className="text-emerald-600 hover:underline">Contact Support</a>
@@ -1316,9 +1316,9 @@ export default function AuthVaultWeb() {
   return (
     <div className="min-h-screen flex font-sans selection:bg-indigo-500/30">
       <SEO
-        title="EduFill Student Document Vault | Secure Exam Document Locker"
-        description="Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates securely in EduFill Document Vault for fast exam form filling."
-        keywords="EduFill document vault, student document locker, exam form document storage, secure marksheet vault"
+        title="Edufills Student Document Vault | Secure Exam Document Locker"
+        description="Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates securely in Edufills Document Vault for fast exam form filling."
+        keywords="Edufills document vault, Edufill document vault, student document locker, exam form document storage, secure marksheet vault"
         url="/vault"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -1327,7 +1327,7 @@ export default function AuthVaultWeb() {
         schema={{
           '@context': 'https://schema.org',
           '@type': 'WebApplication',
-          name: 'EduFill Student Document Vault',
+          name: 'Edufills Student Document Vault',
           applicationCategory: 'UtilitiesApplication',
           operatingSystem: 'Any',
           url: 'https://edufills.com/vault',
@@ -1340,7 +1340,7 @@ export default function AuthVaultWeb() {
         <div className="absolute bottom-[-10%] right-[-20%] w-[70%] h-[50%] bg-teal-600/20 blur-[120px] pointer-events-none"></div>
 
         <div className="relative z-10 flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-          <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-10 w-auto object-contain" />
+          <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-10 w-auto object-contain" />
           <span className="text-3xl font-extrabold tracking-tight text-white">Edu<span className="text-emerald-500">Fill</span></span>
         </div>
 
@@ -1367,7 +1367,7 @@ export default function AuthVaultWeb() {
         </div>
 
         <div className="relative z-10 mt-10 border-t border-white/10 pt-6">
-          <p className="text-xs text-gray-500 font-medium">© {new Date().getFullYear()} EduFill Technologies. All rights reserved.</p>
+          <p className="text-xs text-gray-500 font-medium">© {new Date().getFullYear()} Edufills Technologies. All rights reserved.</p>
         </div>
       </div>
 
@@ -1407,7 +1407,7 @@ export default function AuthVaultWeb() {
              <div className="text-center">
                <h1 className="text-6xl mb-6">📧</h1>
                <h3 className="text-3xl font-black text-gray-900 mb-3">Verify your Email</h3>
-               <p className="text-base text-gray-500 font-medium mb-8 leading-relaxed">EduFill verification link has been sent to your email. Please check Inbox, Promotions, and Spam folder once.</p>
+               <p className="text-base text-gray-500 font-medium mb-8 leading-relaxed">Edufills verification link has been sent to your email. Please check Inbox, Promotions, and Spam folder once.</p>
                <button onClick={checkEmailVerified} disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl shadow-lg mb-4 transition-transform active:scale-95">I Verified — Login Now</button>
                <button onClick={handleLogout} className="w-full bg-red-50 hover:bg-red-100 text-red-600 font-bold py-4 rounded-xl transition-colors">Logout</button>
              </div>
@@ -1421,7 +1421,7 @@ export default function AuthVaultWeb() {
                   <h1 className="text-6xl mb-6">📧</h1>
                   <h3 className="text-3xl font-black text-gray-900 mb-3">Verify your Email</h3>
                   <p className="text-base text-gray-500 font-medium mb-3 leading-relaxed">
-                    EduFill verification link has been sent to your email. Please check Inbox, Promotions, and Spam folder once.
+                    Edufills verification link has been sent to your email. Please check Inbox, Promotions, and Spam folder once.
                   </p>
                   {verificationEmail && (
                     <p className="text-sm font-black text-emerald-600 mb-4 break-all">{verificationEmail}</p>
@@ -1515,7 +1515,7 @@ export default function AuthVaultWeb() {
                 <div>
                   <button onClick={() => setCurrentScreen('login')} className="text-gray-400 hover:text-gray-900 font-bold text-xs flex items-center gap-1 mb-8 w-fit transition-colors"><ArrowLeft size={14}/> Back to Login</button>
                   <h2 className="text-3xl font-black text-gray-900 mb-2">Create Account</h2>
-                  <p className="text-sm text-gray-500 font-medium mb-8">Join EduFill and never worry about exam forms again.</p>
+                  <p className="text-sm text-gray-500 font-medium mb-8">Join Edufills and never worry about exam forms again.</p>
                   
                   <div className="space-y-4">
                     <button onClick={handleGoogleAuth} disabled={loading} className="w-full bg-white border-2 border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-800 font-bold py-4 rounded-xl flex justify-center items-center gap-3 transition-all shadow-sm active:scale-95"><img src="https://www.svgrepo.com/show/475656/google-color.svg" className="w-5 h-5" alt="Google" /> Sign Up with Google</button>

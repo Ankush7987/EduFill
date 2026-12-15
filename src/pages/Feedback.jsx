@@ -53,7 +53,7 @@ const FEEDBACK_TYPES = [
   {
     id: 'review',
     title: 'Review App',
-    subtitle: 'Rate & review EduFill',
+    subtitle: 'Rate & review Edufills',
     icon: Star,
     activeClass: 'border-amber-400 bg-amber-50 shadow-amber-100',
     iconClass: 'bg-amber-100 text-amber-600',
@@ -170,7 +170,7 @@ export default function Feedback() {
       return 'Tell us what feature you want, how it should work, and how it will help students.';
     }
 
-    return 'Share your experience with EduFill. What did you like? What can we improve?';
+    return 'Share your experience with Edufills. What did you like? What can we improve?';
   }, [feedbackType]);
 
   const subjectPlaceholder = useMemo(() => {
@@ -367,7 +367,7 @@ export default function Feedback() {
       }
 
       setErrorMsg(
-        'Something went wrong while submitting feedback. Please try again or contact EduFill support.'
+        'Something went wrong while submitting feedback. Please try again or contact Edufills support.'
       );
     } finally {
       setSubmitting(false);
@@ -377,9 +377,9 @@ export default function Feedback() {
   return (
     <div className="min-h-screen bg-[#fafcfb] flex flex-col font-sans selection:bg-emerald-200 pb-20 lg:pb-0">
       <SEO
-        title="Feedback & Feature Suggestions | EduFill"
-        description="Help us improve EduFill by sharing your review, reporting bugs, or suggesting new student tools and exam updates."
-        keywords="EduFill feedback, EduFill review, report bug, student suggestions"
+        title="Feedback & Feature Suggestions | Edufills"
+        description="Help us improve Edufills by sharing your review, reporting bugs, or suggesting new student tools and exam updates."
+        keywords="Edufills feedback, Edufills review, Edufill feedback, report bug, student suggestions"
         url="/feedback"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -398,15 +398,15 @@ export default function Feedback() {
             <div className="text-center lg:text-left">
               <div className="inline-flex items-center gap-2 bg-white text-emerald-800 border border-emerald-100 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full mb-5 shadow-sm">
                 <Sparkles size={14} className="text-emerald-500" aria-hidden="true" />
-                Your Voice, Better EduFill
+                Your Voice, Better Edufills
               </div>
 
               <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3.65rem] font-black text-gray-950 leading-[1.06] tracking-tight mb-4">
-                Help Us Improve <span className="text-emerald-600">EduFill</span>
+                Help Us Improve <span className="text-emerald-600">Edufills</span>
               </h1>
 
               <p className="text-sm sm:text-base text-gray-600 font-semibold leading-relaxed max-w-2xl mx-auto lg:mx-0">
-                Found a bug, have an idea, or love using EduFill? Tell us. Your feedback helps us build a better experience for every student.
+                Found a bug, have an idea, or love using Edufills? Tell us. Your feedback helps us build a better experience for every student.
               </p>
             </div>
 
@@ -852,12 +852,12 @@ export default function Feedback() {
                 <SideItem
                   icon={<Lightbulb size={20} />}
                   title="Suggest Features"
-                  text="Share ideas to make EduFill even better for students."
+                  text="Share ideas to make Edufills even better for students."
                   color="blue"
                 />
                 <SideItem
                   icon={<Star size={20} />}
-                  title="Review EduFill"
+                  title="Review Edufills"
                   text="Rate your experience and help others make confident choices."
                   color="amber"
                 />
@@ -872,12 +872,12 @@ export default function Feedback() {
                 </div>
 
                 <p className="text-xs font-semibold text-gray-600 mb-5 relative z-10 leading-relaxed">
-                  Our team reviews feedback carefully and works hard to improve EduFill every day.
+                  Our team reviews feedback carefully and works hard to improve Edufills every day.
                 </p>
 
                 <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4 text-center relative z-10">
                   <p className="text-xs font-black text-emerald-800 leading-relaxed">
-                    Thank you for being a part of the EduFill community! 💚
+                    Thank you for being a part of the Edufills community! 💚
                   </p>
                 </div>
 
@@ -1092,7 +1092,7 @@ function SuccessCard({ resetForm }) {
       </h2>
 
       <p className="text-sm text-gray-500 font-semibold max-w-md mx-auto leading-relaxed mb-7">
-        Thank you for helping us improve EduFill. Our team will review your response soon.
+        Thank you for helping us improve Edufills. Our team will review your response soon.
       </p>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md">

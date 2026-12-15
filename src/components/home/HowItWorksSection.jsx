@@ -6,7 +6,7 @@ export default function HowItWorksSection() {
     <section id="how-it-works" className="max-w-[1400px] mx-auto px-4 md:px-8 py-7 sm:py-8 md:py-12">
       <div className="flex items-center justify-center gap-4 mb-7 sm:mb-10">
         <div className="hidden sm:block h-px bg-gradient-to-r from-transparent to-emerald-300 w-28" />
-        <h2 className="text-2xl md:text-3xl font-black text-gray-950 text-center">How EduFill Works</h2>
+        <h2 className="text-2xl md:text-3xl font-black text-gray-950 text-center">How Edufills Works</h2>
         <div className="hidden sm:block h-px bg-gradient-to-r from-emerald-300 to-transparent w-28" />
       </div>
 

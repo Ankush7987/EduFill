@@ -87,13 +87,13 @@ export default function Footer() {
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white shadow-lg shadow-emerald-900/20">
                 <img
                   src="/edufill-brand-logo.svg?v=2"
-                  alt="EduFill Logo"
+                  alt="Edufills Logo"
                   className="h-10 w-10 object-contain"
                   loading="lazy"
                 />
               </span>
               <span className="text-3xl font-black tracking-tight text-white">
-                Edu<span className="text-emerald-400">Fill</span>
+                Edu<span className="text-emerald-400">fills</span>
               </span>
             </Link>
 
@@ -119,7 +119,7 @@ export default function Footer() {
                   <span className="text-xs font-black uppercase tracking-widest">Secure Chat</span>
                 </div>
                 <p className="text-xs font-medium leading-relaxed text-slate-400">
-                  OTP and updates happen inside EduFill.
+                  OTP and updates happen inside Edufills.
                 </p>
               </div>
             </div>
@@ -138,7 +138,7 @@ export default function Footer() {
                   target="_blank"
                   rel="noreferrer"
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-300 transition hover:border-emerald-400/40 hover:bg-emerald-500/15 hover:text-emerald-300"
-                  aria-label="EduFill social link"
+                  aria-label="Edufills social link"
                 >
                   {item.icon}
                 </a>
@@ -197,7 +197,7 @@ export default function Footer() {
                     </span>
                     <span>
                       <span className="block text-xs font-bold text-emerald-200/80">WhatsApp</span>
-                      <span className="block text-sm font-black text-white">Chat with EduFill</span>
+                      <span className="block text-sm font-black text-white">Chat with Edufills</span>
                     </span>
                   </span>
                   <ChevronRight size={16} className="text-emerald-300" />
@@ -232,7 +232,7 @@ export default function Footer() {
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-center md:flex-row md:text-left">
           <p className="text-xs font-medium text-slate-500">
-            © {currentYear} EduFill. All rights reserved.
+            © {currentYear} Edufills. All rights reserved.
           </p>
 
           <p className="text-xs font-medium text-slate-500">

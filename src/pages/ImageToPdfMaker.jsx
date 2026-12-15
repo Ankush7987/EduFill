@@ -404,12 +404,12 @@ export default function ImageToPdfMaker() {
     }
   };
 
-  const downloadFileName = `EduFill_${images.length || 1}_pages_${targetSizeKB}KB.pdf`;
+  const downloadFileName = `Edufills_${images.length || 1}_pages_${targetSizeKB}KB.pdf`;
 
   const toolSchema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'EduFill Image to PDF Maker',
+    name: 'Edufills Image to PDF Maker',
     applicationCategory: 'UtilitiesApplication',
     operatingSystem: 'Web',
     url: `${SITE_URL}/tools/pdf-maker`,
@@ -421,7 +421,7 @@ export default function ImageToPdfMaker() {
     },
     publisher: {
       '@type': 'Organization',
-      name: 'EduFill',
+      name: 'Edufills',
       url: SITE_URL,
     },
   };
@@ -429,9 +429,9 @@ export default function ImageToPdfMaker() {
   return (
     <div className="min-h-screen bg-[#F4F7F9] flex flex-col font-sans selection:bg-rose-200">
       <SEO
-        title="Image to PDF Maker | Convert JPG/PNG/WEBP to PDF | EduFill"
+        title="Image to PDF Maker | Convert JPG/PNG/WEBP to PDF | Edufills"
         description="Convert JPG, PNG and WEBP images into one optimized PDF directly in your browser. Choose page size, margins and target KB for exam form uploads."
-        keywords="image to pdf, jpg to pdf, png to pdf, webp to pdf, image to pdf maker, exam form pdf maker, EduFill tools"
+        keywords="image to pdf, jpg to pdf, png to pdf, webp to pdf, image to pdf maker, exam form pdf maker, Edufills tools"
         url="/tools/pdf-maker"
         canonical={`${SITE_URL}/tools/pdf-maker`}
         schema={toolSchema}

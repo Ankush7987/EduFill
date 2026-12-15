@@ -19,10 +19,10 @@ import {
 } from 'lucide-react';
 
 const DEFAULT_EXAM_DESCRIPTION =
-  "Select exam, choose institute, enter details and upload documents. EduFill will help you complete your form carefully.";
+  "Select exam, choose institute, enter details and upload documents. Edufills will help you complete your form carefully.";
 
 const DEFAULT_EXAM_PROMISE =
-  'EduFill experts review your details and help you complete your form with care.';
+  'Edufills experts review your details and help you complete your form with care.';
 
 export const examLayoutConfig = [
   {
@@ -160,7 +160,7 @@ export const productCards = [
   },
   {
     title: 'Camp Request',
-    desc: 'Request a form filling camp in your college or institute. EduFill team will contact you.',
+    desc: 'Request a form filling camp in your college or institute. Edufills team will contact you.',
     icon: <Tent size={38} aria-hidden="true" />,
     route: '/campus-drive',
     tone: 'rose',
@@ -213,7 +213,7 @@ export const trustBenefits = [
   },
   {
     title: 'Safer Workflow',
-    desc: 'Documents and chats are handled through EduFill workflow.',
+    desc: 'Documents and chats are handled through Edufills workflow.',
     icon: <Lock size={22} aria-hidden="true" />,
   },
   {
@@ -228,7 +228,7 @@ export const trustBenefits = [
   },
   {
     title: 'Support That Cares',
-    desc: 'EduFill support helps users with important queries.',
+    desc: 'Edufills support helps users with important queries.',
     icon: <MessageCircle size={22} aria-hidden="true" />,
   },
 ];
@@ -243,14 +243,14 @@ export const howItWorks = [
   },
   {
     title: 'Expert Assigned',
-    desc: 'EduFill assigns a suitable expert to your request.',
+    desc: 'Edufills assigns a suitable expert to your request.',
     icon: <UserCheck size={26} aria-hidden="true" />,
     color: 'text-purple-600',
     bg: 'bg-purple-50',
   },
   {
     title: 'Secure Chat',
-    desc: 'Communicate with the expert through EduFill chat.',
+    desc: 'Communicate with the expert through Edufills chat.',
     icon: <MessageCircle size={26} aria-hidden="true" />,
     color: 'text-emerald-600',
     bg: 'bg-emerald-50',
@@ -274,18 +274,18 @@ export const howItWorks = [
 export const faqs = [
   {
     q: 'Is my mobile number visible to the expert?',
-    a: 'No. EduFill is privacy-first. The expert communicates through EduFill secure chat, so your personal mobile number does not need to be shared directly.',
+    a: 'No. Edufills is privacy-first. The expert communicates through Edufills secure chat, so your personal mobile number does not need to be shared directly.',
   },
   {
     q: 'How does OTP sharing work safely?',
-    a: 'OTP should be shared only through EduFill in-app chat when required for form submission. Avoid sharing OTPs through unknown calls or unrelated links.',
+    a: 'OTP should be shared only through Edufills in-app chat when required for form submission. Avoid sharing OTPs through unknown calls or unrelated links.',
   },
   {
-    q: 'Can institutes request an EduFill camp?',
+    q: 'Can institutes request an Edufills camp?',
     a: 'Yes. Institutes can request a campus drive so students can book slots and avoid cyber cafe queues.',
   },
   {
     q: 'Do you provide mock tests and college prediction?',
-    a: 'Yes. EduFill provides College Predictor and Live PYQ Mock Test features for preparation and guidance.',
+    a: 'Yes. Edufills provides College Predictor and Live PYQ Mock Test features for preparation and guidance.',
   },
 ];

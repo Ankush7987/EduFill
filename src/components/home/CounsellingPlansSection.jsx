@@ -20,7 +20,7 @@ export default function CounsellingPlansSection({ onOpenCounselling }) {
             </h2>
 
             <p className="text-sm sm:text-base text-blue-50/90 font-medium leading-relaxed max-w-2xl mb-5">
-              Get personalized guidance on college cutoffs, choice filling, document verification, and round-by-round seat allotment from EduFill counsellors.
+              Get personalized guidance on college cutoffs, choice filling, document verification, and round-by-round seat allotment from Edufills counsellors.
             </p>
 
             <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">

@@ -27,14 +27,14 @@ const API_BASE_URL = (
 ).replace(/\/$/, '');
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
-const fallbackImage = 'https://placehold.co/1200x700/EFF6FF/0F766E?text=EduFill+Blog';
+const fallbackImage = 'https://placehold.co/1200x700/EFF6FF/0F766E?text=Edufills+Blog';
 
 const apiUrl = (path) => `${API_BASE_URL}${path}`;
 
 function resolveAuthorName(author) {
-  if (!author) return 'EduFill Experts';
-  if (typeof author === 'object') return author.name || 'EduFill Experts';
-  return String(author).trim() || 'EduFill Experts';
+  if (!author) return 'Edufills Experts';
+  if (typeof author === 'object') return author.name || 'Edufills Experts';
+  return String(author).trim() || 'Edufills Experts';
 }
 
 function resolveAuthorUrl(author, authorUrl) {
@@ -59,18 +59,18 @@ function normalizeBlog(blog = {}) {
   return {
     ...blog,
     _id: blog._id || blog.id || blog.slug,
-    title: blog.title || 'EduFill Blog',
+    title: blog.title || 'Edufills Blog',
     slug: blog.slug || blog._id || '',
     metaTitle: blog.metaTitle || '',
     metaDescription: blog.metaDescription || '',
     canonicalUrl: blog.canonicalUrl || '',
     noIndex: Boolean(blog.noIndex),
-    excerpt: blog.excerpt || 'Read the latest EduFill update and helpful student guide.',
+    excerpt: blog.excerpt || 'Read the latest Edufills update and helpful student guide.',
     content: blog.content || '',
     coverImage: blog.coverImage || '',
-    coverImageAlt: blog.coverImageAlt || blog.title || 'EduFill Blog',
+    coverImageAlt: blog.coverImageAlt || blog.title || 'Edufills Blog',
     ogImage: blog.ogImage || blog.coverImage || '',
-    category: blog.category || 'EduFill Guide',
+    category: blog.category || 'Edufills Guide',
     author: authorName,
     authorBio: blog.authorBio || '',
     authorUrl: authorLink,
@@ -141,7 +141,7 @@ function BlogImage({ src, alt, className }) {
   return (
     <img
       src={src || fallbackImage}
-      alt={alt || 'EduFill Blog'}
+      alt={alt || 'Edufills Blog'}
       loading="lazy"
       decoding="async"
       className={className}
@@ -229,7 +229,7 @@ export default function BlogPost() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 gap-4 px-4 text-center">
         <Loader2 className="h-12 w-12 animate-spin text-emerald-600" />
-        <p className="text-sm font-bold text-gray-500">Loading EduFill article...</p>
+        <p className="text-sm font-bold text-gray-500">Loading Edufills article...</p>
       </div>
     );
   }
@@ -238,8 +238,8 @@ export default function BlogPost() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 text-center">
         <SEO
-          title="Article Not Found | EduFill"
-          description="The requested article could not be found on EduFill."
+          title="Article Not Found | Edufills"
+          description="The requested article could not be found on Edufills."
           url={`/blog/${slug || ''}`}
           noindex={true}
         />
@@ -260,7 +260,7 @@ export default function BlogPost() {
     );
   }
 
-  const seoTitle = blog.metaTitle || `${blog.title} | EduFill Insights`;
+  const seoTitle = blog.metaTitle || `${blog.title} | Edufills Insights`;
   const seoDesc = blog.metaDescription || blog.excerpt;
   const canonicalUrl = blog.canonicalUrl || `${SITE_URL}/blog/${blog.slug}`;
   const publishedIso = blog.publishedAt && !Number.isNaN(new Date(blog.publishedAt).getTime())
@@ -295,7 +295,7 @@ export default function BlogPost() {
     },
     publisher: {
       '@type': 'Organization',
-      name: 'EduFill',
+      name: 'Edufills',
       url: SITE_URL,
       logo: {
         '@type': 'ImageObject',
@@ -473,7 +473,7 @@ export default function BlogPost() {
               Tired of long queues at the Cyber Cafe?
             </h3>
             <p className="text-gray-400 text-sm font-medium mb-6 leading-relaxed">
-              Let EduFill experts fill your exam forms carefully while you focus on your studies.
+              Let Edufills experts fill your exam forms carefully while you focus on your studies.
             </p>
 
             <ul className="space-y-3 mb-8 w-full">

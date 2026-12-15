@@ -7,9 +7,9 @@ export default function TermsConditions() {
   return (
     <>
       <SEO
-        title="Terms & Conditions | EduFill"
-        description="Read EduFill's Terms and Conditions for online form filling, student support, mock tests, and related services."
-        keywords="EduFill terms and conditions, terms of service, online form filling terms, user agreement, EduFill policy"
+        title="Terms & Conditions | Edufills"
+        description="Read Edufills' Terms and Conditions for online form filling, student support, mock tests, and related services."
+        keywords="Edufills terms and conditions, Edufill terms and conditions, terms of service, online form filling terms, user agreement, Edufills policy"
         url="/terms-and-conditions"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -38,7 +38,7 @@ export default function TermsConditions() {
 
           <div className="space-y-8 text-gray-700 leading-relaxed text-lg">
             <p className="font-medium bg-gray-50 p-4 rounded-xl border border-gray-100">
-              By accessing and using EduFill, you agree to these Terms and Conditions.
+              By accessing and using Edufills, you agree to these Terms and Conditions.
             </p>
 
             <section>
@@ -47,9 +47,9 @@ export default function TermsConditions() {
               </h2>
 
               <p>
-                EduFill is an independent form filling, data-entry, and student support service provider. We assist users in filling online forms for exams, admissions, and related services.
+                Edufills is an independent form filling, data-entry, and student support service provider. We assist users in filling online forms for exams, admissions, and related services.
                 <strong className="text-red-600 bg-red-50 px-2 py-0.5 rounded ml-1">
-                  EduFill is not affiliated with, endorsed by, or officially connected to any government body, NTA, CBSE, university, or official exam authority.
+                  Edufills is not affiliated with, endorsed by, or officially connected to any government body, NTA, CBSE, university, or official exam authority.
                 </strong>
               </p>
             </section>
@@ -60,7 +60,7 @@ export default function TermsConditions() {
               </h2>
 
               <p>
-                Users are responsible for providing correct and complete information. EduFill will not be responsible for rejection, delay, or loss caused by incorrect, incomplete, misleading, or fraudulent information provided by the user.
+                Users are responsible for providing correct and complete information. Edufills will not be responsible for rejection, delay, or loss caused by incorrect, incomplete, misleading, or fraudulent information provided by the user.
               </p>
             </section>
 
@@ -80,7 +80,7 @@ export default function TermsConditions() {
               </h2>
 
               <p>
-                EduFill service fees are charged for support, consultation, data entry, and form filling work. Official exam fees, admission fees, or government portal charges are separate and must be paid by the user where applicable.
+                Edufills service fees are charged for support, consultation, data entry, and form filling work. Official exam fees, admission fees, or government portal charges are separate and must be paid by the user where applicable.
               </p>
             </section>
 
@@ -90,7 +90,7 @@ export default function TermsConditions() {
               </h2>
 
               <p>
-                EduFill is not responsible for delays caused by official website downtime, server errors, payment gateway issues, deadline changes, or policy changes made by official authorities.
+                Edufills is not responsible for delays caused by official website downtime, server errors, payment gateway issues, deadline changes, or policy changes made by official authorities.
               </p>
             </section>
           </div>

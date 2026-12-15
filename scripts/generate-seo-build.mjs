@@ -11,14 +11,14 @@ const SITE_URL = (process.env.VITE_SITE_URL || 'https://edufills.com').replace(/
 const STATIC_ROUTES = [
   {
     route: '/exams',
-    title: 'Latest Job Updates & Exam Forms 2026 | EduFill',
+    title: 'Latest Job Updates & Exam Forms 2026 | Edufills',
     description:
       'Find government and private jobs, application deadlines, eligibility, exam dates and verified job updates in one place. Apply online instantly.',
     keywords:
-      'latest job updates, government jobs 2026, private jobs, exam forms, admit card, result, SSC, Railway, Banking, NEET, EduFill',
+      'latest job updates, government jobs 2026, private jobs, exam forms, admit card, result, SSC, Railway, Banking, NEET, Edufills, Edufill',
     h1: 'Latest Job Updates, Deadlines & Exam Forms',
     summary:
-      'Explore active government and entrance exam notifications, eligibility, important dates, and direct application support on EduFill.',
+      'Explore active government and entrance exam notifications, eligibility, important dates, and direct application support on Edufills.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
@@ -35,23 +35,23 @@ const STATIC_ROUTES = [
   },
   {
     route: '/blogs',
-    title: 'EduFill Blog | Latest Exam Updates, Results & Preparation Tips 2026',
+    title: 'Edufills Blog | Latest Exam Updates, Results & Preparation Tips 2026',
     description:
-      'Stay ahead with EduFill Blog — latest exam notifications, admit cards, results, job alerts, college reviews, and preparation tips for Indian students.',
+      'Stay ahead with Edufills Blog — latest exam notifications, admit cards, results, job alerts, college reviews, and preparation tips for Indian students.',
     keywords:
-      'EduFill blog, exam updates, admit card news, result alerts, preparation tips, NEET guide, JEE guide, CUET updates',
-    h1: 'EduFill Blog — Exam Updates & Preparation Guides',
+      'Edufills blog, Edufill blog, exam updates, admit card news, result alerts, preparation tips, NEET guide, JEE guide, CUET updates',
+    h1: 'Edufills Blog — Exam Updates & Preparation Guides',
     summary:
       'Read verified articles on competitive exams, application guides, college reviews, and career planning for students across India.',
     image: `${SITE_URL}/og-blog-listing.jpg`,
   },
   {
     route: '/college-predictor',
-    title: 'Free NEET & 12th Board College Predictor 2026 | EduFill',
+    title: 'Free NEET & 12th Board College Predictor 2026 | Edufills',
     description:
       'Enter your expected score or rank to instantly predict your dream medical or graduation college. Accurate state quota and All India Rank cutoffs for MBBS, BDS, B.Sc & B.Com.',
     keywords:
-      'NEET college predictor 2026, 12th board college predictor, MBBS college predictor, B.Sc admission predictor, cutoff rank predictor, EduFill',
+      'NEET college predictor 2026, 12th board college predictor, MBBS college predictor, B.Sc admission predictor, cutoff rank predictor, Edufills, Edufill',
     h1: 'Free NEET & 12th Board College Predictor 2026',
     summary:
       'Predict suitable medical and degree colleges based on your expected NEET score, All India Rank, or 12th board percentage.',
@@ -59,11 +59,11 @@ const STATIC_ROUTES = [
   },
   {
     route: '/mock-test',
-    title: 'Free NEET & JEE PYQ Mock Test Engine 2026 | EduFill',
+    title: 'Free NEET & JEE PYQ Mock Test Engine 2026 | Edufills',
     description:
       'Practice NEET, JEE & CUET previous year question (PYQ) papers in a real NTA-style CBT mock test interface with instant scorecards and bilingual solutions.',
     keywords:
-      'Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, EduFill',
+      'Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, Edufills',
     h1: 'Free Live PYQ Mock Test Engine',
     summary:
       'Attempt previous year question papers with real exam timer, NTA marking scheme, instant scorecard, and step-by-step solutions.',
@@ -71,59 +71,59 @@ const STATIC_ROUTES = [
   },
   {
     route: '/offline-camp',
-    title: 'EduFill Offline Camp | NEET Form Filling, Mock Tests & Counselling',
+    title: 'Edufills Offline Camp | NEET Form Filling, Mock Tests & Counselling',
     description:
-      'Join EduFill Offline Camp for error-free NEET form filling, 15-minute Score & Save mock test challenge, document scanning, smart slot booking & college counselling.',
+      'Join Edufills Offline Camp for error-free NEET form filling, 15-minute Score & Save mock test challenge, document scanning, smart slot booking & college counselling.',
     keywords:
-      'EduFill offline camp, NEET form filling camp, NEET mock test camp, score and save challenge, college counselling camp',
-    h1: 'EduFill Offline Support Camp — Form Filling, Mock Tests & Counselling',
+      'Edufills offline camp, Edufill offline camp, NEET form filling camp, NEET mock test camp, score and save challenge, college counselling camp',
+    h1: 'Edufills Offline Support Camp — Form Filling, Mock Tests & Counselling',
     summary:
-      'Complete exam forms error-free, scan documents, attempt mini mock tests, and get 1-to-1 college counselling at EduFill Offline Camp.',
+      'Complete exam forms error-free, scan documents, attempt mini mock tests, and get 1-to-1 college counselling at Edufills Offline Camp.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/book-slot',
-    title: 'Book Your Slot | Online & Camp Form Filling Support | EduFill',
+    title: 'Book Your Slot | Online & Camp Form Filling Support | Edufills',
     description:
-      'Book an EduFill expert time slot for NEET, JEE, CUET & college admission form filling, photo/signature formatting, and document verification without waiting in queues.',
+      'Book an Edufills expert time slot for NEET, JEE, CUET & college admission form filling, photo/signature formatting, and document verification without waiting in queues.',
     keywords:
-      'EduFill slot booking, exam form filling slot, NEET form help, JEE form help, CUET form booking, admission form support',
+      'Edufills slot booking, Edufill slot booking, exam form filling slot, NEET form help, JEE form help, CUET form booking, admission form support',
     h1: 'Book Your Form-Filling Slot',
     summary:
-      'Reserve a dedicated time slot with EduFill experts to complete your exam or college admission form accurately.',
+      'Reserve a dedicated time slot with Edufills experts to complete your exam or college admission form accurately.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/live-connect',
-    title: 'Live Form Expert | Privacy-First Online Form Filling | EduFill',
+    title: 'Live Form Expert | Privacy-First Online Form Filling | Edufills',
     description:
-      'Connect instantly with EduFill verified live form experts for NEET, JEE, CUET & college admission form filling with encrypted in-app chat, OTP safety, and document support.',
+      'Connect instantly with Edufills verified live form experts for NEET, JEE, CUET & college admission form filling with encrypted in-app chat, OTP safety, and document support.',
     keywords:
-      'live form expert, online form filling expert, NEET form filling help, JEE form expert, privacy-first form filling, EduFill',
-    h1: 'Connect With an EduFill Live Form Expert',
+      'live form expert, online form filling expert, NEET form filling help, JEE form expert, privacy-first form filling, Edufills, Edufill',
+    h1: 'Connect With an Edufills Live Form Expert',
     summary:
-      'Fill exam and admission forms online with verified EduFill experts via privacy-first in-app chat without sharing your phone number.',
+      'Fill exam and admission forms online with verified Edufills experts via privacy-first in-app chat without sharing your phone number.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/campus-drive',
-    title: 'Campus Drive & Institute Form-Filling Partnerships | EduFill',
+    title: 'Campus Drive & Institute Form-Filling Partnerships | Edufills',
     description:
-      'Partner with EduFill to organize error-free campus form-filling drives, document verification camps, PYQ mock test arenas, and admission support at your school or coaching institute.',
+      'Partner with Edufills to organize error-free campus form-filling drives, document verification camps, PYQ mock test arenas, and admission support at your school or coaching institute.',
     keywords:
-      'EduFill campus drive, B2B institute partnership, bulk form filling camp, coaching center tie-up, NEET camp',
-    h1: 'EduFill Campus Drive & Institute Partnerships',
+      'Edufills campus drive, Edufill campus drive, B2B institute partnership, bulk form filling camp, coaching center tie-up, NEET camp',
+    h1: 'Edufills Campus Drive & Institute Partnerships',
     summary:
-      'Request an EduFill form-filling and student support camp at your school, college, or coaching institute.',
+      'Request an Edufills form-filling and student support camp at your school, college, or coaching institute.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/tools',
-    title: 'EduFill Tools | Free Photo Resizer, PDF Maker & Document Tools',
+    title: 'Edufills Tools | Free Photo Resizer, PDF Maker & Document Tools',
     description:
-      'Use free EduFill tools for exam forms: add name and date on photo, resize photo and signature, convert image to PDF, and compress PDF files online.',
+      'Use free Edufills tools for exam forms: add name and date on photo, resize photo and signature, convert image to PDF, and compress PDF files online.',
     keywords:
-      'EduFill tools, photo resizer, signature resizer, image to PDF, PDF compressor, name and date on photo, exam form tools',
+      'Edufills tools, Edufill tools, photo resizer, signature resizer, image to PDF, PDF compressor, name and date on photo, exam form tools',
     h1: 'Free Online Document & Photo Tools for Exam Forms',
     summary:
       'Format passport photos with name & date, resize signatures to exact KB, convert images to PDF, and compress PDFs right in your browser.',
@@ -131,7 +131,7 @@ const STATIC_ROUTES = [
   },
   {
     route: '/tools/photo-date',
-    title: 'Name & Date on Photo Generator for NEET, JEE & Govt Exams | EduFill Tools',
+    title: 'Name & Date on Photo Generator for NEET, JEE & Govt Exams | Edufills Tools',
     description:
       'Free online Name & Date on Photo Maker for NEET UG, JEE, SSC & Railway forms. Automatically add white strip with student name, date, white background & exact KB size.',
     keywords:
@@ -143,11 +143,11 @@ const STATIC_ROUTES = [
   },
   {
     route: '/tools/resizer',
-    title: 'Photo & Signature Resizer | EduFill Tools',
+    title: 'Photo & Signature Resizer | Edufills Tools',
     description:
       'Resize and compress passport photos and signatures to exact KB sizes for government exam forms, admission forms and document uploads.',
     keywords:
-      'photo resizer, signature resizer, compress photo to 50KB, passport photo resizer, exam form photo resize, EduFill tools',
+      'photo resizer, signature resizer, compress photo to 50KB, passport photo resizer, exam form photo resize, Edufills tools',
     h1: 'Photo & Signature Resizer',
     summary:
       'Resize and compress passport photos and signatures to exact KB limits required by NTA, SSC, UPSC, and college portals.',
@@ -155,11 +155,11 @@ const STATIC_ROUTES = [
   },
   {
     route: '/tools/pdf-maker',
-    title: 'Image to PDF Maker | Convert JPG/PNG/WEBP to PDF | EduFill',
+    title: 'Image to PDF Maker | Convert JPG/PNG/WEBP to PDF | Edufills',
     description:
       'Convert JPG, PNG and WEBP images into one optimized PDF directly in your browser. Choose page size, margins and target KB for exam form uploads.',
     keywords:
-      'image to pdf, jpg to pdf, png to pdf, webp to pdf, image to pdf maker, exam form pdf maker, EduFill tools',
+      'image to pdf, jpg to pdf, png to pdf, webp to pdf, image to pdf maker, exam form pdf maker, Edufills tools',
     h1: 'Image to PDF Maker',
     summary:
       'Merge JPG, PNG, and WEBP scans into a single clean PDF with target KB optimization inside your browser.',
@@ -167,11 +167,11 @@ const STATIC_ROUTES = [
   },
   {
     route: '/tools/pdf-compressor',
-    title: 'PDF Resizer & Compressor | EduFill Tools',
+    title: 'PDF Resizer & Compressor | Edufills Tools',
     description:
       'Compress PDF files to target KB sizes directly in your browser for exam forms, government forms, scholarship forms and document uploads.',
     keywords:
-      'PDF compressor, PDF resizer, compress PDF to 100KB, reduce PDF size, exam form PDF compressor, EduFill tools',
+      'PDF compressor, PDF resizer, compress PDF to 100KB, reduce PDF size, exam form PDF compressor, Edufills tools',
     h1: 'PDF Resizer & Compressor',
     summary:
       'Reduce PDF file size to match portal upload limits privately in your browser without uploading documents to third-party servers.',
@@ -179,21 +179,21 @@ const STATIC_ROUTES = [
   },
   {
     route: '/apply/neet',
-    title: 'Fill NEET UG 2026 Application Form Online Error-Free | EduFill',
+    title: 'Fill NEET UG 2026 Application Form Online Error-Free | Edufills',
     description:
-      'Skip the cyber cafe queue! Let EduFill experts fill your NEET UG 2026 admission form with 100% accuracy and zero rejection support.',
-    keywords: 'NEET UG 2026 form filling, NEET online application, NEET registration help, EduFill',
+      'Skip the cyber cafe queue! Let Edufills experts fill your NEET UG 2026 admission form with 100% accuracy and zero rejection support.',
+    keywords: 'NEET UG 2026 form filling, NEET online application, NEET registration help, Edufills',
     h1: 'NEET UG 2026 Online Form Filling Support',
     summary:
-      'Complete your NEET UG 2026 application form online with verified EduFill experts and document verification.',
+      'Complete your NEET UG 2026 application form online with verified Edufills experts and document verification.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/apply/jee',
-    title: 'Fill JEE Main 2026 Application Form Online Error-Free | EduFill',
+    title: 'Fill JEE Main 2026 Application Form Online Error-Free | Edufills',
     description:
-      'Skip the cyber cafe queue! Let EduFill experts fill your JEE Main 2026 registration form with 100% accuracy and document formatting.',
-    keywords: 'JEE Main 2026 form filling, JEE registration online, engineering entrance form, EduFill',
+      'Skip the cyber cafe queue! Let Edufills experts fill your JEE Main 2026 registration form with 100% accuracy and document formatting.',
+    keywords: 'JEE Main 2026 form filling, JEE registration online, engineering entrance form, Edufills',
     h1: 'JEE Main 2026 Online Form Filling Support',
     summary:
       'Get expert assistance for JEE Main 2026 form submission, photo/signature resizing, and verification.',
@@ -201,10 +201,10 @@ const STATIC_ROUTES = [
   },
   {
     route: '/apply/cuet',
-    title: 'Fill CUET UG 2026 Application Form Online Error-Free | EduFill',
+    title: 'Fill CUET UG 2026 Application Form Online Error-Free | Edufills',
     description:
-      'Skip the cyber cafe queue! Let EduFill experts fill your CUET UG 2026 application form with perfect subject mapping and verification.',
-    keywords: 'CUET UG 2026 form filling, CUET application form, central university admission form, EduFill',
+      'Skip the cyber cafe queue! Let Edufills experts fill your CUET UG 2026 application form with perfect subject mapping and verification.',
+    keywords: 'CUET UG 2026 form filling, CUET application form, central university admission form, Edufills',
     h1: 'CUET UG 2026 Online Form Filling Support',
     summary:
       'Fill your CUET UG 2026 university admission form accurately with subject mapping and document support.',
@@ -212,97 +212,97 @@ const STATIC_ROUTES = [
   },
   {
     route: '/apply/govt-college',
-    title: 'Fill 12th Govt College Admission Form Online Error-Free | EduFill',
+    title: 'Fill 12th Govt College Admission Form Online Error-Free | Edufills',
     description:
-      'Skip the cyber cafe queue! Let EduFill experts fill your 12th Govt College & e-Pravesh admission forms with 100% accuracy.',
-    keywords: '12th govt college admission form, MP e-Pravesh form filling, UG admission form help, EduFill',
+      'Skip the cyber cafe queue! Let Edufills experts fill your 12th Govt College & e-Pravesh admission forms with 100% accuracy.',
+    keywords: '12th govt college admission form, MP e-Pravesh form filling, UG admission form help, Edufills',
     h1: '12th Govt College Admission Form Filling Support',
     summary:
-      'Apply for government college UG admissions and e-Pravesh counselling with EduFill expert guidance.',
+      'Apply for government college UG admissions and e-Pravesh counselling with Edufills expert guidance.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/vault',
-    title: 'EduFill Student Document Vault | Secure Exam Document Locker',
+    title: 'Edufills Student Document Vault | Secure Exam Document Locker',
     description:
-      'Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates securely in EduFill Document Vault for fast exam form filling.',
+      'Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates securely in Edufills Document Vault for fast exam form filling.',
     keywords:
-      'EduFill document vault, student document locker, exam form document storage, secure marksheet vault',
-    h1: 'EduFill Student Document Vault',
+      'Edufills document vault, Edufill document vault, student document locker, exam form document storage, secure marksheet vault',
+    h1: 'Edufills Student Document Vault',
     summary:
       'Keep your exam photos, signatures, marksheets, and certificates organized securely in one place for instant form filling.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/about',
-    title: 'About EduFill | Trusted Exam Form Filling Support',
+    title: 'About Edufills | Trusted Exam Form Filling Support',
     description:
-      "Learn about EduFill's mission to make NEET, JEE, CUET, college admission, and exam form filling simpler, safer, and less stressful for students across India.",
-    keywords: 'About EduFill, EduFill team, exam form filling service, admission form help, student support India',
+      "Learn about Edufills' mission to make NEET, JEE, CUET, college admission, and exam form filling simpler, safer, and less stressful for students across India.",
+    keywords: 'About Edufills, Edufills team, Edufill, exam form filling service, admission form help, student support India',
     h1: "India's Trusted Form Filling Support Platform",
     summary:
-      'EduFill simplifies exam and admission form filling for Indian students with privacy-first expert support, document tools, and mock tests.',
+      'Edufills simplifies exam and admission form filling for Indian students with privacy-first expert support, document tools, and mock tests.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/contact',
-    title: 'Contact EduFill Support | Form Filling Help',
+    title: 'Contact Edufills Support | Form Filling Help',
     description:
-      'Need help with NEET, JEE, CUET, college admission, or exam form filling? Contact EduFill support via WhatsApp, call, or email.',
-    keywords: 'EduFill contact number, EduFill support, form filling help, NEET form support, JEE registration assistance',
-    h1: 'Contact EduFill Support',
+      'Need help with NEET, JEE, CUET, college admission, or exam form filling? Contact Edufills support via WhatsApp, call, or email.',
+    keywords: 'Edufills contact number, Edufills support, Edufill, form filling help, NEET form support, JEE registration assistance',
+    h1: 'Contact Edufills Support',
     summary:
-      'Reach EduFill support at +91 97525 19051 or support@edufills.com for exam form filling, slot booking, and admission help.',
+      'Reach Edufills support at +91 97525 19051 or support@edufills.com for exam form filling, slot booking, and admission help.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/feedback',
-    title: 'Feedback & Feature Suggestions | EduFill',
+    title: 'Feedback & Feature Suggestions | Edufills',
     description:
-      'Help us improve EduFill by sharing your review, reporting bugs, or suggesting new student tools and exam updates.',
-    keywords: 'EduFill feedback, EduFill review, report bug, student suggestions',
-    h1: 'Help Us Improve EduFill',
-    summary: 'Share your feedback, bug reports, or feature ideas directly with the EduFill product team.',
+      'Help us improve Edufills by sharing your review, reporting bugs, or suggesting new student tools and exam updates.',
+    keywords: 'Edufills feedback, Edufills review, Edufill feedback, report bug, student suggestions',
+    h1: 'Help Us Improve Edufills',
+    summary: 'Share your feedback, bug reports, or feature ideas directly with the Edufills product team.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/privacy-policy',
-    title: 'Privacy Policy | EduFill',
+    title: 'Privacy Policy | Edufills',
     description:
-      "Read EduFill's Privacy Policy to understand how we collect, use, store, and protect student information and uploaded documents.",
-    keywords: 'EduFill privacy policy, data security, document safety, student data protection',
+      "Read Edufills' Privacy Policy to understand how we collect, use, store, and protect student information and uploaded documents.",
+    keywords: 'Edufills privacy policy, data security, document safety, student data protection',
     h1: 'Privacy Policy',
-    summary: 'How EduFill collects, protects, and handles student details and documents with privacy-first safeguards.',
+    summary: 'How Edufills collects, protects, and handles student details and documents with privacy-first safeguards.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/terms-and-conditions',
-    title: 'Terms & Conditions | EduFill',
+    title: 'Terms & Conditions | Edufills',
     description:
-      "Read EduFill's Terms and Conditions for online form filling, student support, mock tests, and related services.",
-    keywords: 'EduFill terms and conditions, terms of service, online form filling terms',
+      "Read Edufills' Terms and Conditions for online form filling, student support, mock tests, and related services.",
+    keywords: 'Edufills terms and conditions, terms of service, online form filling terms',
     h1: 'Terms & Conditions',
-    summary: 'Terms governing use of EduFill form-filling assistance, student tools, college predictor, and mock tests.',
+    summary: 'Terms governing use of Edufills form-filling assistance, student tools, college predictor, and mock tests.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/refund-policy',
-    title: 'Refund & Cancellation Policy | EduFill',
+    title: 'Refund & Cancellation Policy | Edufills',
     description:
-      "Read EduFill's Refund and Cancellation Policy for online form filling and related student support services.",
-    keywords: 'EduFill refund policy, cancellation policy, online form filling refund',
+      "Read Edufills' Refund and Cancellation Policy for online form filling and related student support services.",
+    keywords: 'Edufills refund policy, cancellation policy, online form filling refund',
     h1: 'Refund & Cancellation Policy',
-    summary: 'Eligibility, timeline, and cancellation rules for EduFill form-filling and student support services.',
+    summary: 'Eligibility, timeline, and cancellation rules for Edufills form-filling and student support services.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
     route: '/disclaimer',
-    title: 'Disclaimer | EduFill',
+    title: 'Disclaimer | Edufills',
     description:
-      "Read EduFill's official disclaimer regarding independent online form filling services, exam notifications, college predictor estimates, and third-party official portals.",
-    keywords: 'EduFill disclaimer, independent form filling platform, exam notification disclaimer',
+      "Read Edufills' official disclaimer regarding independent online form filling services, exam notifications, college predictor estimates, and third-party official portals.",
+    keywords: 'Edufills disclaimer, independent form filling platform, exam notification disclaimer',
     h1: 'Official Disclaimer',
-    summary: 'EduFill is an independent student support platform and is not affiliated with any government authority.',
+    summary: 'Edufills is an independent student support platform and is not affiliated with any government authority.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
 ];
@@ -352,9 +352,10 @@ function injectRouteSeo(baseHtml, routeMeta) {
       <main style="padding: 24px; max-width: 960px; margin: 0 auto; font-family: sans-serif;">
         <h1>${escapeHtml(routeMeta.h1)}</h1>
         <p>${escapeHtml(routeMeta.summary)}</p>
-        <nav aria-label="EduFill Links">
+        <nav aria-label="Edufills Links">
           <a href="/">Home</a> |
           <a href="/exams">Latest Exams</a> |
+          <a href="/results">Exam Results</a> |
           <a href="/blogs">Blogs</a> |
           <a href="/college-predictor">College Predictor</a> |
           <a href="/mock-test">Mock Tests</a> |
@@ -380,12 +381,12 @@ function main() {
   // Enhance root index.html noscript with crawlable links too
   const rootEnhanced = injectRouteSeo(baseHtml, {
     route: '/',
-    title: "EduFill | India's #1 Online Form Filling, College Predictor & PYQ Mock Tests",
+    title: "Edufills | India's #1 Online Form Filling, College Predictor & PYQ Mock Tests",
     description:
       'Skip the cyber cafe queue! Fill NEET, JEE, CUET & College admission forms with 100% accuracy. Use our Free College Predictor & Live Mock Tests.',
     keywords:
-      'EduFill, online form filling, NEET 2026 application form, JEE Main registration, CUET form fill up, dream college predictor, online cyber cafe, student document vault',
-    h1: "EduFill | India's #1 Online Form Filling & College Predictor",
+      'Edufills, Edufill, online form filling, NEET 2026 application form, JEE Main registration, CUET form fill up, dream college predictor, online cyber cafe, student document vault',
+    h1: "Edufills | India's #1 Online Form Filling & College Predictor",
     summary:
       'Skip the cyber cafe queue! Fill NEET, JEE, CUET & College admission forms with 100% accuracy. Use our Free College Predictor, Free Document Tools & Live PYQ Mock Tests.',
     image: `${SITE_URL}/seo-banner.jpg`,

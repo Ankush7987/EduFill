@@ -135,9 +135,9 @@ export default function CampusDrive() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans selection:bg-emerald-200">
       <SEO
-        title="Campus Drive & Institute Form-Filling Partnerships | EduFill"
-        description="Partner with EduFill to organize error-free campus form-filling drives, document verification camps, PYQ mock test arenas, and admission support at your school or coaching institute."
-        keywords="EduFill campus drive, B2B institute partnership, bulk form filling camp, coaching center tie-up, NEET camp, Indore form filling"
+        title="Campus Drive & Institute Form-Filling Partnerships | Edufills"
+        description="Partner with Edufills to organize error-free campus form-filling drives, document verification camps, PYQ mock test arenas, and admission support at your school or coaching institute."
+        keywords="Edufills campus drive, Edufill campus drive, B2B institute partnership, bulk form filling camp, coaching center tie-up, NEET camp, Indore form filling"
         url="/campus-drive"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -146,17 +146,17 @@ export default function CampusDrive() {
         schema={{
           '@context': 'https://schema.org',
           '@type': 'Service',
-          name: 'EduFill Campus Drive & Institute Form-Filling Camp',
+          name: 'Edufills Campus Drive & Institute Form-Filling Camp',
           serviceType: 'Institutional Student Form Filling & Exam Camp',
           areaServed: 'India',
-          provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+          provider: { '@type': 'Organization', name: 'Edufills', url: 'https://edufills.com' },
         }}
       />
 
       <header className="bg-white/80 backdrop-blur-lg shadow-sm border-b border-gray-100 sticky top-0 z-40 transition-all">
         <div className="max-w-7xl mx-auto px-4 md:px-8 py-4 flex justify-between items-center gap-4">
           <Link to="/" className="flex items-center gap-3 hover:opacity-80 transition-opacity min-w-0">
-            <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-10 w-auto object-contain shrink-0" />
+            <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-10 w-auto object-contain shrink-0" />
             <span className="text-xl sm:text-2xl font-extrabold tracking-tight text-gray-900 truncate">
               Edu<span className="text-emerald-600">Fill</span> B2B
             </span>
@@ -185,12 +185,12 @@ export default function CampusDrive() {
               <h1 className="text-4xl md:text-6xl font-black leading-tight mb-6 tracking-tight">
                 Empower Your Students with an{' '}
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">
-                  EduFill Campus Drive
+                  Edufills Campus Drive
                 </span>
               </h1>
 
               <p className="text-gray-400 text-lg mb-8 font-medium max-w-xl leading-relaxed">
-                Partner with EduFill for guided form-filling support on your campus. We help students save time, understand document requirements and reduce application mistakes.
+                Partner with Edufills for guided form-filling support on your campus. We help students save time, understand document requirements and reduce application mistakes.
               </p>
 
               <div className="flex flex-wrap gap-4 sm:gap-6">
@@ -358,7 +358,7 @@ export default function CampusDrive() {
 
         <section className="py-24 px-4 max-w-7xl mx-auto">
           <div className="text-center mb-16 max-w-2xl mx-auto">
-            <h2 className="text-3xl md:text-5xl font-black text-gray-900 mb-6 tracking-tight">Why Host an EduFill Camp?</h2>
+            <h2 className="text-3xl md:text-5xl font-black text-gray-900 mb-6 tracking-tight">Why Host an Edufills Camp?</h2>
             <p className="text-gray-500 font-medium text-lg leading-relaxed">
               Add value to your institute by providing a guided, stress-free application experience right where your students study.
             </p>

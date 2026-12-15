@@ -11,13 +11,13 @@ export default function About() {
   const aboutSchema = {
     '@context': 'https://schema.org',
     '@type': 'AboutPage',
-    name: 'About EduFill',
+    name: 'About Edufills',
     url: pageUrl,
     description:
-      'EduFill helps students fill exam forms, admission forms, and related documents with expert support.',
+      'Edufills helps students fill exam forms, admission forms, and related documents with expert support.',
     publisher: {
       '@type': 'Organization',
-      name: 'EduFill',
+      name: 'Edufills',
       url: SITE_URL,
       logo: `${SITE_URL}/logo.png`,
     },
@@ -26,9 +26,9 @@ export default function About() {
   return (
     <>
       <SEO
-        title="About EduFill | Trusted Exam Form Filling Support"
-        description="Learn about EduFill's mission to make NEET, JEE, CUET, college admission, and exam form filling simpler, safer, and less stressful for students across India."
-        keywords="About EduFill, EduFill team, exam form filling service, admission form help, student support India"
+        title="About Edufills | Trusted Exam Form Filling Support"
+        description="Learn about Edufills' mission to make NEET, JEE, CUET, college admission, and exam form filling simpler, safer, and less stressful for students across India."
+        keywords="About Edufills, Edufills team, Edufill, exam form filling service, admission form help, student support India"
         url="/about"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -58,17 +58,17 @@ export default function About() {
             </h1>
 
             <p className="text-gray-600 text-lg max-w-2xl mx-auto">
-              Skip the cyber cafe queue. EduFill helps students complete complex admission and exam forms with expert guidance.
+              Skip the cyber cafe queue. Edufills helps students complete complex admission and exam forms with expert guidance.
             </p>
           </div>
 
           <div className="space-y-8 text-gray-700 leading-relaxed text-lg">
             <p>
-              Welcome to <strong>EduFill</strong>. Every year, many students face stress while filling complex admission and exam forms for NEET, JEE, CUET, colleges, and other entrance exams. A small mistake in document upload, category selection, or personal details can create serious problems.
+              Welcome to <strong>Edufills</strong>. Every year, many students face stress while filling complex admission and exam forms for NEET, JEE, CUET, colleges, and other entrance exams. A small mistake in document upload, category selection, or personal details can create serious problems.
             </p>
 
             <p>
-              We started EduFill with a simple mission:{' '}
+              We started Edufills with a simple mission:{' '}
               <strong>to make online form filling easier, safer, and more accessible for students.</strong>{' '}
               Our team helps students understand form requirements, upload documents properly, and complete applications with care.
             </p>

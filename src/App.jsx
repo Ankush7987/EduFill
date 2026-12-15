@@ -75,7 +75,7 @@ class AppErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     if (import.meta.env.DEV) {
-      console.error('EduFill app error:', error, info);
+      console.error('Edufills app error:', error, info);
     }
   }
 
@@ -127,7 +127,7 @@ const LoadingScreen = () => (
     <Loader2 className="w-12 h-12 animate-spin text-emerald-600 mb-4" aria-hidden="true" />
 
     <p className="text-gray-500 font-bold tracking-widest uppercase text-sm animate-pulse">
-      Loading EduFill...
+      Loading Edufills...
     </p>
   </div>
 );
@@ -157,7 +157,7 @@ const LegacyBookSlotRedirect = () => <Navigate to="/book-slot" replace />;
 const NotFoundScreen = () => (
   <>
     <Helmet>
-      <title>404 Page Not Found | EduFill</title>
+      <title>404 Page Not Found | Edufills</title>
       <meta name="robots" content="noindex, nofollow" />
       <link rel="canonical" href={`${SITE_URL}/404`} />
     </Helmet>
@@ -261,7 +261,7 @@ const AppRoutes = () => {
 export default function App() {
   return (
     <HelmetProvider>
-      <Helmet defaultTitle="EduFill | India's #1 Form Filling Portal">
+      <Helmet defaultTitle="Edufills | India's #1 Form Filling Portal">
         <html lang="en-IN" />
         <meta name="theme-color" content="#10B981" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

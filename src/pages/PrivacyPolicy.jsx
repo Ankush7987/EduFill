@@ -7,9 +7,9 @@ export default function PrivacyPolicy() {
   return (
     <>
       <SEO
-        title="Privacy Policy | EduFill"
-        description="Read EduFill's Privacy Policy to understand how we collect, use, store, and protect student information and uploaded documents."
-        keywords="EduFill privacy policy, data security, document safety, student data protection, admission form privacy"
+        title="Privacy Policy | Edufills"
+        description="Read Edufills' Privacy Policy to understand how we collect, use, store, and protect student information and uploaded documents."
+        keywords="Edufills privacy policy, Edufill privacy policy, data security, document safety, student data protection, admission form privacy"
         url="/privacy-policy"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -38,7 +38,7 @@ export default function PrivacyPolicy() {
 
           <div className="space-y-8 text-gray-700 leading-relaxed text-lg">
             <p>
-              At EduFill, we respect your privacy. This Privacy Policy explains how we collect, use, store, and protect your information when you use our website and services.
+              At Edufills, we respect your privacy. This Privacy Policy explains how we collect, use, store, and protect your information when you use our website and services.
             </p>
 
             <section>

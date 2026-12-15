@@ -281,9 +281,9 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans overflow-x-clip pb-24 lg:pb-0">
       <SEO
-        title="Free NEET & 12th Board College Predictor 2026 | EduFill"
+        title="Free NEET & 12th Board College Predictor 2026 | Edufills"
         description="Enter your expected score or rank to instantly predict your dream medical or graduation college. Accurate state quota and All India Rank cutoffs for MBBS, BDS, B.Sc & B.Com."
-        keywords="NEET college predictor 2026, 12th board college predictor, MBBS college predictor, B.Sc admission predictor, cutoff rank predictor, AI college predictor, EduFill"
+        keywords="NEET college predictor 2026, 12th board college predictor, MBBS college predictor, B.Sc admission predictor, cutoff rank predictor, AI college predictor, Edufills, Edufill"
         url="/college-predictor"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -292,7 +292,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         schema={{
           '@context': 'https://schema.org',
           '@type': 'SoftwareApplication',
-          name: 'EduFill AI College Predictor 2026',
+          name: 'Edufills AI College Predictor 2026',
           applicationCategory: 'EducationalApplication',
           operatingSystem: 'Any',
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
@@ -346,7 +346,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   <div>
                     <h3 className="text-sm font-black text-gray-950">Privacy-first prediction</h3>
                     <p className="text-xs font-semibold text-gray-500 leading-relaxed mt-1">
-                      Your request is saved only to help EduFill provide better counselling and support.
+                      Your request is saved only to help Edufills provide better counselling and support.
                     </p>
                   </div>
                 </div>
@@ -355,7 +355,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
               <div className="hidden lg:block mt-6 rounded-[1.5rem] border border-white/70 bg-white/70 p-4 shadow-sm backdrop-blur">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">EduFill Promise</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Edufills Promise</p>
                     <p className="text-sm font-black text-gray-900 mt-1">Simple, secure and student-friendly prediction.</p>
                   </div>
                   <div className="h-12 w-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center">
@@ -831,7 +831,7 @@ function NoOptionsView({ predictionResult, finderForm, admissionMode }) {
           <ul className="space-y-3 text-sm text-gray-700 font-bold">
             <li className="flex items-start gap-3"><div className="mt-1 w-2 h-2 bg-indigo-500 rounded-full shrink-0" /> <span><b>State Private Colleges:</b> Explore excellent private institutions.</span></li>
             <li className="flex items-start gap-3"><div className="mt-1 w-2 h-2 bg-emerald-500 rounded-full shrink-0" /> <span><b>Deemed Universities:</b> Direct admissions based on qualifying scores.</span></li>
-            <li className="flex items-start gap-3"><div className="mt-1 w-2 h-2 bg-blue-500 rounded-full shrink-0" /> <span><b>Alternative Pathways:</b> Highly rewarding alternative careers with EduFill.</span></li>
+            <li className="flex items-start gap-3"><div className="mt-1 w-2 h-2 bg-blue-500 rounded-full shrink-0" /> <span><b>Alternative Pathways:</b> Highly rewarding alternative careers with Edufills.</span></li>
           </ul>
         </div>
       </div>

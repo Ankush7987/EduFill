@@ -32,13 +32,13 @@ function normalizeSchema(schema) {
 }
 
 export default function SEO({
-  title = "EduFill | India's #1 Online Form Filling & Exam Portal",
-  description = 'EduFill helps students fill NEET, JEE, CUET & govt exam forms online with privacy-first expert support, college predictor, mock tests and document tools.',
-  keywords = 'EduFill, exam form filling, NEET form, JEE form, CUET form, latest jobs, exam updates, college predictor, mock tests',
+  title = "Edufills | India's #1 Online Form Filling & Exam Portal",
+  description = 'Edufills helps students fill NEET, JEE, CUET & govt exam forms online with privacy-first expert support, exam results, college predictor, mock tests and document tools.',
+  keywords = 'Edufills, Edufill, exam form filling, NEET form, JEE form, CUET form, latest jobs, exam results, exam updates, college predictor, mock tests',
   url = '/',
   canonical,
   image = DEFAULT_IMAGE,
-  imageAlt = 'EduFill - Online Form Filling & Exam Support Platform',
+  imageAlt = 'Edufills - Online Form Filling & Exam Support Platform',
   type = 'website',
 
   // old prop support
@@ -49,7 +49,7 @@ export default function SEO({
   schema = null,
   breadcrumbs = null,
   robots,
-  author = 'EduFill Solutions',
+  author = 'Edufills',
   publishedTime,
   modifiedTime,
   section,
@@ -75,7 +75,8 @@ export default function SEO({
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
     '@id': `${SITE_URL}/#organization`,
-    name: 'EduFill',
+    name: 'Edufills',
+    alternateName: ['Edufill', 'EduFills'],
     url: SITE_URL,
     logo: {
       '@type': 'ImageObject',
@@ -104,7 +105,8 @@ export default function SEO({
     '@context': 'https://schema.org',
     '@type': 'WebSite',
     '@id': `${SITE_URL}/#website`,
-    name: 'EduFill',
+    name: 'Edufills',
+    alternateName: ['Edufill', 'EduFills'],
     url: SITE_URL,
     inLanguage: 'en-IN',
     publisher: { '@id': `${SITE_URL}/#organization` },
@@ -128,11 +130,11 @@ export default function SEO({
         isPartOf: { '@id': `${SITE_URL}/#website` },
         author: {
           '@type': 'Organization',
-          name: typeof author === 'object' ? author?.name || 'EduFill' : author || 'EduFill',
+          name: typeof author === 'object' ? author?.name || 'Edufills' : author || 'Edufills',
         },
         publisher: {
           '@type': 'Organization',
-          name: 'EduFill',
+          name: 'Edufills',
           logo: {
             '@type': 'ImageObject',
             url: `${SITE_URL}/logo.png`,
@@ -185,8 +187,8 @@ export default function SEO({
       <title>{title}</title>
       <meta name="description" content={safeDescription} />
       {safeKeywords ? <meta name="keywords" content={safeKeywords} /> : null}
-      <meta name="author" content={typeof author === 'object' ? author?.name || 'EduFill Solutions' : author} />
-      <meta name="publisher" content="EduFill" />
+      <meta name="author" content={typeof author === 'object' ? author?.name || 'Edufills' : author} />
+      <meta name="publisher" content="Edufills" />
       <meta name="robots" content={finalRobots} />
       <meta name="googlebot" content={finalRobots} />
       <meta name="bingbot" content={finalRobots} />
@@ -203,7 +205,7 @@ export default function SEO({
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content={imageAlt || title} />
-      <meta property="og:site_name" content="EduFill" />
+      <meta property="og:site_name" content="Edufills" />
       <meta property="og:locale" content="en_IN" />
 
       {publishedTime ? <meta property="article:published_time" content={publishedTime} /> : null}

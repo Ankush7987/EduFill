@@ -324,7 +324,7 @@ export default function LiveConnect() {
 
     if (isAcceptedStatus(status)) {
       setAgentDetails({
-        name: request.acceptedAgentName || request.agentName || request.offerAgentName || 'EduFill Expert',
+        name: request.acceptedAgentName || request.agentName || request.offerAgentName || 'Edufills Expert',
         phone: request.agentPhone || '',
       });
       setStep('matched');
@@ -401,7 +401,7 @@ export default function LiveConnect() {
         reqIdRef.current = id;
       }
       setAgentDetails({
-        name: payload.agentName || 'EduFill Expert',
+        name: payload.agentName || 'Edufills Expert',
         phone: payload.agentPhone || '',
       });
       setShowChat(false);
@@ -717,9 +717,9 @@ export default function LiveConnect() {
   return (
     <div className="min-h-screen bg-[#F7FAFC] flex flex-col font-sans relative overflow-x-clip selection:bg-emerald-200/70 pb-12 lg:pb-0">
       <SEO
-        title="Live Form Expert | Privacy-First Online Form Filling | EduFill"
-        description="Connect instantly with EduFill verified live form experts for NEET, JEE, CUET & college admission form filling with encrypted in-app chat, OTP safety, and document support."
-        keywords="live form expert, online form filling expert, NEET form filling help, JEE form expert, privacy-first form filling, EduFill"
+        title="Live Form Expert | Privacy-First Online Form Filling | Edufills"
+        description="Connect instantly with Edufills verified live form experts for NEET, JEE, CUET & college admission form filling with encrypted in-app chat, OTP safety, and document support."
+        keywords="live form expert, online form filling expert, NEET form filling help, JEE form expert, privacy-first form filling, Edufills, Edufill"
         url="/live-connect"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -728,10 +728,10 @@ export default function LiveConnect() {
         schema={{
           '@context': 'https://schema.org',
           '@type': 'Service',
-          name: 'EduFill Live Form Expert',
+          name: 'Edufills Live Form Expert',
           serviceType: 'Privacy-First Live Online Form Filling Assistance',
           areaServed: 'India',
-          provider: { '@type': 'Organization', name: 'EduFill', url: 'https://edufills.com' },
+          provider: { '@type': 'Organization', name: 'Edufills', url: 'https://edufills.com' },
         }}
       />
 
@@ -773,7 +773,7 @@ export default function LiveConnect() {
           <Link to="/" className="flex items-center gap-2.5 group">
             <img
               src="/edufill-brand-logo.svg?v=2"
-              alt="EduFill Logo"
+              alt="Edufills Logo"
               className="h-8 sm:h-9 w-auto object-contain group-hover:scale-105 transition-transform"
             />
             <span className="text-lg sm:text-2xl font-black tracking-tight text-gray-900">
@@ -825,7 +825,7 @@ export default function LiveConnect() {
           </div>
 
           <h1 className="text-[1.85rem] min-[380px]:text-[2.2rem] sm:text-5xl lg:text-[4.25rem] font-black text-gray-950 leading-[1.06] tracking-tight mb-3 sm:mb-5">
-            Hire an EduFill <br />
+            Hire an Edufills <br />
             <span className="text-emerald-600">Live Expert</span> for your form.
           </h1>
 
@@ -1175,7 +1175,7 @@ function AuthCard({
           <CardHeader
             icon={<UserRound size={28} />}
             title="Create Account"
-            text="EduFill account banao aur live expert connect karo."
+            text="Edufills account banao aur live expert connect karo."
           />
 
           <form onSubmit={handleEmailSignup} className="space-y-3">

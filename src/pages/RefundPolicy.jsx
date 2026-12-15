@@ -7,9 +7,9 @@ export default function RefundPolicy() {
   return (
     <>
       <SEO
-        title="Refund & Cancellation Policy | EduFill"
-        description="Read EduFill's Refund and Cancellation Policy for online form filling and related student support services."
-        keywords="EduFill refund policy, cancellation policy, online form filling refund, service refund, payment support EduFill"
+        title="Refund & Cancellation Policy | Edufills"
+        description="Read Edufills' Refund and Cancellation Policy for online form filling and related student support services."
+        keywords="Edufills refund policy, Edufill refund policy, cancellation policy, online form filling refund, service refund, payment support Edufills"
         url="/refund-policy"
         breadcrumbs={[
           { name: 'Home', url: '/' },

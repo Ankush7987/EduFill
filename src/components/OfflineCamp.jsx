@@ -138,14 +138,14 @@ export default function OfflineCamp() {
   const campSchema = {
     "@context": "https://schema.org",
     "@type": "Service",
-    name: "EduFill Offline NEET Support Camp",
+    name: "Edufills Offline NEET Support Camp",
     serviceType: "Exam Form Filling, Mock Tests & Counselling Camp",
     areaServed: "India",
     description:
-      "EduFill Offline Camp offers error-free NEET form filling, document & photo support, smart slot booking, live PYQ mock tests, and one-to-one college counselling.",
+      "Edufills Offline Camp offers error-free NEET form filling, document & photo support, smart slot booking, live PYQ mock tests, and one-to-one college counselling.",
     provider: {
       "@type": "Organization",
-      name: "EduFill",
+      name: "Edufills",
       url: "https://edufills.com",
     },
   };
@@ -153,9 +153,9 @@ export default function OfflineCamp() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <SEO
-        title="EduFill Offline Camp | NEET Form Filling, Mock Tests & Counselling"
-        description="Join EduFill Offline Camp for error-free NEET form filling, 15-minute Score & Save mock test challenge, document scanning, smart slot booking & college counselling."
-        keywords="EduFill offline camp, NEET form filling camp, NEET mock test camp, score and save challenge, college counselling camp, smart slot booking"
+        title="Edufills Offline Camp | NEET Form Filling, Mock Tests & Counselling"
+        description="Join Edufills Offline Camp for error-free NEET form filling, 15-minute Score & Save mock test challenge, document scanning, smart slot booking & college counselling."
+        keywords="Edufills offline camp, Edufill offline camp, NEET form filling camp, NEET mock test camp, score and save challenge, college counselling camp, smart slot booking"
         url="/offline-camp"
         schema={campSchema}
         breadcrumbs={[
@@ -180,7 +180,7 @@ export default function OfflineCamp() {
               </h1>
 
               <p className="mt-4 sm:mt-5 max-w-2xl text-sm sm:text-base leading-7 sm:leading-8 text-slate-200 sm:text-lg">
-                EduFill Offline Camp helps students complete application forms, prepare documents,
+                Edufills Offline Camp helps students complete application forms, prepare documents,
                 attempt mock tests and receive admission guidance through a clear, professional and student-friendly process.
               </p>
 
@@ -206,13 +206,13 @@ export default function OfflineCamp() {
                   <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200">
                     <img
                       src="/edufill-brand-logo.svg"
-                      alt="EduFill Logo"
+                      alt="Edufills Logo"
                       className="h-full w-full object-contain"
                     />
                   </div>
                   <div>
                     <p className="text-sm font-black uppercase tracking-[0.2em] text-emerald-600">
-                      Why Visit EduFill Camp?
+                      Why Visit Edufills Camp?
                     </p>
                     <h2 className="mt-1 text-2xl font-black text-slate-950">
                       Complete support for students and parents
@@ -364,7 +364,7 @@ export default function OfflineCamp() {
             <div className="bg-emerald-500 p-7 text-white sm:p-10">
               <h3 className="text-2xl font-black">Need Assistance?</h3>
               <p className="mt-3 text-sm leading-7 text-emerald-50">
-                The EduFill team will be available at the camp for form filling, document preparation, mock test support and counselling guidance.
+                The Edufills team will be available at the camp for form filling, document preparation, mock test support and counselling guidance.
               </p>
               <Link
                 to="/book-slot"

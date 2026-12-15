@@ -33,7 +33,7 @@ async function loadIndexTemplate() {
     // Ignore network fallback failure
   }
 
-  return '<!DOCTYPE html><html lang="en-IN"><head><meta charset="UTF-8" /><title>EduFill</title></head><body><noscript></noscript><div id="root"></div></body></html>';
+  return '<!DOCTYPE html><html lang="en-IN"><head><meta charset="UTF-8" /><title>Edufills</title></head><body><noscript></noscript><div id="root"></div></body></html>';
 }
 
 const escapeHtml = (value = '') =>
@@ -117,7 +117,7 @@ export default async function handler(req, res) {
   const type = String(req.query?.type || '').toLowerCase();
   const slug = String(req.query?.slug || '').trim();
 
-  if (!slug || !['blog', 'exam'].includes(type)) {
+  if (!slug || !['blog', 'exam', 'result'].includes(type)) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(INDEX_HTML);
   }
@@ -125,43 +125,104 @@ export default async function handler(req, res) {
   const endpoint =
     type === 'blog'
       ? `${API_BASE}/api/blogs/${encodeURIComponent(slug)}`
-      : `${API_BASE}/api/exams/${encodeURIComponent(slug)}`;
+      : type === 'result'
+        ? `${API_BASE}/api/results/${encodeURIComponent(slug)}`
+        : `${API_BASE}/api/exams/${encodeURIComponent(slug)}`;
 
-  const fallbackCanonical = `${SITE_URL}/${type}/${encodeURIComponent(slug)}`;
+  const fallbackCanonical =
+    type === 'result'
+      ? `${SITE_URL}/results/${encodeURIComponent(slug)}`
+      : `${SITE_URL}/${type}/${encodeURIComponent(slug)}`;
 
   try {
     const { status, data } = await fetchJsonWithTimeout(endpoint, 3500);
 
     if (status === 404) {
       const notFoundHtml = injectHeadMeta(INDEX_HTML, {
-        title: type === 'blog' ? 'Article Not Found | EduFill' : 'Exam Not Found | EduFill',
-        description: 'The requested page could not be found on EduFill.',
+        title:
+          type === 'blog'
+            ? 'Article Not Found | Edufills'
+            : type === 'result'
+              ? 'Result Not Found | Edufills'
+              : 'Exam Not Found | Edufills',
+        description: 'The requested page could not be found on Edufills.',
         canonicalUrl: fallbackCanonical,
         robots: 'noindex, nofollow',
-        noscriptHtml: `<main style="padding:24px;font-family:sans-serif"><h1>Page Not Found</h1><p><a href="/">Return to EduFill Home</a></p></main>`,
+        noscriptHtml: `<main style="padding:24px;font-family:sans-serif"><h1>Page Not Found</h1><p><a href="/">Return to Edufills Home</a></p></main>`,
       });
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=60');
       return res.status(404).send(notFoundHtml);
     }
 
-    const item = type === 'blog' ? data?.blog || data?.data || data : data?.exam || data?.data || data;
+    const item =
+      type === 'blog'
+        ? data?.blog || data?.data || data
+        : type === 'result'
+          ? data?.data || data?.result || data
+          : data?.exam || data?.data || data;
 
     if (!item || !item.title) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.status(200).send(INDEX_HTML);
     }
 
+    if (type === 'result') {
+      const cleanSlug = item.slug || slug;
+      const canonicalUrl = `${SITE_URL}/results/${cleanSlug}`;
+      const title = `${item.title} (${item.status || 'Result'}) | Edufills Results`;
+      const description =
+        item.shortNote ||
+        `Check ${item.title} by ${item.board || 'Official Board'} on Edufills. Official source: ${item.officialSourceDomain || 'official portal'}.`;
+      const image = `${SITE_URL}/seo-banner.jpg`;
+
+      const jsonLd = [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: title,
+          description,
+          url: canonicalUrl,
+          publisher: { '@type': 'Organization', name: 'Edufills', url: SITE_URL },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+            { '@type': 'ListItem', position: 2, name: 'Exam Results', item: `${SITE_URL}/results` },
+            { '@type': 'ListItem', position: 3, name: item.title, item: canonicalUrl },
+          ],
+        },
+      ];
+
+      const html = injectHeadMeta(INDEX_HTML, {
+        title,
+        description,
+        keywords: `${item.title}, ${item.board || ''}, exam result, official link, Edufills`,
+        canonicalUrl,
+        image,
+        type: 'article',
+        robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+        jsonLd,
+        noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p><a href="/results">View all Edufills Exam Results</a></p></main>`,
+      });
+
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+      return res.status(200).send(html);
+    }
+
     if (type === 'blog') {
       const cleanSlug = item.slug || slug;
       const canonicalUrl = item.canonicalUrl || `${SITE_URL}/blog/${cleanSlug}`;
-      const title = item.metaTitle || `${item.title} | EduFill Insights`;
+      const title = item.metaTitle || `${item.title} | Edufills Insights`;
       const description = item.metaDescription || item.excerpt || stripTags(item.content).slice(0, 155);
       const keywords = Array.isArray(item.seoKeywords)
         ? item.seoKeywords.join(', ')
         : item.seoKeywords || (Array.isArray(item.tags) ? item.tags.join(', ') : '');
       const image = item.ogImage || item.coverImage || `${SITE_URL}/seo-banner.jpg`;
-      const authorName = typeof item.author === 'object' ? item.author?.name || 'EduFill Experts' : item.author || 'EduFill Experts';
+      const authorName = typeof item.author === 'object' ? item.author?.name || 'Edufills Experts' : item.author || 'Edufills Experts';
 
       const jsonLd = [
         {
@@ -176,7 +237,7 @@ export default async function handler(req, res) {
           author: { '@type': 'Person', name: authorName },
           publisher: {
             '@type': 'Organization',
-            name: 'EduFill',
+            name: 'Edufills',
             url: SITE_URL,
             logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
           },
@@ -201,7 +262,7 @@ export default async function handler(req, res) {
         type: 'article',
         robots: item.noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1',
         jsonLd,
-        noscriptHtml: `<article style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p><a href="/blogs">Browse all EduFill articles</a></p></article>`,
+        noscriptHtml: `<article style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p><a href="/blogs">Browse all Edufills articles</a></p></article>`,
       });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -213,7 +274,7 @@ export default async function handler(req, res) {
     const cleanSlug = item.slug || slug;
     const rawCanonical = item.canonicalUrl || '';
     const canonicalUrl = rawCanonical.includes('edufills.com/exam/') ? rawCanonical : `${SITE_URL}/exam/${cleanSlug}`;
-    const title = item.seoTitle || `${item.title} | EduFill`;
+    const title = item.seoTitle || `${item.title} | Edufills`;
     const description =
       item.metaDescription ||
       item.shortInfo ||
@@ -226,7 +287,7 @@ export default async function handler(req, res) {
         '@type': 'JobPosting',
         title: item.title,
         description,
-        hiringOrganization: { '@type': 'Organization', name: item.department || 'EduFill' },
+        hiringOrganization: { '@type': 'Organization', name: item.conductingBody || item.department || 'Edufills' },
         datePosted: item.postDate || item.createdAt,
         ...(item.lastDate ? { validThrough: item.lastDate } : {}),
         employmentType: 'FULL_TIME',
@@ -247,7 +308,7 @@ export default async function handler(req, res) {
     const html = injectHeadMeta(INDEX_HTML, {
       title,
       description,
-      keywords: item.keywords || `${item.title}, ${item.department || ''}, EduFill`,
+      keywords: item.keywords || `${item.title}, ${item.conductingBody || item.department || ''}, Edufills`,
       canonicalUrl,
       image,
       type: 'article',

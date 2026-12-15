@@ -31,7 +31,7 @@ const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').repla
 const compressorSchema = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'EduFill PDF Compressor',
+  name: 'Edufills PDF Compressor',
   applicationCategory: 'UtilitiesApplication',
   operatingSystem: 'Web Browser',
   url: `${SITE_URL}/tools/pdf-compressor`,
@@ -431,9 +431,9 @@ export default function PdfCompressor() {
   return (
     <div className="min-h-screen bg-[#F4F7F9] flex flex-col font-sans selection:bg-emerald-200">
       <SEO
-        title="PDF Resizer & Compressor | EduFill Tools"
+        title="PDF Resizer & Compressor | Edufills Tools"
         description="Compress PDF files to target KB sizes directly in your browser for exam forms, government forms, scholarship forms and document uploads."
-        keywords="PDF compressor, PDF resizer, compress PDF to 100KB, PDF size reducer, exam form PDF compressor, EduFill tools"
+        keywords="PDF compressor, PDF resizer, compress PDF to 100KB, PDF size reducer, exam form PDF compressor, Edufills tools"
         url="/tools/pdf-compressor"
         canonical={`${SITE_URL}/tools/pdf-compressor`}
         schema={compressorSchema}
@@ -655,7 +655,7 @@ export default function PdfCompressor() {
                   )}
 
                   <div className="grid sm:grid-cols-2 gap-3 mt-7 max-w-xl mx-auto">
-                    <a href={compressedPdf.url} download={`EduFill_Compressed_${targetSizeKB}KB.pdf`} className="bg-gradient-to-r from-emerald-700 to-teal-600 hover:from-emerald-800 hover:to-teal-700 text-white font-black py-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-700/20">
+                    <a href={compressedPdf.url} download={`Edufills_Compressed_${targetSizeKB}KB.pdf`} className="bg-gradient-to-r from-emerald-700 to-teal-600 hover:from-emerald-800 hover:to-teal-700 text-white font-black py-4 rounded-xl flex items-center justify-center gap-2 shadow-lg shadow-emerald-700/20">
                       <Download size={20} /> Download PDF
                     </a>
                     <a href={compressedPdf.url} target="_blank" rel="noreferrer" className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 font-black py-4 rounded-xl flex items-center justify-center gap-2">
@@ -681,7 +681,7 @@ export default function PdfCompressor() {
                     <Sparkles className="absolute -top-2 -right-2 text-emerald-400" size={22} />
                   </div>
                   <h3 className="font-black text-2xl text-slate-950">Awaiting PDF</h3>
-                  <p className="text-sm font-semibold text-slate-500 mt-2 max-w-sm">Upload a PDF and choose your target KB. EduFill will generate a compressed PDF for upload.</p>
+                  <p className="text-sm font-semibold text-slate-500 mt-2 max-w-sm">Upload a PDF and choose your target KB. Edufills will generate a compressed PDF for upload.</p>
                 </div>
               )}
             </div>

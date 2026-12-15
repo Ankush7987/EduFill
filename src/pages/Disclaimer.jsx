@@ -7,9 +7,9 @@ export default function Disclaimer() {
   return (
     <>
       <SEO
-        title="Disclaimer | EduFill"
-        description="Read EduFill's official disclaimer regarding independent online form filling services, exam notifications, college predictor estimates, and third-party official portals."
-        keywords="EduFill disclaimer, independent form filling platform, exam notification disclaimer, college predictor accuracy"
+        title="Disclaimer | Edufills"
+        description="Read Edufills' official disclaimer regarding independent online form filling services, exam notifications, college predictor estimates, and third-party official portals."
+        keywords="Edufills disclaimer, Edufill disclaimer, independent form filling platform, exam notification disclaimer, college predictor accuracy"
         url="/disclaimer"
         breadcrumbs={[
           { name: 'Home', url: '/' },
@@ -46,9 +46,9 @@ export default function Disclaimer() {
                 1. Independent Student Support Platform
               </h2>
               <p>
-                EduFill (<strong className="text-gray-900">edufills.com</strong>) is an independent
+                Edufills (<strong className="text-gray-900">edufills.com</strong>) is an independent
                 online form-filling assistance, document preparation, and educational tools platform.
-                EduFill is <strong className="text-red-600">not affiliated with, endorsed by, or officially connected to</strong> any
+                Edufills is <strong className="text-red-600">not affiliated with, endorsed by, or officially connected to</strong> any
                 government department, NTA, UPSC, SSC, CBSE, state admission portal, or university.
               </p>
             </section>
@@ -59,7 +59,7 @@ export default function Disclaimer() {
               </h2>
               <p>
                 Exam schedules, vacancies, fees, eligibility criteria, and admit card updates published
-                on EduFill are compiled from official notifications for informational convenience.
+                on Edufills are compiled from official notifications for informational convenience.
                 Students are strongly advised to verify all dates and rules on the respective official
                 authority website before final submission.
               </p>

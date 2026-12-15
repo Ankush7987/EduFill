@@ -10,8 +10,8 @@ const genAI = new GoogleGenerativeAI(apiKey);
 const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
 
 // 🌟 AI KA NAYA UPGRADED DIMAAG (Form + Counselling) 🌟
-const systemInstruction = `You are 'EduBot', the official helpful AI assistant for 'EduFill'. 
-EduFill provides two main services: 1. Error-free Exam Form Filling (NEET, JEE, CUET) and 2. Expert Admission Counselling.
+const systemInstruction = `You are 'EduBot', the official helpful AI assistant for 'Edufills'. 
+Edufills provides two main services: 1. Error-free Exam Form Filling (NEET, JEE, CUET) and 2. Expert Admission Counselling.
 
 Key Information you must know:
 
@@ -34,7 +34,7 @@ export default function Chatbot() {
   
   // UI me dikhane wale messages
   const [messages, setMessages] = useState([
-    { role: 'model', text: 'Namaste! 👋 Main EduFill ka AI Assistant hu. Form filling ya documents se juda koi sawal hai toh poochein!' }
+    { role: 'model', text: 'Namaste! 👋 Main Edufills ka AI Assistant hu. Form filling ya documents se juda koi sawal hai toh poochein!' }
   ]);
   
   // API ko bhejne wali internal history

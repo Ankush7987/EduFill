@@ -76,7 +76,7 @@ export default function StudentLiveRequest() {
             <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse"></span> Live Feature
           </span>
           <h2 className="text-2xl md:text-3xl font-black tracking-tight mb-2 leading-tight">
-            EduFill <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Live Connect</span>
+            Edufills <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Live Connect</span>
           </h2>
           <p className="text-gray-300 text-sm md:text-base font-medium max-w-sm mx-auto leading-relaxed">
             Get your exam form filled <span className="text-white font-bold">instantly</span> by a verified expert over WhatsApp.

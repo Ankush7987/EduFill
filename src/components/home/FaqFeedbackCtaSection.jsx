@@ -52,7 +52,7 @@ export default function FaqFeedbackCtaSection({ openFAQ, setOpenFAQ, onOpenFeedb
         <div className="relative z-10 w-full">
           <h2 className="text-2xl md:text-3xl font-black mb-3">Ready to Skip the Queue?</h2>
           <p className="text-emerald-50 text-sm sm:text-base font-medium max-w-lg mb-6">
-            Join EduFill and experience the fastest, safest and smartest way to fill your forms.
+            Join Edufills and experience the fastest, safest and smartest way to fill your forms.
           </p>
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
             <button

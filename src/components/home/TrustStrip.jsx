@@ -6,7 +6,7 @@ export default function TrustStrip() {
     <section className="max-w-[1400px] mx-auto px-4 md:px-8 pb-8 sm:pb-10">
       <div className="bg-[#071426] rounded-[1.6rem] sm:rounded-[2rem] p-5 sm:p-7 md:p-8 text-white shadow-2xl">
         <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-center mb-6 sm:mb-8">
-          Why Students & Parents Trust EduFill?
+          Why Students & Parents Trust Edufills?
         </h2>
 
         <div className="grid grid-cols-1 min-[430px]:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-5">

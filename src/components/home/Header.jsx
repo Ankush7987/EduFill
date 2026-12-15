@@ -76,9 +76,9 @@ export default function Header({ currentUser, onOpenFeedback }) {
           >
             <div className="flex items-center justify-between mb-5 pb-4 border-b border-gray-100">
               <Link to="/" onClick={closeMobileMenu} className="flex items-center gap-2.5">
-                <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-9 w-auto" />
+                <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-9 w-auto" />
                 <span className="text-xl font-black text-gray-900">
-                  Edu<span className="text-emerald-600">Fill</span>
+                  Edu<span className="text-emerald-600">fills</span>
                 </span>
               </Link>
               <button
@@ -167,9 +167,9 @@ export default function Header({ currentUser, onOpenFeedback }) {
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-xl border-b border-gray-100 shadow-sm">
         <div className="max-w-[1400px] mx-auto px-3 sm:px-4 md:px-8 py-2.5 sm:py-3 flex justify-between items-center gap-3">
           <Link to="/" className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <img src="/edufill-brand-logo.svg?v=2" alt="EduFill Logo" className="h-9 sm:h-10 w-auto object-contain" />
+            <img src="/edufill-brand-logo.svg?v=2" alt="Edufills Logo" className="h-9 sm:h-10 w-auto object-contain" />
             <span className="text-xl sm:text-2xl font-black tracking-tight text-gray-900">
-              Edu<span className="text-emerald-600">Fill</span>
+              Edu<span className="text-emerald-600">fills</span>
             </span>
           </Link>
 
