@@ -51,6 +51,7 @@ export default function Footer() {
   const quickLinks = [
     { label: 'Blogs', to: '/blogs' },
     { label: 'Latest Exams', to: '/exams' },
+    { label: 'Exam Results', to: '/results' },
     { label: 'Tools', to: '/tools' },
     { label: 'Contact Us', to: '/contact' },
   ];

@@ -205,14 +205,14 @@ const buildTokenWhatsAppMessage = (student = {}) => {
 
   return (
     `Hello *${name}* 👋\n\n` +
-    `Your slot with *EduFill* has been confirmed! ✅\n\n` +
+    `Your slot with *Edufills* has been confirmed! ✅\n\n` +
     `🎟️ *Digital Token:* ${token}\n` +
     `📝 *Exam / Form:* ${exam}\n` +
     `📅 *Date:* ${dateLabel}\n` +
     `⏰ *Slot Timing:* ${slotTime}` +
     `${centerLine}\n\n` +
     `📌 *Note:* Please keep all your required documents ready and report 10 minutes before your slot time.\n\n` +
-    `Thank you for choosing *EduFill* — Fast, Safe & Error-Free Form Filling! 🚀\n` +
+    `Thank you for choosing *Edufills* — Fast, Safe & Error-Free Form Filling! 🚀\n` +
     `🌐 https://edufills.com`
   );
 };
@@ -479,7 +479,7 @@ const resolveStudentVaultDocuments = async (student) => {
 
 const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, loggingIn, error }) => (
   <div className="min-h-screen flex items-center justify-center bg-[#07111F] p-4 relative overflow-hidden selection:bg-emerald-500/30">
-    <SEO title="Agent Login | EduFill Secure Access" url="/agent" noindex={true} />
+    <SEO title="Agent Login | Edufills Secure Access" url="/agent" noindex={true} />
     <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.18),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.16),transparent_24%)]"></div>
     <div className="absolute inset-0 opacity-[0.08] bg-[linear-gradient(to_right,#ffffff_1px,transparent_1px),linear-gradient(to_bottom,#ffffff_1px,transparent_1px)] bg-[size:40px_40px]"></div>
 
@@ -487,7 +487,7 @@ const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, logging
       <div className="p-8 pb-6 text-center border-b border-white/10 bg-gradient-to-r from-white/5 to-transparent">
         <div className="relative mx-auto mb-5 flex items-center justify-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center shadow-xl border border-emerald-100 overflow-hidden">
-            <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-9 w-auto object-contain" />
+            <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-9 w-auto object-contain" />
           </div>
           <div className="text-left">
             <h2 className="text-2xl font-black text-white tracking-tight leading-none">
@@ -567,7 +567,7 @@ const AgentHeader = ({
     <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
       <div className="flex items-center gap-3 w-full lg:w-auto">
         <div className="w-12 h-12 rounded-2xl bg-white border border-emerald-100 shadow-md flex items-center justify-center overflow-hidden shrink-0">
-          <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-8 w-auto object-contain" />
+          <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-8 w-auto object-contain" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
@@ -2343,7 +2343,7 @@ export default function AgentPanel() {
       alert('Valid 10-digit mobile number nahi mila.');
       return;
     }
-    const text = `Hello *${name || 'Student'}* 👋\n\nReminder from *EduFill*: Your form-filling slot is coming up soon. Please reach by *${reportingTime || 'your slot time'}* with all required documents. Reply YES if coming.`;
+    const text = `Hello *${name || 'Student'}* 👋\n\nReminder from *Edufills*: Your form-filling slot is coming up soon. Please reach by *${reportingTime || 'your slot time'}* with all required documents. Reply YES if coming.`;
     window.open(
       `https://wa.me/91${cleanMobile}?text=${encodeURIComponent(text)}`,
       '_blank',
@@ -3172,7 +3172,7 @@ export default function AgentPanel() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col relative font-sans selection:bg-emerald-500/25">
-      <SEO title="Agent Terminal | EduFill" url="/agent" noindex={true} />
+      <SEO title="Agent Terminal | Edufills" url="/agent" noindex={true} />
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.06),transparent_20%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.06),transparent_22%)]"></div>
 
       {/* --- MODALS --- */}
@@ -3377,17 +3377,17 @@ export default function AgentPanel() {
             <div className="max-w-3xl">
               <div className="flex items-center gap-3 mb-4">
                 <div className="w-14 h-14 rounded-2xl bg-white border border-emerald-100 flex items-center justify-center overflow-hidden shadow-lg shrink-0">
-                  <img src="/edufill-brand-logo.svg?v=2" alt="EduFill" className="h-9 w-auto object-contain" />
+                  <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-9 w-auto object-contain" />
                 </div>
                 <div>
-                  <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-300">EduFill Operations</p>
+                  <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-300">Edufills Operations</p>
                   <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
                     Smart Agent Control Panel
                   </h2>
                 </div>
               </div>
               <p className="text-sm sm:text-base text-slate-200 font-medium leading-relaxed max-w-2xl">
-                Handle bookings, walk-ins, digital tokens, WhatsApp confirmations, documents, payments, and date-wise form records from a single secure workspace built for EduFill agents.
+                Handle bookings, walk-ins, digital tokens, WhatsApp confirmations, documents, payments, and date-wise form records from a single secure workspace built for Edufills agents.
               </p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">

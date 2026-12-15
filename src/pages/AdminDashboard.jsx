@@ -272,7 +272,7 @@ export default function AdminDashboard() {
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = "EduFill_12th_Sample_Format.csv";
+    link.download = "Edufills_12th_Sample_Format.csv";
     link.click();
   };
 
@@ -413,14 +413,14 @@ export default function AdminDashboard() {
     return (
       <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4 font-sans">
         
-        <SEO title="Admin Login | EduFill Secure Access" url="/admin-secret-panel" noindex={true} />
+        <SEO title="Admin Login | Edufills Secure Access" url="/admin-secret-panel" noindex={true} />
         
         <div className="bg-white p-8 rounded-3xl shadow-2xl w-full max-w-md animate-in zoom-in-95 duration-300">
           <div className="w-20 h-20 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-6">
             <Lock size={40} />
           </div>
           <h2 className="text-3xl font-black text-center text-gray-900 mb-2">Restricted Area</h2>
-          <p className="text-center text-gray-500 font-medium mb-8">Please enter the master password to access EduFill Control Room.</p>
+          <p className="text-center text-gray-500 font-medium mb-8">Please enter the master password to access Edufills Control Room.</p>
           
           <form onSubmit={handleLogin} className="space-y-5">
             <div>
@@ -450,7 +450,7 @@ export default function AdminDashboard() {
   return (
     <div className="min-h-screen bg-gray-50 p-6 md:p-10 font-sans relative">
       
-      <SEO title="EduFill Admin Control Room" url="/admin-secret-panel" noindex={true} />
+      <SEO title="Edufills Admin Control Room" url="/admin-secret-panel" noindex={true} />
 
       <div className="max-w-7xl mx-auto space-y-6">
         
@@ -459,7 +459,7 @@ export default function AdminDashboard() {
           <div>
             <h1 className="text-3xl font-black text-gray-900 flex items-center gap-3">
               <Database className="text-blue-600" size={32} />
-              EduFill Control Room
+              Edufills Control Room
             </h1>
           </div>
           <div className="flex items-center gap-3 flex-wrap">

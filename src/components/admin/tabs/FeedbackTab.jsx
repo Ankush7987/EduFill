@@ -299,7 +299,7 @@ export default function FeedbackTab() {
               <MessageSquare size={13} />
               Feedback Management
             </div>
-            <h2 className="text-2xl font-black text-gray-950">EduFill Feedback Center</h2>
+            <h2 className="text-2xl font-black text-gray-950">Edufills Feedback Center</h2>
             <p className="mt-1 text-sm font-semibold text-gray-500">
               Bug reports, feature ideas aur app reviews yahin se manage karo.
             </p>

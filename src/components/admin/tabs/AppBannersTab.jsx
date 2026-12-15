@@ -186,7 +186,7 @@ export default function AppBannersTab() {
       }
 
       const payload = {
-        title: title.trim() || 'EduFill App Banner',
+        title: title.trim() || 'Edufills App Banner',
         imageUrl,
         actionType,
         actionTarget: actionType === 'none' ? '' : actionTarget.trim(),
@@ -312,7 +312,7 @@ export default function AppBannersTab() {
               </span>
             </div>
             <p className="text-sm text-gray-500 font-medium mt-0.5">
-              Yahan se publish kiye gaye banners seedhe EduFill mobile app ke Home Slider me live update hote hain.
+              Yahan se publish kiye gaye banners seedhe Edufills mobile app ke Home Slider me live update hote hain.
             </p>
           </div>
         </div>
@@ -615,7 +615,7 @@ export default function AppBannersTab() {
               <ImageIcon size={42} className="mx-auto text-gray-300 mb-3" />
               <h3 className="text-base font-black text-gray-700">Abhi koi banner nahi hai</h3>
               <p className="text-sm text-gray-400 mt-1 max-w-sm mx-auto">
-                Left panel se apna pehla 1080×470 px banner upload karein — wo turant EduFill mobile app par dikhne lagega.
+                Left panel se apna pehla 1080×470 px banner upload karein — wo turant Edufills mobile app par dikhne lagega.
               </p>
             </div>
           ) : (

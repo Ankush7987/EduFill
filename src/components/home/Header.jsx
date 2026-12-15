@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
+  Award,
   BookOpen,
   Calendar,
   Camera,
@@ -62,6 +63,7 @@ export default function Header({ currentUser, onOpenFeedback }) {
   const isExpertActive = isActivePath('/live-connect');
   const isVaultActive = isActivePath('/vault');
   const isExamsActive = isActivePath('/exams') || isActivePath('/exam');
+  const isResultsActive = isActivePath('/results') || isActivePath('/result');
 
   return (
     <>
@@ -101,6 +103,7 @@ export default function Header({ currentUser, onOpenFeedback }) {
               <MobileNavLink to="/" active={isActivePath('/', true)} onClick={closeMobileMenu} icon={<Home size={18} />} label="Home" />
               <MobileNavLink to="/live-connect" active={isExpertActive} onClick={closeMobileMenu} icon={<Headphones size={18} />} label="Live Form Expert" />
               <MobileNavLink to="/exams" active={isExamsActive} onClick={closeMobileMenu} icon={<Sparkles size={18} />} label="Latest Exams & Jobs" />
+              <MobileNavLink to="/results" active={isResultsActive} onClick={closeMobileMenu} icon={<Award size={18} />} label="Latest Exam Results" />
               <MobileNavLink to="/college-predictor" active={isActivePath('/college-predictor')} onClick={closeMobileMenu} icon={<GraduationCap size={18} />} label="College Predictor" />
               <MobileNavLink to="/mock-test" active={isActivePath('/mock-test')} onClick={closeMobileMenu} icon={<ClipboardCheck size={18} />} label="Live PYQ Mock Tests" />
               <MobileNavLink to="/book-slot" active={isActivePath('/book-slot')} onClick={closeMobileMenu} icon={<Calendar size={18} />} label="Book Your Slot" />
@@ -179,6 +182,14 @@ export default function Header({ currentUser, onOpenFeedback }) {
               icon={<Sparkles size={16} />}
               label="Latest Exams"
               badge="New"
+            />
+
+            <ActiveNavLink
+              to="/results"
+              active={isResultsActive}
+              icon={<Award size={16} />}
+              label="Results"
+              badge="Live"
             />
 
             {/* 🚀 ADDED: Offline Camp Link for Desktop Nav */}

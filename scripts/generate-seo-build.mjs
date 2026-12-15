@@ -22,6 +22,18 @@ const STATIC_ROUTES = [
     image: `${SITE_URL}/seo-banner.jpg`,
   },
   {
+    route: '/results',
+    title: 'Latest Exam Results 2026 — Board, Entrance & Sarkari Links | Edufills',
+    description:
+      'Check declared and expected Board, NEET, JEE, CUET, SSC, Railway, Sarkari and University exam results with verified official links and step-by-step guides.',
+    keywords:
+      'exam results 2026, CBSE result, NTA result, sarkari result links, board result, university result, Edufills',
+    h1: 'Latest Exam Results & Direct Official Portal Links',
+    summary:
+      'Find official result links, server status notices, required credentials, and step-by-step instructions on Edufills.',
+    image: `${SITE_URL}/seo-banner.jpg`,
+  },
+  {
     route: '/blogs',
     title: 'EduFill Blog | Latest Exam Updates, Results & Preparation Tips 2026',
     description:

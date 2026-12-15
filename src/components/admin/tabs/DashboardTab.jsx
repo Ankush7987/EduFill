@@ -10,7 +10,7 @@ export default function DashboardTab({
   dateFilter, setDateFilter, agentFilter, setAgentFilter, allAgentsList, clearFilters, exportToExcel,
   pendingCount, completedCount, totalPaidAmount, setIsWalkInModalOpen, setSelectedStudent,
   setDocsModalOpen, setUploadTarget, setIsUploadModalOpen, markAsCompleted, deleteBooking,
-  openPaymentModal, togglePhotoDeliveryStatus, toggleConfirmationStatus
+  openPaymentModal, openFormDetailsModal, togglePhotoDeliveryStatus, toggleConfirmationStatus
 }) {
   
   // --- STATE FOR VIEW ALL INFINITE SCROLL ---
@@ -126,10 +126,15 @@ export default function DashboardTab({
           <p className="text-[9px] font-black text-amber-600 mt-1 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded w-max uppercase tracking-wider">Report: {booking.reportingTime || '11:20 AM'}</p>
         </td>
         <td className="p-4 align-top border-b border-gray-50">
-          <p className="font-black text-indigo-600 text-xs mb-2 bg-indigo-50 w-max px-2 py-0.5 rounded border border-indigo-100">{booking.tokenNumber}</p>
+          <p className="font-black text-indigo-600 text-xs mb-2 bg-indigo-50 w-max px-2 py-0.5 rounded border border-indigo-100">{booking.applicationNumber || booking.tokenNumber || booking.id?.slice(0, 8)}</p>
           <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider w-max block mb-2 shadow-sm border ${booking.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : booking.status === 'Arrived' ? 'bg-cyan-50 text-cyan-700 border-cyan-200' : booking.status === 'Absent' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
             {booking.status || 'Pending'}
           </span>
+          {booking.officialRemarks && (
+            <p className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded mb-1.5 max-w-[170px] truncate" title={booking.officialRemarks}>
+              Note: {booking.officialRemarks}
+            </p>
+          )}
           {booking.paymentStatus === 'Paid' ? (
             <button onClick={() => openPaymentModal(booking)} className="text-[10px] font-black text-emerald-700 flex items-center gap-1 hover:bg-emerald-100 transition-colors bg-emerald-50 px-2 py-1 rounded border border-emerald-200 shadow-sm w-max">
               Paid ₹{booking.paymentAmount} <Edit size={10}/>
@@ -151,6 +156,11 @@ export default function DashboardTab({
               </button>
             )}
             
+            {typeof openFormDetailsModal === 'function' && (
+              <button onClick={() => openFormDetailsModal(booking)} className="p-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg transition-all shadow-sm border border-indigo-200 hover:shadow-md" title="Ref ID, Status & Remarks">
+                <Edit size={14}/>
+              </button>
+            )}
             <a href={`https://wa.me/91${booking.mobile}?text=Hello ${booking.fullName}...`} target="_blank" rel="noreferrer" className="p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-lg transition-all shadow-sm border border-emerald-200 hover:shadow-md" title="WhatsApp">
               <MessageCircle size={14}/>
             </a>
@@ -491,7 +501,7 @@ export default function DashboardTab({
                   <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 z-10 shrink-0 shadow-sm group-hover:scale-110 transition-transform"><UserCircle size={18}/></div>
                   <div>
                     <p className="text-sm font-black text-gray-900">New lead captured</p>
-                    <p className="text-[11px] text-gray-500 font-bold mt-0.5">From EduFill Platform</p>
+                    <p className="text-[11px] text-gray-500 font-bold mt-0.5">From Edufills Platform</p>
                   </div>
                 </div>
                 <span className="text-[10px] font-black text-gray-400 whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md border border-gray-100">JUST NOW</span>

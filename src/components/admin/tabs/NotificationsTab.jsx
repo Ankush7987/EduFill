@@ -420,7 +420,7 @@ export default function NotificationsTab() {
                   <p className="text-xs font-black text-gray-900 truncate">
                     {title.trim() || 'NEET UG 2026 Form Alert'}
                   </p>
-                  <span className="text-[10px] font-semibold text-gray-400">EduFill</span>
+                  <span className="text-[10px] font-semibold text-gray-400">Edufills</span>
                 </div>
                 <p className="text-xs text-gray-600 font-medium mt-0.5 line-clamp-2">
                   {body.trim() ||

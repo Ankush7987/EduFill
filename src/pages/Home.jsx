@@ -17,6 +17,7 @@ import ProductCardsSection from '../components/home/ProductCardsSection';
 import TrustStrip from '../components/home/TrustStrip';
 import HowItWorksSection from '../components/home/HowItWorksSection';
 import ExamSlotSection from '../components/home/ExamSlotSection';
+import LatestResultsSection from '../components/home/LatestResultsSection';
 import StatsSection from '../components/home/StatsSection';
 import FaqFeedbackCtaSection from '../components/home/FaqFeedbackCtaSection';
 
@@ -347,6 +348,7 @@ export default function HomePage() {
         <TrustStrip />
         <HowItWorksSection />
         <ExamSlotSection exams={finalExamsData} onOpenExamPage={handleOpenExamPage} />
+        <LatestResultsSection />
         <CounsellingPlansSection onOpenCounselling={() => setIsCounsellingModalOpen(true)} />
         <StatsSection />
         <FaqFeedbackCtaSection

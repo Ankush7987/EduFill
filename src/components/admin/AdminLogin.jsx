@@ -7,7 +7,7 @@ const AdminLogin = ({ password, setPassword, error, handleLogin }) => {
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4 text-white font-bold text-2xl shadow-lg shadow-emerald-500/30">EF</div>
           <h2 className="text-3xl font-extrabold text-white">Admin Access</h2>
-          <p className="text-blue-200 text-sm mt-2">EduFill Secure Dashboard</p>
+          <p className="text-blue-200 text-sm mt-2">Edufills Secure Dashboard</p>
         </div>
         <form onSubmit={handleLogin} className="space-y-6">
           <div>

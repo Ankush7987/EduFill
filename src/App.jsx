@@ -30,6 +30,7 @@ const BookSlot = lazy(() => import('./pages/BookSlot'));
 const AdminPanel = lazy(() => import('./components/Admin'));
 const AgentPanel = lazy(() => import('./pages/AgentPanel'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const ExamResultsAdmin = lazy(() => import('./pages/ExamResultsAdmin'));
 
 const LiveTestPage = lazy(() => import('./pages/LiveTestPage'));
 const CollegePredictor = lazy(() => import('./components/CollegePredictor'));
@@ -39,6 +40,8 @@ const BlogPost = lazy(() => import('./pages/BlogPost'));
 const ExamsPage = lazy(() => import('./pages/Exams'));
 const AddExamAlert = lazy(() => import('./pages/AddExamAlert'));
 const ExamDetails = lazy(() => import('./pages/ExamDetails'));
+const ResultsPage = lazy(() => import('./pages/Results'));
+const ResultDetails = lazy(() => import('./pages/ResultDetails'));
 
 const Tools = lazy(() => import('./pages/Tools'));
 const PhotoDateTool = lazy(() => import('./pages/PhotoDateTool'));
@@ -210,6 +213,9 @@ const AppRoutes = () => {
             <Route path="/offline-camp" element={<OfflineCamp />} />
 
             <Route path="/admin" element={<AdminPanel />} />
+            <Route path="/admin/results" element={<ExamResultsAdmin mode="list" />} />
+            <Route path="/admin/results/new" element={<ExamResultsAdmin mode="new" />} />
+            <Route path="/admin/results/:id/edit" element={<ExamResultsAdmin mode="edit" />} />
             <Route path="/agent" element={<AgentPanel />} />
             <Route path="/admin-secret-panel" element={<AdminDashboard />} />
             <Route path="/admin/marketing/write-blog" element={<WriteBlog />} />
@@ -229,6 +235,9 @@ const AppRoutes = () => {
             <Route path="/exams" element={<ExamsPage />} />
             <Route path="/admin/add-exam" element={<AddExamAlert />} />
             <Route path="/exam/:slug" element={<ExamDetails />} />
+            <Route path="/results" element={<ResultsPage />} />
+            <Route path="/results/:idOrSlug" element={<ResultDetails />} />
+            <Route path="/result/:idOrSlug" element={<ResultDetails />} />
 
             <Route path="/tools" element={<Tools />} />
             <Route path="/tools/photo-date" element={<PhotoDateTool />} />

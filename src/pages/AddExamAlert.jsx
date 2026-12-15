@@ -126,9 +126,9 @@ function autoSEO(form, rows) {
   const slug = slugify(title);
 
   return {
-    seoTitle: (title ? `${title}${total ? ` for ${total}` : ''} | EduFill` : '').slice(0, 70),
+    seoTitle: (title ? `${title}${total ? ` for ${total}` : ''} | Edufills` : '').slice(0, 70),
     metaDescription: (title ? `${title} notification details. Check dates, application fee, age limit, vacancies, eligibility and apply online${last ? ` before ${last}` : ''}.` : '').slice(0, 160),
-    keywords: [title, `${form.department} recruitment`, `${form.department} vacancy`, `${title} apply online`, `${title} notification`, `${title} eligibility`, 'EduFill'].filter(Boolean).join(', '),
+    keywords: [title, `${form.department} recruitment`, `${form.department} vacancy`, `${title} apply online`, `${title} notification`, `${title} eligibility`, 'Edufills'].filter(Boolean).join(', '),
     slug,
     canonicalUrl: slug ? `${SITE_URL}/exam/${slug}` : '',
   };
@@ -231,7 +231,7 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
       <div className="w-full max-w-md rounded-[2rem] bg-white p-7 shadow-2xl border border-white/10">
         <div className="mx-auto mb-5 h-16 w-16 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100"><LockKeyhole size={34} /></div>
         <div className="text-center mb-6">
-          <h1 className="text-2xl font-black text-gray-950">EduFill Exam Admin</h1>
+          <h1 className="text-2xl font-black text-gray-950">Edufills Exam Admin</h1>
           <p className="mt-2 text-sm font-semibold text-gray-500">Admin password enter karo to exam alert dashboard access milega.</p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
@@ -556,7 +556,7 @@ export default function AddExamAlert() {
   if (!adminToken) {
     return (
       <>
-        <Helmet><title>Exam Admin Login | EduFill</title><meta name="robots" content="noindex, nofollow, noarchive, nosnippet" /><meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" /></Helmet>
+        <Helmet><title>Exam Admin Login | Edufills</title><meta name="robots" content="noindex, nofollow, noarchive, nosnippet" /><meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" /></Helmet>
         <AdminLoginScreen password={adminPassword} setPassword={setAdminPassword} loading={adminLoginLoading} error={adminLoginError} onSubmit={handleAdminLogin} />
       </>
     );
@@ -564,13 +564,13 @@ export default function AddExamAlert() {
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] px-4 py-6 font-sans sm:px-6 lg:px-8">
-      <Helmet><title>Exam Alerts Admin | EduFill</title><meta name="robots" content="noindex, nofollow, noarchive, nosnippet" /><meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" /></Helmet>
+      <Helmet><title>Exam Alerts Admin | Edufills</title><meta name="robots" content="noindex, nofollow, noarchive, nosnippet" /><meta name="googlebot" content="noindex, nofollow, noarchive, nosnippet" /></Helmet>
 
       <div className="mx-auto max-w-7xl space-y-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-emerald-700">
-              <Sparkles size={14} /> EduFill Admin
+              <Sparkles size={14} /> Edufills Admin
             </div>
             <h1 className="text-2xl font-black text-gray-900 md:text-3xl">Exam Alerts Dashboard</h1>
             <p className="mt-1 text-sm font-medium text-gray-500">SEO ready exam pages create karo jo Google me rank kar sake.</p>
@@ -612,7 +612,7 @@ export default function AddExamAlert() {
                     <div className="rounded-xl bg-white p-3 text-emerald-600"><Wand2 size={22} /></div>
                     <div>
                       <h4 className="text-sm font-black text-emerald-900">Fast Exam Import</h4>
-                      <p className="mt-1 text-xs font-bold leading-relaxed text-emerald-700">AI ko official notification details do aur bolo ki EduFill JSON format me output de. JSON file upload karte hi title, dates, fee, age, vacancies, qualification, links aur SEO fields auto-fill ho jayenge.</p>
+                      <p className="mt-1 text-xs font-bold leading-relaxed text-emerald-700">AI ko official notification details do aur bolo ki Edufills JSON format me output de. JSON file upload karte hi title, dates, fee, age, vacancies, qualification, links aur SEO fields auto-fill ho jayenge.</p>
                     </div>
                   </div>
                   <div className="mt-4 flex flex-col gap-3 sm:flex-row">

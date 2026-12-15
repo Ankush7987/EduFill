@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
+import { Award, LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
 import imageCompression from 'browser-image-compression';
 import { jsPDF } from 'jspdf';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
@@ -13,10 +13,12 @@ import { db, auth } from '../firebase';
 import AdminLogin from './admin/AdminLogin';
 import PaymentModal from './admin/PaymentModal';
 import WalkInModal from './admin/WalkInModal';
+import FormDetailsSyncModal from './admin/FormDetailsSyncModal';
 import DocumentUploader from '../components/DocumentUploader';
 
 // 🌟 ALL TAB COMPONENTS 🌟
 import DashboardTab from './admin/tabs/DashboardTab';
+import ExamResultsTab from './admin/tabs/ExamResultsTab';
 import TeamTab from './admin/tabs/TeamTab';
 import MissingTab from './admin/tabs/MissingTab';
 import CampTab from './admin/tabs/CampTab';
@@ -105,6 +107,7 @@ export default function AdminPanel() {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentData, setPaymentData] = useState({ id: '', colName: '', amount: '', method: 'Online' });
   const [savingPayment, setSavingPayment] = useState(false);
+  const [formDetailsBooking, setFormDetailsBooking] = useState(null);
 
   const [docsModalOpen, setDocsModalOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null); 
@@ -464,7 +467,7 @@ export default function AdminPanel() {
     const url = URL.createObjectURL(blob);
     
     link.setAttribute("href", url);
-    link.setAttribute("download", `EduFill_Leads_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`);
+    link.setAttribute("download", `Edufills_Leads_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -569,7 +572,7 @@ export default function AdminPanel() {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-4 relative overflow-hidden">
         
-        <SEO title="Admin Vault | EduFill Secure Access" url="/admin" noindex={true} />
+        <SEO title="Admin Vault | Edufills Secure Access" url="/admin" noindex={true} />
 
         <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] bg-emerald-500/10 blur-[100px] rounded-full pointer-events-none"></div>
         <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] bg-blue-500/10 blur-[100px] rounded-full pointer-events-none"></div>
@@ -630,7 +633,7 @@ export default function AdminPanel() {
   return (
     <div className="h-screen bg-[#F1F5F9] flex flex-col md:flex-row overflow-hidden font-sans">
       
-      <SEO title="Admin Vault Dashboard | EduFill Secure Access" url="/admin" noindex={true} />
+      <SEO title="Admin Vault Dashboard | Edufills Secure Access" url="/admin" noindex={true} />
 
       {/* MOBILE HEADER */}
       <div className="md:hidden bg-gray-900 text-white p-4 flex justify-between items-center shadow-lg z-30 flex-shrink-0">
@@ -646,6 +649,7 @@ export default function AdminPanel() {
       {/* ALL MODALS */}
       <PaymentModal isOpen={isPaymentModalOpen} onClose={() => setIsPaymentModalOpen(false)} paymentData={paymentData} setPaymentData={setPaymentData} submitPayment={submitPayment} savingPayment={savingPayment} />
       <WalkInModal isOpen={isWalkInModalOpen} onClose={() => setIsWalkInModalOpen(false)} walkInForm={walkInForm} handleWalkInChange={handleWalkInChange} submitWalkIn={submitWalkIn} savingWalkIn={savingWalkIn} approvedInstitutes={approvedInstitutesList} />
+      <FormDetailsSyncModal booking={formDetailsBooking} onClose={() => setFormDetailsBooking(null)} />
 
       {/* EMPLOYEE CREATION MODAL */}
       {isEmployeeModalOpen && (
@@ -795,7 +799,7 @@ export default function AdminPanel() {
               <span className="font-black text-white text-xl">EF</span>
             </div>
             <div>
-              <h2 className="text-xl font-black tracking-tight">Admin Vault</h2>
+              <h2 className="text-xl font-black tracking-tight">Edufills Admin</h2>
               <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest mt-0.5">Control Center</p>
             </div>
           </div>
@@ -843,6 +847,10 @@ export default function AdminPanel() {
 
             <button onClick={() => { setActiveTab('mockTests'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'mockTests' ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20 shadow-[inset_4px_0_0_0_#A855F7]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
               <BookOpen size={20}/> Live Mock Engine
+            </button>
+
+            <button onClick={() => { setActiveTab('examResults'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'examResults' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[inset_4px_0_0_0_#10B981]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
+              <Award size={20}/> Exam Results
             </button>
 
             <button onClick={() => { setActiveTab('registeredUsers'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'registeredUsers' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 shadow-[inset_4px_0_0_0_#3B82F6]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
@@ -929,10 +937,12 @@ export default function AdminPanel() {
               pendingCount={pendingCount} completedCount={completedCount} totalPaidAmount={totalPaidAmount} 
               setIsWalkInModalOpen={setIsWalkInModalOpen} setSelectedStudent={setSelectedStudent} 
               setDocsModalOpen={setDocsModalOpen} setUploadTarget={setUploadTarget} setIsUploadModalOpen={setIsUploadModalOpen} 
-              markAsCompleted={markAsCompleted} deleteBooking={deleteBooking} openPaymentModal={openPaymentModal} 
+              markAsCompleted={markAsCompleted} deleteBooking={deleteBooking} openPaymentModal={openPaymentModal} openFormDetailsModal={(booking) => setFormDetailsBooking(booking)}
               togglePhotoDeliveryStatus={togglePhotoDeliveryStatus} toggleConfirmationStatus={toggleConfirmationStatus} formatTime={formatTime}
             />
           )}
+
+          {activeTab === 'examResults' && <ExamResultsTab />}
 
           {activeTab === 'appBanners' && <AppBannersTab />}
 
