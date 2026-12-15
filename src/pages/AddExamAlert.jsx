@@ -18,7 +18,7 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
-  Timer,
+  Star,
   Trash2,
   UploadCloud,
   Wand2,
@@ -28,13 +28,24 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { formatApiError, getApiBaseUrl } from '../utils/apiBase';
 import AutoNotificationCard from '../components/admin/AutoNotificationCard';
+import {
+  DISPLAY_STATUSES,
+  EXAM_CATEGORIES,
+  extractHttpsHost,
+  extractShortFeeRange,
+  getDisplayStatus,
+  getPrimaryCategory,
+  getStatusBadgeMeta,
+  parseKVField,
+  parseListField,
+  slugify,
+} from '../utils/examFormatters';
 
 const API_BASE = getApiBaseUrl();
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 const ADMIN_SESSION_KEY = 'edufill_exam_admin_token';
 const MAX_IMPORT_FILE_SIZE = 300 * 1024;
 
-const PRIMARY_CATEGORIES = ['Entrance', 'Sarkari', 'Board', 'University', 'State'];
 const EXTRA_WEBSITE_TAGS = [
   'Government',
   'Banking',
@@ -48,42 +59,51 @@ const EXTRA_WEBSITE_TAGS = [
   'Medical',
 ];
 
-const EXAM_STAGE_STATUSES = ['Open', 'Closing Soon', 'Upcoming', 'Admit Card', 'Closed'];
-
-const STAGE_BADGE_MAP = {
-  Open: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'Closing Soon': 'bg-amber-50 text-amber-800 border-amber-200',
-  Upcoming: 'bg-blue-50 text-blue-700 border-blue-200',
-  'Admit Card': 'bg-purple-50 text-purple-700 border-purple-200',
-  Closed: 'bg-gray-100 text-gray-600 border-gray-200',
-};
+const DOCUMENT_PRESETS = [
+  '10th Marksheet',
+  '12th Marksheet',
+  'Passport Photo & Signature',
+  'Aadhaar Card / Valid ID',
+  'Category / Caste Certificate',
+  'EWS / Income Certificate',
+  'PwD Certificate',
+  'Domicile Certificate',
+  'Graduation Marksheet',
+];
 
 const EXAM_IMPORT_TEMPLATE = {
-  title: 'UP Cooperative Bank Various Post Recruitment 2026',
-  conductingBody: 'UPCISB',
-  department: 'UP Cooperative Institution Service Board',
-  category: 'Sarkari',
-  stageStatus: 'Open',
-  shortDescription: 'UP Cooperative Bank has released notification for various posts.',
-  notificationNumber: '01/2026',
-  notificationDate: '2026-05-18',
-  applicationStartDate: '2026-05-20',
-  lastDateToApply: '2026-06-20',
-  feeLastDate: '2026-06-20',
-  correctionWindow: '22 Jun – 24 Jun 2026',
-  examDate: 'As per schedule',
-  admitCardDate: 'Before exam',
-  paymentMode: 'Debit Card / Credit Card / Net Banking / UPI',
-  feeRows: [{ label: 'General / OBC / EWS', value: '₹500' }, { label: 'SC / ST / PwD', value: '₹250' }],
-  ageRows: [{ label: 'Minimum Age', value: '21 Years' }, { label: 'Maximum Age', value: '40 Years' }],
-  vacancyRows: [{ label: 'Total Posts', value: '2085' }],
-  qualificationRows: ['Bachelor Degree required.'],
-  selectionProcess: 'Written Exam + Document Verification',
-  howRows: ['Open the official link and apply.'],
-  instructionRows: ['Check details carefully.'],
-  officialUrl: 'https://example.gov.in/apply',
-  notificationLink: 'https://example.gov.in/notification.pdf',
-  syllabusLink: '',
+  title: 'NEET UG 2027 Medical Entrance Exam',
+  conductingBody: 'NTA',
+  category: 'Entrance',
+  displayStatus: 'Open',
+  description: 'National Eligibility cum Entrance Test (NEET UG) for MBBS, BDS, and AYUSH admissions.',
+  notificationNumber: 'NTA/NEET/2027/01',
+  notificationDate: '2027-02-01',
+  applicationStartDate: '2027-02-05',
+  lastDate: '2027-03-07',
+  feeLastDate: '2027-03-07',
+  correctionWindow: '10 Mar – 12 Mar 2027',
+  admitCardDate: '25 Apr 2027',
+  examDate: '02 May 2027',
+  importantDates: [{ label: 'Result Declaration', date: '14 Jun 2027' }],
+  qualification: 'Class 12th Passed / Appearing with Physics, Chemistry, Biology/Biotechnology & English',
+  minMarksOrStream: '50% aggregate in PCB (40% for SC/ST/OBC)',
+  ageLimit: 'Minimum 17 years as on 31 Dec 2027 (No upper age limit)',
+  ageRelaxation: 'Category relaxation applicable as per NMC / NTA norms',
+  feeBreakdown: [
+    { label: 'General', amount: '₹1,700' },
+    { label: 'General-EWS / OBC-NCL', amount: '₹1,600' },
+    { label: 'SC / ST / PwBD / Third Gender', amount: '₹1,000' },
+  ],
+  paymentMode: 'UPI, Debit/Credit Card, Net Banking',
+  vacancy: '1,08,000+ MBBS & BDS Seats',
+  selectionProcess: ['Online Application & Document Upload', 'Offline Pen-Paper OMR Exam', 'All India Rank & Counselling'],
+  examPattern: ['Total Questions: 180 Compulsory MCQs', 'Duration: 3 Hours', 'Marking: +4 Correct, -1 Negative'],
+  syllabusHighlights: ['NCERT Class 11 & 12 Physics', 'Chemistry (Organic, Inorganic, Physical)', 'Biology (Botany & Zoology)'],
+  documentsRequired: ['10th Marksheet', '12th Marksheet', 'Passport Photo & Signature', 'Aadhaar Card / Valid ID'],
+  keyInstructions: ['Verify Aadhaar & photo background guidelines before final submit.'],
+  officialUrl: 'https://exams.nta.ac.in/NEET',
+  isFeatured: true,
   isPublished: true,
 };
 
@@ -91,60 +111,51 @@ const initForm = {
   title: '',
   slug: '',
   conductingBody: '',
-  department: '',
-  primaryCategory: 'Sarkari',
+  primaryCategory: 'Entrance',
   extraTags: [],
-  stageStatus: 'Open',
-  shortDescription: '',
+  displayStatus: 'Open',
+  description: '',
   notificationNumber: '',
   notificationDate: '',
   applicationStartDate: '',
-  lastDateToApply: '',
+  lastDate: '',
   feeLastDate: '',
   correctionWindow: '',
   admitCardDate: '',
   examDate: '',
-  paymentMode: 'Online (Debit Card / Credit Card / Net Banking / UPI)',
-  seats: '',
-  selectionProcess: '',
+  qualification: '',
+  minMarksOrStream: '',
+  ageLimit: '',
+  ageRelaxation: '',
+  fees: '',
+  paymentMode: 'UPI, Debit/Credit Card, Net Banking',
+  vacancy: '',
   officialUrl: '',
-  applyOnlineLink: '',
   notificationLink: '',
   syllabusLink: '',
-  officialWebsite: '',
   seoTitle: '',
   metaDescription: '',
   keywords: '',
   ogImage: '',
   canonicalUrl: '',
   robots: 'index, follow',
+  isFeatured: false,
   isPublished: false,
 };
 
-const createDefaultRows = () => ({
-  feeRows: [
-    { label: 'General / OBC / EWS', value: '' },
-    { label: 'SC / ST / PwD', value: '' },
-    { label: 'Female', value: '' },
+const createDefaultBuilders = () => ({
+  importantDates: [],
+  feeBreakdown: [
+    { label: 'General / EWS', amount: '' },
+    { label: 'OBC', amount: '' },
+    { label: 'SC / ST / PwD', amount: '' },
   ],
-  ageRows: [
-    { label: 'Minimum Age', value: '' },
-    { label: 'Maximum Age', value: '' },
-    { label: 'Age Relaxation', value: 'As per official government rules' },
-  ],
-  vacancyRows: [{ label: 'Total Posts / Seats', value: '' }],
-  qualificationRows: [''],
-  howRows: ['Candidate should read the official notification carefully before applying online.'],
-  instructionRows: ['Before final submit, verify every uploaded document and personal detail carefully.'],
+  selectionProcess: ['Written Exam / CBT', 'Document Verification'],
+  examPattern: [''],
+  syllabusHighlights: [''],
+  documentsRequired: ['10th Marksheet', 'Passport Photo & Signature', 'Aadhaar Card / Valid ID'],
+  keyInstructions: ['Read the official notification carefully and preview your form before final submission.'],
 });
-
-const slugify = (value = '') =>
-  String(value)
-    .toLowerCase()
-    .trim()
-    .replace(/&/g, 'and')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)+/g, '');
 
 const sanitizeText = (value, maxLength = 1000) =>
   String(value || '')
@@ -153,61 +164,10 @@ const sanitizeText = (value, maxLength = 1000) =>
     .trim()
     .slice(0, maxLength);
 
-const splitRows = (value) =>
-  !value
-    ? []
-    : String(value)
-        .split(/\n|\||;/)
-        .map((item) => item.trim())
-        .filter(Boolean);
-
-const parseKV = (value, fallback) =>
-  splitRows(value).map((row) => {
-    const parts = row.split(/:|-/);
-    return parts.length > 1
-      ? { label: parts.shift().trim() || fallback, value: parts.join('-').trim() || row }
-      : { label: fallback, value: row };
-  });
-
-const serializeKV = (rows, fallback) =>
-  rows
-    .map((row) => ({
-      label: sanitizeText(row.label, 120),
-      value: sanitizeText(row.value, 500),
-    }))
-    .filter((row) => row.label || row.value)
-    .map((row) => `${row.label || fallback}: ${row.value || 'Not specified'}`)
-    .join(' | ');
-
-const serializeList = (rows) =>
-  rows.map((row) => sanitizeText(row, 700)).filter(Boolean).join(' | ');
-
-const toDate = (value) => {
+const toDateInput = (value) => {
   if (!value) return '';
   const date = new Date(value);
   return !Number.isNaN(date.getTime()) ? date.toISOString().split('T')[0] : '';
-};
-
-const parseCategories = (value) => {
-  const list = Array.isArray(value)
-    ? value
-    : String(value || '')
-        .split(',')
-        .map((i) => i.trim())
-        .filter(Boolean);
-  const primary =
-    list.find((c) => PRIMARY_CATEGORIES.includes(c)) ||
-    (list.some((c) => /entrance/i.test(c))
-      ? 'Entrance'
-      : list.some((c) => /board/i.test(c))
-        ? 'Board'
-        : list.some((c) => /univ/i.test(c))
-          ? 'University'
-          : list.some((c) => /state/i.test(c))
-            ? 'State'
-            : 'Sarkari');
-  const extras = list.filter((c) => EXTRA_WEBSITE_TAGS.includes(c));
-  return { primary, extras };
 };
 
 function validateHttpsUrl(rawUrl = '', required = false) {
@@ -225,53 +185,33 @@ function validateHttpsUrl(rawUrl = '', required = false) {
   }
 }
 
-function extractHttpsHost(rawUrl = '') {
-  try {
-    const parsed = new URL(String(rawUrl || '').trim());
-    if (parsed.protocol !== 'https:') return '';
-    return parsed.hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-}
-
-const normalizeJsonArray = (value, fallback = []) => {
-  if (Array.isArray(value)) {
-    const rows = value.map((item) => sanitizeText(item, 700)).filter(Boolean);
-    return rows.length ? rows : fallback;
-  }
-  if (typeof value === 'string') {
-    const rows = value
-      .split(/\n|\||;/)
-      .map((item) => sanitizeText(item, 700))
-      .filter(Boolean);
-    return rows.length ? rows : fallback;
-  }
-  return fallback;
-};
-
-const normalizeJsonKVRows = (value, fallbackRows = [{ label: '', value: '' }]) => {
-  if (Array.isArray(value)) {
-    const rows = value
-      .map((item) => ({
-        label: sanitizeText(item?.label, 120),
-        value: sanitizeText(item?.value, 500),
-      }))
-      .filter((item) => item.label || item.value);
-    return rows.length ? rows : fallbackRows;
-  }
-  if (typeof value === 'string') {
-    const rows = parseKV(value, 'Info');
-    return rows.length ? rows : fallbackRows;
-  }
-  return fallbackRows;
+const parseCategories = (value) => {
+  const list = Array.isArray(value)
+    ? value
+    : String(value || '')
+        .split(',')
+        .map((i) => i.trim())
+        .filter(Boolean);
+  const primary =
+    list.find((c) => EXAM_CATEGORIES.includes(c)) ||
+    (list.some((c) => /entrance|medical|jee|neet/i.test(c))
+      ? 'Entrance'
+      : list.some((c) => /board/i.test(c))
+        ? 'Board'
+        : list.some((c) => /univ/i.test(c))
+          ? 'University'
+          : list.some((c) => /state/i.test(c))
+            ? 'State'
+            : 'Sarkari');
+  const extras = list.filter((c) => EXTRA_WEBSITE_TAGS.includes(c));
+  return { primary, extras };
 };
 
 const readJsonFile = (file) =>
   new Promise((resolve, reject) => {
-    if (!file) return reject(new Error('Select JSON file.'));
-    if (file.size > MAX_IMPORT_FILE_SIZE) return reject(new Error('File size under 300KB.'));
-    if (!file.name.toLowerCase().endsWith('.json')) return reject(new Error('Only .json file.'));
+    if (!file) return reject(new Error('Select a JSON file.'));
+    if (file.size > MAX_IMPORT_FILE_SIZE) return reject(new Error('File size must be under 300KB.'));
+    if (!file.name.toLowerCase().endsWith('.json')) return reject(new Error('Only .json files allowed.'));
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -301,33 +241,20 @@ function clearAdminToken() {
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
   } catch {}
 }
-function getErrorMessage(error, fallback = 'Something went wrong.') {
-  return formatApiError(error, fallback, API_BASE);
-}
-function isAuthError(error) {
-  return error?.response?.status === 401 || error?.response?.status === 403;
-}
 
-function autoSEO(form, rows) {
+function autoSEO(form) {
   const title = sanitizeText(form.title, 180);
-  const total =
-    form.seats || rows.vacancyRows.find((row) => /total|seat|post/i.test(row.label))?.value || '';
-  const last = form.lastDateToApply ? new Date(form.lastDateToApply).toLocaleDateString('en-GB') : '';
+  const vac = sanitizeText(form.vacancy, 60);
+  const last = form.lastDate ? new Date(form.lastDate).toLocaleDateString('en-GB') : '';
   const slug = slugify(form.slug || title);
 
   return {
-    seoTitle: (title ? `${title}${total ? ` (${total})` : ''} | Edufills` : '').slice(0, 70),
+    seoTitle: (title ? `${title}${vac ? ` (${vac})` : ''} | Edufills` : '').slice(0, 70),
     metaDescription: (title
-      ? `${title} details: check dates, fee, age limit, eligibility & apply online${last ? ` before ${last}` : ''}.`
+      ? `${title} details: important dates, eligibility, fee breakdown, exam pattern & apply online${last ? ` before ${last}` : ''}.`
       : ''
     ).slice(0, 160),
-    keywords: [
-      title,
-      form.conductingBody && `${form.conductingBody} recruitment`,
-      `${title} apply online`,
-      `${title} eligibility`,
-      'Edufills',
-    ]
+    keywords: [title, form.conductingBody, `${title} apply online`, `${title} eligibility`, 'Edufills']
       .filter(Boolean)
       .join(', '),
     slug,
@@ -335,106 +262,6 @@ function autoSEO(form, rows) {
   };
 }
 
-function computeDisplayStage(exam = {}) {
-  if (exam.stageStatus && EXAM_STAGE_STATUSES.includes(exam.stageStatus)) return exam.stageStatus;
-  if (exam.displayStatus && EXAM_STAGE_STATUSES.includes(exam.displayStatus)) return exam.displayStatus;
-  if (exam.status === 'Expired') return 'Closed';
-  if (exam.lastDate) {
-    const expiry = new Date(exam.lastDate);
-    expiry.setHours(23, 59, 59, 999);
-    const diffDays = Math.ceil((expiry.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    if (diffDays < 0) return exam.admitCardDate ? 'Admit Card' : 'Closed';
-    if (diffDays <= 5) return 'Closing Soon';
-  }
-  return 'Open';
-}
-
-const getExpiryTimer = (lastDate, status) => {
-  const isExpired = status === 'Expired' || (lastDate && new Date(lastDate).setHours(23, 59, 59, 999) < Date.now());
-  if (!lastDate || !isExpired) return null;
-  const expiry = new Date(lastDate);
-  expiry.setHours(23, 59, 59, 999);
-  const deleteDate = new Date(expiry.getTime() + 3 * 24 * 60 * 60 * 1000);
-  const diff = deleteDate - Date.now();
-  if (diff <= 0) return 'READY_TO_DELETE';
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  return `${days}d ${hours}h left`;
-};
-
-const normalizeImportedExam = (rawData = {}) => {
-  const data = rawData.form || rawData.exam || rawData;
-  const importedRows = rawData.rows || data.rows || {};
-  const defaultRows = createDefaultRows();
-  const { primary, extras } = parseCategories(data.category);
-
-  const nextForm = {
-    ...initForm,
-    title: sanitizeText(data.title, 180),
-    slug: slugify(data.slug || data.title),
-    conductingBody: sanitizeText(data.conductingBody || data.board || data.department, 140),
-    department: sanitizeText(data.department || data.conductingBody || data.board, 140),
-    primaryCategory: primary,
-    extraTags: extras,
-    stageStatus: EXAM_STAGE_STATUSES.includes(data.stageStatus)
-      ? data.stageStatus
-      : data.status === 'Expired'
-        ? 'Closed'
-        : 'Open',
-    shortDescription: sanitizeText(data.shortDescription || data.overview || data.shortInfo, 2000),
-    notificationNumber: sanitizeText(data.notificationNumber, 120),
-    notificationDate: toDate(data.notificationDate || data.postDate),
-    applicationStartDate: toDate(data.applicationStartDate || data.startDate),
-    lastDateToApply: toDate(data.lastDateToApply || data.lastDate),
-    feeLastDate: toDate(data.feeLastDate || data.payFeeLastDate),
-    correctionWindow: sanitizeText(data.correctionWindow, 200),
-    examDate: sanitizeText(data.examDate, 160),
-    admitCardDate: sanitizeText(data.admitCardDate, 160),
-    paymentMode: sanitizeText(data.paymentMode, 500) || initForm.paymentMode,
-    seats: sanitizeText(data.seats, 200),
-    selectionProcess: sanitizeText(data.selectionProcess || data.examPattern, 4000),
-    officialUrl: sanitizeText(
-      data.officialUrl || data.applyOnlineLink || data.officialLink || data.officialWebsite,
-      1200
-    ),
-    applyOnlineLink: sanitizeText(data.applyOnlineLink, 1200),
-    notificationLink: sanitizeText(data.notificationLink, 1200),
-    syllabusLink: sanitizeText(data.syllabusLink, 1200),
-    officialWebsite: sanitizeText(data.officialWebsite, 1200),
-    seoTitle: sanitizeText(data.seoTitle, 70),
-    metaDescription: sanitizeText(data.metaDescription, 160),
-    keywords: sanitizeText(data.keywords, 800),
-    ogImage: sanitizeText(data.ogImage, 1200),
-    canonicalUrl: sanitizeText(data.canonicalUrl, 1200),
-    robots: data.robots === 'noindex, nofollow' ? 'noindex, nofollow' : 'index, follow',
-    isPublished: data.isPublished === undefined ? false : Boolean(data.isPublished),
-  };
-
-  const nextRows = {
-    feeRows: normalizeJsonKVRows(data.feeRows || importedRows.feeRows || data.applicationFee, defaultRows.feeRows),
-    ageRows: normalizeJsonKVRows(data.ageRows || importedRows.ageRows || data.ageLimit, defaultRows.ageRows),
-    vacancyRows: normalizeJsonKVRows(data.vacancyRows || importedRows.vacancyRows || data.totalVacancies, defaultRows.vacancyRows),
-    qualificationRows: normalizeJsonArray(
-      data.qualificationRows || importedRows.qualificationRows || data.eligibility || data.qualification,
-      defaultRows.qualificationRows
-    ),
-    howRows: normalizeJsonArray(data.howRows || importedRows.howRows || data.howToApply, defaultRows.howRows),
-    instructionRows: normalizeJsonArray(
-      data.instructionRows || importedRows.instructionRows || data.importantInstructions,
-      defaultRows.instructionRows
-    ),
-  };
-
-  const seo = autoSEO(nextForm, nextRows);
-  nextForm.seoTitle = nextForm.seoTitle || seo.seoTitle;
-  nextForm.metaDescription = nextForm.metaDescription || seo.metaDescription;
-  nextForm.keywords = nextForm.keywords || seo.keywords;
-  nextForm.slug = nextForm.slug || seo.slug;
-  nextForm.canonicalUrl = nextForm.canonicalUrl || seo.canonicalUrl;
-  return { nextForm, nextRows };
-};
-
-// Reusable UI Controls
 function Field({ label, name, value, onChange, type = 'text', textarea = false, required = false, placeholder = '', highlight = false }) {
   return (
     <div>
@@ -443,13 +270,13 @@ function Field({ label, name, value, onChange, type = 'text', textarea = false, 
       </label>
       {textarea ? (
         <textarea
-          rows="4"
+          rows="3"
           name={name}
           value={value}
           onChange={onChange}
           required={required}
           placeholder={placeholder}
-          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+          className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
         />
       ) : (
         <input
@@ -459,7 +286,7 @@ function Field({ label, name, value, onChange, type = 'text', textarea = false, 
           onChange={onChange}
           required={required}
           placeholder={placeholder}
-          className={`w-full rounded-xl border px-4 py-3 text-sm font-bold outline-none focus:bg-white focus:ring-4 ${
+          className={`w-full rounded-xl border px-4 py-2.5 text-sm font-bold outline-none focus:bg-white focus:ring-4 ${
             highlight
               ? 'border-red-200 bg-red-50/40 focus:border-red-500 focus:ring-red-500/10'
               : 'border-gray-200 bg-gray-50 focus:border-emerald-500 focus:ring-emerald-500/10'
@@ -487,104 +314,105 @@ function Card({ title, sub, badge, children }) {
   );
 }
 
-function KVRows({ rows, setRows, type, addText, labelPH, valuePH }) {
-  const update = (index, key, value) =>
-    setRows((prev) => ({
-      ...prev,
-      [type]: prev[type].map((row, rIdx) => (rIdx === index ? { ...row, [key]: value } : row)),
-    }));
-  const remove = (index) =>
-    setRows((prev) => {
-      const next = prev[type].filter((_, rIdx) => rIdx !== index);
-      return { ...prev, [type]: next.length ? next : [{ label: '', value: '' }] };
-    });
+function KeyValBuilder({ rows, onChange, labelKey, valueKey, labelPH, valuePH, addLabel }) {
+  const update = (idx, key, val) =>
+    onChange(rows.map((r, i) => (i === idx ? { ...r, [key]: val } : r)));
+  const remove = (idx) => onChange(rows.filter((_, i) => i !== idx));
+  const add = () => onChange([...rows, { [labelKey]: '', [valueKey]: '' }]);
 
   return (
-    <>
-      <div className="space-y-3">
-        {rows.map((row, index) => (
-          <div key={`${type}-${index}`} className="grid grid-cols-1 gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3 md:grid-cols-12">
-            <input
-              value={row.label}
-              onChange={(e) => update(index, 'label', e.target.value)}
-              placeholder={labelPH}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold outline-none md:col-span-5"
-            />
-            <input
-              value={row.value}
-              onChange={(e) => update(index, 'value', e.target.value)}
-              placeholder={valuePH}
-              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold outline-none md:col-span-6"
-            />
-            <button
-              type="button"
-              onClick={() => remove(index)}
-              className="rounded-xl border border-red-100 bg-white p-2 text-red-500 flex items-center justify-center md:col-span-1"
-              aria-label="Remove row"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        ))}
-      </div>
+    <div className="space-y-2.5">
+      {rows.map((row, idx) => (
+        <div key={idx} className="grid grid-cols-1 gap-2 rounded-2xl border border-gray-100 bg-gray-50 p-2.5 md:grid-cols-12">
+          <input
+            value={row[labelKey] || ''}
+            onChange={(e) => update(idx, labelKey, e.target.value)}
+            placeholder={labelPH}
+            className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold outline-none md:col-span-5"
+          />
+          <input
+            value={row[valueKey] || ''}
+            onChange={(e) => update(idx, valueKey, e.target.value)}
+            placeholder={valuePH}
+            className="rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold outline-none md:col-span-6"
+          />
+          <button
+            type="button"
+            onClick={() => remove(idx)}
+            className="rounded-xl border border-red-100 bg-white p-2 text-red-500 flex items-center justify-center md:col-span-1 hover:bg-red-50"
+            aria-label="Remove row"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      ))}
       <button
         type="button"
-        onClick={() => setRows((prev) => ({ ...prev, [type]: [...prev[type], { label: '', value: '' }] }))}
-        className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gray-950 px-4 py-2 text-xs font-black text-white"
+        onClick={add}
+        className="inline-flex items-center gap-1.5 rounded-xl bg-gray-950 px-4 py-2 text-xs font-black text-white hover:bg-emerald-600 transition"
       >
-        <Plus size={14} />
-        {addText}
+        <Plus size={14} /> {addLabel}
       </button>
-    </>
+    </div>
   );
 }
 
-function ListRows({ rows, setRows, type, addText, placeholder }) {
-  const update = (index, value) =>
-    setRows((prev) => ({
-      ...prev,
-      [type]: prev[type].map((row, rIdx) => (rIdx === index ? value : row)),
-    }));
-  const remove = (index) =>
-    setRows((prev) => {
-      const next = prev[type].filter((_, rIdx) => rIdx !== index);
-      return { ...prev, [type]: next.length ? next : [''] };
-    });
+function ListBuilder({ items, onChange, placeholder, addLabel, numbered = false }) {
+  const update = (idx, val) => onChange(items.map((item, i) => (i === idx ? val : item)));
+  const remove = (idx) => {
+    const next = items.filter((_, i) => i !== idx);
+    onChange(next.length ? next : ['']);
+  };
+  const handlePaste = (idx, e) => {
+    const text = e.clipboardData?.getData('text') || '';
+    if (text.includes('\n')) {
+      e.preventDefault();
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.replace(/^[-•*\d.)]+\s*/, '').trim())
+        .filter(Boolean);
+      if (lines.length > 0) {
+        const before = items.slice(0, idx);
+        const after = items.slice(idx + 1);
+        onChange([...before, ...lines, ...after]);
+      }
+    }
+  };
 
   return (
-    <>
-      <div className="space-y-3">
-        {rows.map((row, index) => (
-          <div key={`${type}-${index}`} className="grid grid-cols-12 gap-3 rounded-2xl border border-gray-100 bg-gray-50 p-3">
-            <span className="hidden h-9 w-9 items-center justify-center rounded-full bg-white text-xs font-black sm:flex">
-              {index + 1}
+    <div className="space-y-2.5">
+      {items.map((item, idx) => (
+        <div key={idx} className="flex items-center gap-2 rounded-2xl border border-gray-100 bg-gray-50 p-2.5">
+          {numbered && (
+            <span className="h-7 w-7 rounded-full bg-slate-900 text-white text-xs font-black flex items-center justify-center shrink-0">
+              {idx + 1}
             </span>
-            <input
-              value={row}
-              onChange={(e) => update(index, e.target.value)}
-              placeholder={placeholder}
-              className="col-span-10 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold outline-none sm:col-span-10"
-            />
-            <button
-              type="button"
-              onClick={() => remove(index)}
-              className="col-span-2 rounded-xl border border-red-100 bg-white p-2 text-red-500 flex items-center justify-center sm:col-span-1"
-              aria-label="Remove item"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        ))}
-      </div>
+          )}
+          <input
+            value={item}
+            onChange={(e) => update(idx, e.target.value)}
+            onPaste={(e) => handlePaste(idx, e)}
+            placeholder={placeholder}
+            className="flex-1 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-sm font-bold outline-none focus:border-emerald-500"
+          />
+          <button
+            type="button"
+            onClick={() => remove(idx)}
+            className="rounded-xl border border-red-100 bg-white p-2 text-red-500 hover:bg-red-50 shrink-0"
+            aria-label="Remove item"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      ))}
       <button
         type="button"
-        onClick={() => setRows((prev) => ({ ...prev, [type]: [...prev[type], ''] }))}
-        className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gray-950 px-4 py-2 text-xs font-black text-white"
+        onClick={() => onChange([...items, ''])}
+        className="inline-flex items-center gap-1.5 rounded-xl bg-gray-950 px-4 py-2 text-xs font-black text-white hover:bg-emerald-600 transition"
       >
-        <Plus size={14} />
-        {addText}
+        <Plus size={14} /> {addLabel}
       </button>
-    </>
+    </div>
   );
 }
 
@@ -602,19 +430,14 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">
-              Admin Token / Password
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoFocus
-              placeholder="Enter admin password"
-              className="w-full rounded-xl border border-gray-200 px-4 py-3.5 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
-            />
-          </div>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+            placeholder="Enter admin password"
+            className="w-full rounded-xl border border-gray-200 px-4 py-3.5 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+          />
           {error && (
             <div className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs font-bold text-red-600 flex items-start gap-2">
               <ShieldAlert size={16} className="shrink-0 mt-0.5" />
@@ -626,15 +449,8 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
             disabled={loading}
             className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-70 text-white font-black py-3.5 flex items-center justify-center gap-2"
           >
-            {loading ? (
-              <>
-                <Loader2 size={18} className="animate-spin" /> Checking...
-              </>
-            ) : (
-              <>
-                <LockKeyhole size={18} /> Unlock Admin Panel
-              </>
-            )}
+            {loading ? <Loader2 size={18} className="animate-spin" /> : <LockKeyhole size={18} />}
+            {loading ? 'Checking...' : 'Unlock Admin Panel'}
           </button>
         </form>
       </div>
@@ -651,7 +467,8 @@ export default function AddExamAlert() {
 
   const [tab, setTab] = useState('table');
   const [form, setForm] = useState(initForm);
-  const [rows, setRows] = useState(createDefaultRows);
+  const [builders, setBuilders] = useState(createDefaultBuilders);
+  const [customDocInput, setCustomDocInput] = useState('');
   const [slugEditedManually, setSlugEditedManually] = useState(false);
 
   const [exams, setExams] = useState([]);
@@ -659,14 +476,12 @@ export default function AddExamAlert() {
   const [fetching, setFetching] = useState(false);
   const [message, setMessage] = useState({ text: '', type: '' });
 
-  // Filters
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [visibilityFilter, setVisibilityFilter] = useState('All');
   const [inlineBusyId, setInlineBusyId] = useState(null);
 
-  // Edit & Auto-Notification State
   const [editId, setEditId] = useState(null);
   const [editBaseline, setEditBaseline] = useState(null);
   const [sendAutoNotification, setSendAutoNotification] = useState(false);
@@ -686,9 +501,7 @@ export default function AddExamAlert() {
   const hasAuth = Boolean(adminToken || firebaseUser);
 
   const getAuthConfig = async () => {
-    if (adminToken) {
-      return { headers: { Authorization: `Bearer ${adminToken}` } };
-    }
+    if (adminToken) return { headers: { Authorization: `Bearer ${adminToken}` } };
     if (auth.currentUser) {
       const idToken = await auth.currentUser.getIdToken();
       return { headers: { Authorization: `Bearer ${idToken}` } };
@@ -696,14 +509,12 @@ export default function AddExamAlert() {
     throw new Error('Admin session expired. Please login again.');
   };
 
-  // Smart Auto-Notification defaults & auto-suggestion
   useEffect(() => {
     if (!form.isPublished) {
       setSendAutoNotification(false);
       setAutoSuggested(false);
       return;
     }
-
     if (manualNotifChoice !== null) return;
 
     const wasPublished = Boolean(editId && editBaseline?.isPublished);
@@ -714,8 +525,8 @@ export default function AddExamAlert() {
     }
 
     const majorChanged =
-      form.stageStatus !== editBaseline?.stageStatus ||
-      form.lastDateToApply !== editBaseline?.lastDateToApply ||
+      form.displayStatus !== editBaseline?.displayStatus ||
+      form.lastDate !== editBaseline?.lastDate ||
       form.examDate !== editBaseline?.examDate ||
       form.admitCardDate !== editBaseline?.admitCardDate;
 
@@ -728,8 +539,8 @@ export default function AddExamAlert() {
     }
   }, [
     form.isPublished,
-    form.stageStatus,
-    form.lastDateToApply,
+    form.displayStatus,
+    form.lastDate,
     form.examDate,
     form.admitCardDate,
     editId,
@@ -737,10 +548,10 @@ export default function AddExamAlert() {
     manualNotifChoice,
   ]);
 
-  const officialDomainPreview = useMemo(() => {
-    const url = form.officialUrl || form.officialWebsite || form.applyOnlineLink || form.notificationLink;
-    return extractHttpsHost(url) || 'Auto-extracted from Official URL';
-  }, [form.officialUrl, form.officialWebsite, form.applyOnlineLink, form.notificationLink]);
+  const officialDomainPreview = useMemo(
+    () => extractHttpsHost(form.officialUrl) || 'Auto-extracted from Official Portal URL',
+    [form.officialUrl]
+  );
 
   const handleAdminLogout = async () => {
     clearAdminToken();
@@ -748,14 +559,9 @@ export default function AddExamAlert() {
     setAdminPassword('');
     setAdminLoginError('');
     setExams([]);
-    setForm(initForm);
-    setRows(createDefaultRows());
-    setEditId(null);
-    setEditBaseline(null);
+    cancel();
     setTab('table');
-    if (auth.currentUser) {
-      await signOut(auth).catch(() => {});
-    }
+    if (auth.currentUser) await signOut(auth).catch(() => {});
   };
 
   const fetchExams = async () => {
@@ -764,24 +570,22 @@ export default function AddExamAlert() {
     try {
       const config = await getAuthConfig();
       const response = await axios.get(`${API_BASE}/api/exams/admin`, config);
-      setExams(Array.isArray(response.data) ? response.data : response.data?.exams || response.data?.data || []);
+      setExams(response.data?.items || response.data?.exams || response.data?.data || []);
     } catch (error) {
-      if (isAuthError(error)) {
+      if (error?.response?.status === 401 || error?.response?.status === 403) {
         clearAdminToken();
         setAdminToken('');
         setAdminLoginError('Invalid or expired admin session. Please sign in again.');
         return;
       }
-      setMessage({ text: getErrorMessage(error, 'Unable to fetch exam records.'), type: 'error' });
+      setMessage({ text: formatApiError(error, 'Unable to fetch exam records.', API_BASE), type: 'error' });
     } finally {
       setFetching(false);
     }
   };
 
   useEffect(() => {
-    if (hasAuth) {
-      fetchExams();
-    }
+    if (hasAuth) fetchExams();
   }, [adminToken, firebaseUser?.uid]);
 
   const handleAdminLogin = async (event) => {
@@ -791,24 +595,22 @@ export default function AddExamAlert() {
 
     setAdminLoginLoading(true);
     setAdminLoginError('');
-
     try {
       const response = await axios.get(`${API_BASE}/api/exams/admin`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const examData = Array.isArray(response.data) ? response.data : response.data?.exams || response.data?.data || [];
       saveAdminToken(token);
       setAdminToken(token);
       setAdminPassword('');
-      setExams(examData);
+      setExams(response.data?.items || response.data?.exams || response.data?.data || []);
     } catch (error) {
       clearAdminToken();
       setAdminToken('');
-      if (isAuthError(error)) {
-        setAdminLoginError('Wrong admin password.');
-      } else {
-        setAdminLoginError(getErrorMessage(error, 'Admin login failed. Backend check karein.'));
-      }
+      setAdminLoginError(
+        error?.response?.status === 401 || error?.response?.status === 403
+          ? 'Wrong admin password.'
+          : formatApiError(error, 'Admin login failed.', API_BASE)
+      );
     } finally {
       setAdminLoginLoading(false);
     }
@@ -816,35 +618,43 @@ export default function AddExamAlert() {
 
   const onChange = (event) => {
     const { name, value } = event.target;
-    if (name === 'slug') {
-      setSlugEditedManually(true);
-    }
+    if (name === 'slug') setSlugEditedManually(true);
     setForm((prev) => {
       const next = { ...prev, [name]: value };
-      if (name === 'title' && !slugEditedManually) {
-        next.slug = slugify(value);
-      }
-      if (name === 'conductingBody') {
-        next.department = value;
-      }
+      if (name === 'title' && !slugEditedManually) next.slug = slugify(value);
       return next;
     });
   };
 
-  const toggleExtraTag = (tag) => {
-    setForm((prev) => {
-      const exists = prev.extraTags.includes(tag);
-      return {
-        ...prev,
-        extraTags: exists ? prev.extraTags.filter((t) => t !== tag) : [...prev.extraTags, tag],
-      };
-    });
+  const toggleExtraTag = (tag) =>
+    setForm((prev) => ({
+      ...prev,
+      extraTags: prev.extraTags.includes(tag)
+        ? prev.extraTags.filter((t) => t !== tag)
+        : [...prev.extraTags, tag],
+    }));
+
+  const toggleDocPreset = (docName) =>
+    setBuilders((prev) => ({
+      ...prev,
+      documentsRequired: prev.documentsRequired.includes(docName)
+        ? prev.documentsRequired.filter((d) => d !== docName)
+        : [...prev.documentsRequired, docName],
+    }));
+
+  const addCustomDocument = () => {
+    const clean = customDocInput.trim();
+    if (!clean) return;
+    if (!builders.documentsRequired.includes(clean)) {
+      setBuilders((prev) => ({ ...prev, documentsRequired: [...prev.documentsRequired, clean] }));
+    }
+    setCustomDocInput('');
   };
 
-  const generateSEO = () => setForm((prev) => ({ ...prev, ...autoSEO(prev, rows) }));
+  const generateSEO = () => setForm((prev) => ({ ...prev, ...autoSEO(prev) }));
 
-  const buildPayloadFromState = (sourceForm, sourceRows, publishOverride = null, notifyOverride = null) => {
-    const seo = autoSEO(sourceForm, sourceRows);
+  const buildPayloadFromState = (sourceForm, sourceBuilders, publishOverride = null, notifyOverride = null) => {
+    const seo = autoSEO(sourceForm);
     const effectivePublished =
       typeof publishOverride === 'boolean' ? publishOverride : Boolean(sourceForm.isPublished);
     const wasPublishedBefore = Boolean(editId && editBaseline?.isPublished);
@@ -858,79 +668,104 @@ export default function AddExamAlert() {
             ? true
             : sendAutoNotification;
 
+    const feeBreakdown = sourceBuilders.feeBreakdown
+      .map((f) => ({ label: sanitizeText(f.label, 120), amount: sanitizeText(f.amount, 120) }))
+      .filter((f) => f.label && f.amount);
+    const importantDates = sourceBuilders.importantDates
+      .map((d) => ({ label: sanitizeText(d.label, 120), date: sanitizeText(d.date, 120) }))
+      .filter((d) => d.label && d.date);
+
+    const feesSummary =
+      sanitizeText(sourceForm.fees, 400) ||
+      feeBreakdown.map((f) => `${f.label}: ${f.amount}`).join(' | ');
+
+    const selectionProcess = sourceBuilders.selectionProcess.map((s) => sanitizeText(s, 400)).filter(Boolean);
+    const examPattern = sourceBuilders.examPattern.map((s) => sanitizeText(s, 400)).filter(Boolean);
+    const syllabusHighlights = sourceBuilders.syllabusHighlights.map((s) => sanitizeText(s, 400)).filter(Boolean);
+    const documentsRequired = sourceBuilders.documentsRequired.map((s) => sanitizeText(s, 200)).filter(Boolean);
+    const keyInstructions = sourceBuilders.keyInstructions.map((s) => sanitizeText(s, 400)).filter(Boolean);
+
+    const cleanBody = sanitizeText(sourceForm.conductingBody, 160);
+    const cleanUrl = sanitizeText(sourceForm.officialUrl, 1200);
+    const cleanDesc = sanitizeText(sourceForm.description, 4000);
+    const cleanQual = sanitizeText(sourceForm.qualification, 2000);
+    const cleanVacancy = sanitizeText(sourceForm.vacancy, 500);
     const categoryList = [sourceForm.primaryCategory, ...sourceForm.extraTags].filter(Boolean);
-    const cleanBody = sanitizeText(sourceForm.conductingBody || sourceForm.department, 160);
-    const cleanOfficial = sanitizeText(sourceForm.officialUrl, 1200);
-    const cleanSummary = sanitizeText(sourceForm.shortDescription, 2000);
 
     return {
-      title: sanitizeText(sourceForm.title, 180),
+      title: sanitizeText(sourceForm.title, 220),
       slug: slugify(sourceForm.slug || sourceForm.title),
       conductingBody: cleanBody,
       board: cleanBody,
       department: cleanBody,
       category: Array.from(new Set(categoryList)).join(', '),
-      stageStatus: sourceForm.stageStatus || 'Open',
-      status: sourceForm.stageStatus === 'Closed' ? 'Expired' : 'Active',
-      shortInfo: cleanSummary,
-      shortDescription: cleanSummary,
-      overview: cleanSummary,
+      displayStatus: sourceForm.displayStatus || 'Open',
+      stageStatus: sourceForm.displayStatus || 'Open',
+      status: sourceForm.displayStatus === 'Closed' ? 'Expired' : 'Active',
+      description: cleanDesc,
+      shortDescription: cleanDesc,
+      shortInfo: cleanDesc,
       notificationNumber: sanitizeText(sourceForm.notificationNumber, 120),
+      notificationDate: sourceForm.notificationDate || '',
       postDate: sourceForm.notificationDate || null,
-      notificationDate: sourceForm.notificationDate || null,
+      applicationStartDate: sourceForm.applicationStartDate || '',
       startDate: sourceForm.applicationStartDate || null,
-      applicationStartDate: sourceForm.applicationStartDate || null,
-      lastDate: sourceForm.lastDateToApply || null,
-      lastDateToApply: sourceForm.lastDateToApply || null,
+      lastDate: sourceForm.lastDate || null,
+      feeLastDate: sourceForm.feeLastDate || '',
       payFeeLastDate: sourceForm.feeLastDate || null,
-      feeLastDate: sourceForm.feeLastDate || null,
       correctionWindow: sanitizeText(sourceForm.correctionWindow, 200),
       admitCardDate: sanitizeText(sourceForm.admitCardDate, 160),
       examDate: sanitizeText(sourceForm.examDate, 160),
-      applicationFee: serializeKV(sourceRows.feeRows, 'Fee'),
+      importantDates,
+      qualification: cleanQual,
+      eligibility: cleanQual,
+      minMarksOrStream: sanitizeText(sourceForm.minMarksOrStream, 500),
+      ageLimit: sanitizeText(sourceForm.ageLimit, 500),
+      ageRelaxation: sanitizeText(sourceForm.ageRelaxation, 1000),
+      fees: feesSummary,
+      applicationFee: feesSummary,
+      feeBreakdown,
       paymentMode: sanitizeText(sourceForm.paymentMode, 500),
-      ageLimit: serializeKV(sourceRows.ageRows, 'Age'),
-      totalVacancies: serializeKV(sourceRows.vacancyRows, 'Vacancy') || sanitizeText(sourceForm.seats, 240),
-      seats: sanitizeText(sourceForm.seats, 240),
-      qualification: serializeList(sourceRows.qualificationRows),
-      eligibility: serializeList(sourceRows.qualificationRows),
-      selectionProcess: sanitizeText(sourceForm.selectionProcess, 4000),
-      examPattern: sanitizeText(sourceForm.selectionProcess, 4000),
-      howToApply: serializeList(sourceRows.howRows),
-      importantInstructions: serializeList(sourceRows.instructionRows),
-      officialLink: cleanOfficial,
-      officialUrl: cleanOfficial,
-      applyOnlineLink: sanitizeText(sourceForm.applyOnlineLink, 1200) || cleanOfficial,
+      vacancy: cleanVacancy,
+      totalVacancies: cleanVacancy,
+      seats: cleanVacancy,
+      selectionProcess,
+      examPattern,
+      syllabusHighlights,
+      documentsRequired,
+      keyInstructions,
+      importantInstructions: keyInstructions.join(' | '),
+      officialUrl: cleanUrl,
+      officialLink: cleanUrl,
+      applyOnlineLink: cleanUrl,
       notificationLink: sanitizeText(sourceForm.notificationLink, 1200),
       syllabusLink: sanitizeText(sourceForm.syllabusLink, 1200),
-      officialWebsite: sanitizeText(sourceForm.officialWebsite, 1200) || (extractHttpsHost(cleanOfficial) ? `https://${extractHttpsHost(cleanOfficial)}` : ''),
-      officialSourceDomain: extractHttpsHost(cleanOfficial),
+      officialWebsite: extractHttpsHost(cleanUrl) ? `https://${extractHttpsHost(cleanUrl)}` : '',
+      officialSourceDomain: extractHttpsHost(cleanUrl),
       seoTitle: sourceForm.seoTitle || seo.seoTitle,
       metaDescription: sourceForm.metaDescription || seo.metaDescription,
       keywords: sourceForm.keywords || seo.keywords,
       ogImage: sanitizeText(sourceForm.ogImage, 1200),
       canonicalUrl: sourceForm.canonicalUrl || seo.canonicalUrl,
       robots: sourceForm.robots === 'noindex, nofollow' ? 'noindex, nofollow' : 'index, follow',
+      isFeatured: Boolean(sourceForm.isFeatured),
       isPublished: effectivePublished,
       sendAutoNotification: effectiveNotify,
     };
   };
 
-  const validate = (currentPayload) => {
+  const validate = (payload) => {
     if (!hasAuth) return 'Admin session expired. Please login again.';
-    if (!currentPayload.title) return 'Exam title is required.';
-    if (!currentPayload.conductingBody) return 'Conducting Body / Board is required.';
-    if (!currentPayload.slug) return 'Slug is required.';
-    if (!currentPayload.shortDescription) return 'Overview / short description is required.';
+    if (!payload.title) return 'Exam Title is required.';
+    if (!payload.conductingBody) return 'Conducting Body / Board is required.';
+    if (!payload.slug) return 'Slug is required.';
 
-    const urlErr = validateHttpsUrl(currentPayload.officialUrl, true);
+    const urlErr = validateHttpsUrl(payload.officialUrl, true);
     if (urlErr) return `Official Portal URL: ${urlErr}`;
 
     for (const [label, link] of [
-      ['Apply Online Link', currentPayload.applyOnlineLink],
-      ['Notification PDF Link', currentPayload.notificationLink],
-      ['Syllabus Link', currentPayload.syllabusLink],
-      ['Official Website', currentPayload.officialWebsite],
+      ['Notification PDF Link', payload.notificationLink],
+      ['Syllabus Link', payload.syllabusLink],
     ]) {
       const err = validateHttpsUrl(link, false);
       if (err) return `${label}: ${err}`;
@@ -941,7 +776,8 @@ export default function AddExamAlert() {
 
   const cancel = () => {
     setForm(initForm);
-    setRows(createDefaultRows());
+    setBuilders(createDefaultBuilders());
+    setCustomDocInput('');
     setEditId(null);
     setEditBaseline(null);
     setSlugEditedManually(false);
@@ -951,8 +787,8 @@ export default function AddExamAlert() {
   };
 
   const handleSave = async (publishState = null) => {
-    const currentPayload = buildPayloadFromState(form, rows, publishState);
-    const error = validate(currentPayload);
+    const payload = buildPayloadFromState(form, builders, publishState);
+    const error = validate(payload);
 
     if (error) {
       setMessage({ text: error, type: 'error' });
@@ -963,16 +799,13 @@ export default function AddExamAlert() {
     setLoading(true);
     try {
       const config = await getAuthConfig();
-      let response;
-      if (editId) {
-        response = await axios.put(`${API_BASE}/api/exams/${editId}`, currentPayload, config);
-      } else {
-        response = await axios.post(`${API_BASE}/api/exams`, currentPayload, config);
-      }
+      const response = editId
+        ? await axios.put(`${API_BASE}/api/exams/${editId}`, payload, config)
+        : await axios.post(`${API_BASE}/api/exams`, payload, config);
 
-      const notified = Boolean(response?.data?.notificationTriggered || currentPayload.sendAutoNotification);
+      const notified = Boolean(response?.data?.notificationTriggered || payload.sendAutoNotification);
       setMessage({
-        text: !currentPayload.isPublished
+        text: !payload.isPublished
           ? 'Exam saved as Draft (notification skipped).'
           : notified
             ? editId
@@ -987,129 +820,90 @@ export default function AddExamAlert() {
       cancel();
       await fetchExams();
       setTab('table');
-    } catch (errorObject) {
-      if (isAuthError(errorObject)) {
-        clearAdminToken();
-        setAdminToken('');
-        setAdminLoginError('Admin session expired. Please sign in again.');
-        return;
-      }
-      setMessage({ text: getErrorMessage(errorObject, 'Save failed.'), type: 'error' });
+    } catch (err) {
+      setMessage({ text: formatApiError(err, 'Save failed.', API_BASE), type: 'error' });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setLoading(false);
-    }
-  };
-
-  const publishImportedExam = async (sourceForm, sourceRows) => {
-    const currentPayload = buildPayloadFromState(sourceForm, sourceRows, true, true);
-    const error = validate(currentPayload);
-    if (error) return setMessage({ text: error, type: 'error' });
-    setLoading(true);
-    try {
-      const config = await getAuthConfig();
-      await axios.post(`${API_BASE}/api/exams`, currentPayload, config);
-      setMessage({ text: 'Imported exam published & automatic notification triggered!', type: 'success' });
-      cancel();
-      await fetchExams();
-      setTab('table');
-    } catch (errorObject) {
-      setMessage({ text: getErrorMessage(errorObject, 'Import publish failed.'), type: 'error' });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleImportJsonFile = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    setImporting(true);
-    setMessage({ text: '', type: '' });
-    try {
-      const rawJson = await readJsonFile(file);
-      const { nextForm, nextRows } = normalizeImportedExam(rawJson);
-      setForm(nextForm);
-      setRows(nextRows);
-      setEditId(null);
-      setEditBaseline(null);
-      setManualNotifChoice(null);
-      setTab('form');
-      if (autoPublishImport) {
-        await publishImportedExam(nextForm, nextRows);
-      } else {
-        setMessage({ text: 'JSON imported successfully. Review sections and save or publish.', type: 'success' });
-      }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (error) {
-      setMessage({ text: error.message || 'Import failed.', type: 'error' });
-    } finally {
-      setImporting(false);
-    }
-  };
-
-  const copyImportTemplate = async () => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(EXAM_IMPORT_TEMPLATE, null, 2));
-      setMessage({ text: 'JSON template copied to clipboard.', type: 'success' });
-    } catch {
-      setMessage({ text: 'Could not copy template. Browser clipboard permission blocked.', type: 'error' });
     }
   };
 
   const loadExamIntoForm = (exam, asDuplicate = false) => {
     const { primary, extras } = parseCategories(exam.category);
-    const stageStatus = computeDisplayStage(exam);
-    const lastDateStr = toDate(exam.lastDate || exam.lastDateToApply);
-    const isPub = asDuplicate ? false : exam.isPublished !== false;
+    const displayStatus = getDisplayStatus(exam);
+    const lastDateStr = toDateInput(exam.lastDate || exam.lastDateToApply);
 
-    const loadedForm = {
+    const nextForm = {
       ...initForm,
-      title: asDuplicate ? `${exam.title} (Copy)` : exam.title || '',
+      title: asDuplicate ? `${exam.title || exam.examName} (Copy)` : exam.title || exam.examName || '',
       slug: asDuplicate ? `${slugify(exam.slug || exam.title)}-copy` : exam.slug || '',
       conductingBody: exam.conductingBody || exam.board || exam.department || '',
-      department: exam.department || exam.conductingBody || '',
       primaryCategory: primary,
       extraTags: extras,
-      stageStatus,
-      shortDescription: exam.shortDescription || exam.overview || exam.shortInfo || '',
+      displayStatus,
+      description: exam.description || exam.shortDescription || exam.overview || exam.shortInfo || '',
       notificationNumber: exam.notificationNumber || '',
-      notificationDate: toDate(exam.postDate || exam.notificationDate),
-      applicationStartDate: toDate(exam.startDate || exam.applicationStartDate),
-      lastDateToApply: lastDateStr,
-      feeLastDate: toDate(exam.payFeeLastDate || exam.feeLastDate),
+      notificationDate: toDateInput(exam.notificationDate || exam.postDate),
+      applicationStartDate: toDateInput(exam.applicationStartDate || exam.startDate),
+      lastDate: lastDateStr,
+      feeLastDate: toDateInput(exam.feeLastDate || exam.payFeeLastDate),
       correctionWindow: exam.correctionWindow || '',
       admitCardDate: exam.admitCardDate || '',
       examDate: exam.examDate || '',
+      qualification: exam.qualification || exam.eligibility || '',
+      minMarksOrStream: exam.minMarksOrStream || '',
+      ageLimit: exam.ageLimit || '',
+      ageRelaxation: exam.ageRelaxation || '',
+      fees: exam.fees || exam.applicationFee || '',
       paymentMode: exam.paymentMode || initForm.paymentMode,
-      seats: exam.seats || '',
-      selectionProcess: exam.selectionProcess || exam.examPattern || '',
-      officialUrl: exam.officialLink || exam.officialUrl || exam.applyOnlineLink || exam.officialWebsite || '',
-      applyOnlineLink: exam.applyOnlineLink || '',
+      vacancy: exam.vacancy || exam.totalVacancies || exam.seats || '',
+      officialUrl: exam.officialUrl || exam.applyOnlineLink || exam.officialLink || exam.officialWebsite || '',
       notificationLink: exam.notificationLink || '',
       syllabusLink: exam.syllabusLink || '',
-      officialWebsite: exam.officialWebsite || '',
       seoTitle: exam.seoTitle || '',
       metaDescription: exam.metaDescription || '',
       keywords: exam.keywords || '',
       ogImage: exam.ogImage || '',
       canonicalUrl: asDuplicate ? '' : exam.canonicalUrl || '',
       robots: exam.robots || 'index, follow',
-      isPublished: isPub,
+      isFeatured: asDuplicate ? false : Boolean(exam.isFeatured),
+      isPublished: asDuplicate ? false : exam.isPublished !== false,
     };
 
-    setForm(loadedForm);
-    setRows({
-      feeRows: parseKV(exam.applicationFee, 'Fee').length ? parseKV(exam.applicationFee, 'Fee') : createDefaultRows().feeRows,
-      ageRows: parseKV(exam.ageLimit, 'Age').length ? parseKV(exam.ageLimit, 'Age') : createDefaultRows().ageRows,
-      vacancyRows: parseKV(exam.totalVacancies, 'Vacancy').length ? parseKV(exam.totalVacancies, 'Vacancy') : createDefaultRows().vacancyRows,
-      qualificationRows: splitRows(exam.qualification || exam.eligibility).length
-        ? splitRows(exam.qualification || exam.eligibility)
-        : [''],
-      howRows: splitRows(exam.howToApply).length ? splitRows(exam.howToApply) : createDefaultRows().howRows,
-      instructionRows: splitRows(exam.importantInstructions).length
-        ? splitRows(exam.importantInstructions)
-        : createDefaultRows().instructionRows,
+    const parsedFees =
+      Array.isArray(exam.feeBreakdown) && exam.feeBreakdown.length
+        ? exam.feeBreakdown.map((f) => ({ label: f.label || '', amount: f.amount || '' }))
+        : parseKVField(exam.fees || exam.applicationFee, 'Fee').map((f) => ({
+            label: f.label,
+            amount: f.value,
+          }));
+
+    const parsedSelection = parseListField(exam.selectionProcess);
+    const legacyHow = parseListField(exam.howToApply);
+    const parsedPattern = parseListField(exam.examPattern);
+    const parsedSyllabus = parseListField(exam.syllabusHighlights);
+    const parsedDocs = parseListField(exam.documentsRequired);
+    const parsedInstructions = parseListField(
+      Array.isArray(exam.keyInstructions) && exam.keyInstructions.length
+        ? exam.keyInstructions
+        : exam.importantInstructions
+    );
+
+    setForm(nextForm);
+    setBuilders({
+      importantDates: Array.isArray(exam.importantDates)
+        ? exam.importantDates.map((d) => ({ label: d.label || '', date: d.date || '' }))
+        : [],
+      feeBreakdown: parsedFees.length ? parsedFees : createDefaultBuilders().feeBreakdown,
+      selectionProcess: parsedSelection.length
+        ? parsedSelection
+        : legacyHow.length
+          ? legacyHow
+          : createDefaultBuilders().selectionProcess,
+      examPattern: parsedPattern.length ? parsedPattern : [''],
+      syllabusHighlights: parsedSyllabus.length ? parsedSyllabus : [''],
+      documentsRequired: parsedDocs.length ? parsedDocs : createDefaultBuilders().documentsRequired,
+      keyInstructions: parsedInstructions.length ? parsedInstructions : createDefaultBuilders().keyInstructions,
     });
 
     setSlugEditedManually(!asDuplicate && Boolean(exam.slug));
@@ -1123,8 +917,8 @@ export default function AddExamAlert() {
       setEditId(exam._id || exam.id);
       setEditBaseline({
         isPublished: exam.isPublished !== false,
-        stageStatus,
-        lastDateToApply: lastDateStr,
+        displayStatus,
+        lastDate: lastDateStr,
         examDate: exam.examDate || '',
         admitCardDate: exam.admitCardDate || '',
       });
@@ -1135,14 +929,40 @@ export default function AddExamAlert() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleQuickStageChange = async (exam, nextStage) => {
+  const handleImportJsonFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setImporting(true);
+    try {
+      const raw = await readJsonFile(file);
+      const data = raw.form || raw.exam || raw;
+      loadExamIntoForm(data, !autoPublishImport);
+      setMessage({ text: 'JSON imported cleanly into structured form fields.', type: 'success' });
+    } catch (error) {
+      setMessage({ text: error.message || 'Import failed.', type: 'error' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const copyImportTemplate = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(EXAM_IMPORT_TEMPLATE, null, 2));
+      setMessage({ text: 'Structured Exam JSON template copied!', type: 'success' });
+    } catch {
+      setMessage({ text: 'Could not copy template.', type: 'error' });
+    }
+  };
+
+  const handleQuickStatusChange = async (exam, nextStage) => {
     const id = exam._id || exam.id;
     const prevExams = exams;
     setInlineBusyId(id);
     setExams((curr) =>
       curr.map((item) =>
         (item._id || item.id) === id
-          ? { ...item, stageStatus: nextStage, status: nextStage === 'Closed' ? 'Expired' : 'Active' }
+          ? { ...item, displayStatus: nextStage, stageStatus: nextStage, status: nextStage === 'Closed' ? 'Expired' : 'Active' }
           : item
       )
     );
@@ -1153,6 +973,7 @@ export default function AddExamAlert() {
       await axios.patch(
         `${API_BASE}/api/exams/${id}/status`,
         {
+          displayStatus: nextStage,
           stageStatus: nextStage,
           status: nextStage === 'Closed' ? 'Expired' : 'Active',
           sendAutoNotification: shouldNotify,
@@ -1161,14 +982,14 @@ export default function AddExamAlert() {
       );
       setMessage({
         text: shouldNotify
-          ? `Status changed to ${nextStage} & notification triggered.`
-          : `Status changed to ${nextStage}.`,
+          ? `Status updated to ${nextStage} & notification triggered.`
+          : `Status updated to ${nextStage}.`,
         type: 'success',
       });
       await fetchExams();
     } catch (error) {
       setExams(prevExams);
-      setMessage({ text: getErrorMessage(error, 'Status update failed. Rolled back.'), type: 'error' });
+      setMessage({ text: formatApiError(error, 'Status update failed. Rolled back.', API_BASE), type: 'error' });
     } finally {
       setInlineBusyId(null);
     }
@@ -1176,16 +997,16 @@ export default function AddExamAlert() {
 
   const del = async (id) => {
     if (!id) return;
-    if (!window.confirm('Delete this exam alert permanently?')) return;
-    const previous = exams;
-    setExams((current) => current.filter((item) => item._id !== id && item.id !== id));
+    if (!window.confirm('Delete this exam permanently?')) return;
+    const prev = exams;
+    setExams((curr) => curr.filter((e) => (e._id || e.id) !== id));
     try {
       const config = await getAuthConfig();
       await axios.delete(`${API_BASE}/api/exams/${id}`, config);
       setMessage({ text: 'Exam deleted.', type: 'success' });
     } catch (error) {
-      setExams(previous);
-      setMessage({ text: getErrorMessage(error, 'Delete failed.'), type: 'error' });
+      setExams(prev);
+      setMessage({ text: formatApiError(error, 'Delete failed.', API_BASE), type: 'error' });
     }
   };
 
@@ -1195,10 +1016,10 @@ export default function AddExamAlert() {
       .toLowerCase()
       .includes(search.toLowerCase());
 
-    const stage = computeDisplayStage(exam);
+    const stage = getDisplayStatus(exam);
     const statusMatch = statusFilter === 'All' || stage === statusFilter;
 
-    const { primary } = parseCategories(exam.category);
+    const primary = getPrimaryCategory(exam.category);
     const catMatch =
       categoryFilter === 'All' ||
       primary === categoryFilter ||
@@ -1209,9 +1030,6 @@ export default function AddExamAlert() {
       visibilityFilter === 'All' ||
       (visibilityFilter === 'Published' && isPub) ||
       (visibilityFilter === 'Draft' && !isPub);
-
-    const timerStatus = getExpiryTimer(exam.lastDate, exam.status);
-    if (timerStatus === 'READY_TO_DELETE') return false;
 
     return searchMatch && statusMatch && catMatch && visMatch;
   });
@@ -1255,15 +1073,15 @@ export default function AddExamAlert() {
       </Helmet>
 
       <div className="mx-auto max-w-7xl space-y-6">
-        {/* Top Bar */}
+        {/* Header */}
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-emerald-700">
-              <Sparkles size={13} /> Edufills Admin • Website &amp; App Sync
+              <Sparkles size={13} /> Edufills Structured Exams • Web &amp; App Sync
             </div>
             <h1 className="text-2xl font-black text-gray-900 md:text-3xl">Exams Management</h1>
             <p className="mt-1 text-sm font-medium text-gray-500">
-              Structured exam details, official portal verification &amp; automatic EdTech notifications.
+              Clean structured timelines, category fee breakdowns, eligibility &amp; automatic notifications.
             </p>
           </div>
 
@@ -1290,7 +1108,7 @@ export default function AddExamAlert() {
           </div>
         </div>
 
-        {/* Mode Switcher */}
+        {/* Switcher */}
         <div className="flex max-w-md gap-1 rounded-2xl bg-gray-200/60 p-1.5">
           <button
             type="button"
@@ -1341,143 +1159,90 @@ export default function AddExamAlert() {
             }}
             className="space-y-5"
           >
-            {/* Fast JSON Import */}
-            <Card title="Quick JSON Import (Optional)" sub="Upload AI-generated exam JSON to pre-fill all sections cleanly.">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 lg:col-span-2">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-xl bg-white p-3 text-emerald-600">
-                      <Wand2 size={20} />
-                    </div>
-                    <div>
-                      <h4 className="text-sm font-black text-emerald-900">Fast Exam Import</h4>
-                      <p className="mt-1 text-xs font-semibold text-emerald-700">
-                        Upload structured JSON to auto-fill overview, dates, fees, eligibility, vacancies, and links.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-950 px-5 py-2.5 text-xs font-black text-white">
-                      {importing ? <Loader2 size={15} className="animate-spin" /> : <UploadCloud size={15} />}
-                      Upload JSON
-                      <input type="file" accept=".json,application/json" onChange={handleImportJsonFile} className="hidden" disabled={importing || loading} />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={copyImportTemplate}
-                      className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 py-2.5 text-xs font-black text-emerald-700"
-                    >
-                      <Copy size={15} /> Copy JSON Template
-                    </button>
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-gray-200 bg-white p-4">
-                  <label className="flex cursor-pointer items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={autoPublishImport}
-                      onChange={(e) => setAutoPublishImport(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded accent-emerald-600"
-                    />
-                    <span>
-                      <span className="block text-sm font-black text-gray-900">Auto-Publish on Upload</span>
-                      <span className="mt-1 block text-xs font-semibold text-gray-500">
-                        Keep OFF to review &amp; edit before publishing.
-                      </span>
-                    </span>
+            {/* Quick JSON Import */}
+            <Card title="Quick JSON Import (Optional)" sub="Upload AI-generated exam JSON to pre-fill all structured sections.">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex flex-wrap gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-950 px-4 py-2.5 text-xs font-black text-white">
+                    {importing ? <Loader2 size={15} className="animate-spin" /> : <UploadCloud size={15} />}
+                    Import JSON File
+                    <input type="file" accept=".json,application/json" onChange={handleImportJsonFile} className="hidden" disabled={importing || loading} />
                   </label>
+                  <button
+                    type="button"
+                    onClick={copyImportTemplate}
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-black text-emerald-700"
+                  >
+                    <Copy size={15} /> Copy JSON Template
+                  </button>
                 </div>
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-gray-600">
+                  <input
+                    type="checkbox"
+                    checked={autoPublishImport}
+                    onChange={(e) => setAutoPublishImport(e.target.checked)}
+                    className="h-4 w-4 rounded accent-emerald-600"
+                  />
+                  Mark imported exam as Published
+                </label>
               </div>
             </Card>
 
-            {/* 1. Basic Overview */}
-            <Card title="1. Basic Overview" badge="Required" sub="Core exam identity synced to website cards & mobile Exam Detail screen.">
+            {/* 1. Overview & Status Card */}
+            <Card title="1. Overview & Status" badge="Required" sub="Core identity, category, status, featured flag & crisp student overview.">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
                 <div className="md:col-span-7">
-                  <Field
-                    label="Exam Title *"
-                    name="title"
-                    value={form.title}
-                    onChange={onChange}
-                    required
-                    placeholder="e.g., NEET UG 2027 / SSC CGL 2027"
-                  />
+                  <Field label="Exam Title *" name="title" value={form.title} onChange={onChange} required placeholder="e.g., NEET UG 2027 / SSC CGL 2027" />
                 </div>
                 <div className="md:col-span-5">
-                  <Field
-                    label="Slug (Editable URL)"
-                    name="slug"
-                    value={form.slug}
-                    onChange={onChange}
-                    required
-                    placeholder="neet-ug-2027"
-                  />
+                  <Field label="URL Slug (Auto / Editable)" name="slug" value={form.slug} onChange={onChange} required placeholder="neet-ug-2027" />
                 </div>
 
                 <div className="md:col-span-4">
-                  <Field
-                    label="Conducting Body / Board *"
-                    name="conductingBody"
-                    value={form.conductingBody}
-                    onChange={onChange}
-                    required
-                    placeholder="e.g., NTA, SSC, UPSC, CBSE, MPESB, IBPS"
-                  />
+                  <Field label="Conducting Body / Board *" name="conductingBody" value={form.conductingBody} onChange={onChange} required placeholder="NTA, CBSE, SSC, UPSC" />
                 </div>
 
                 <div className="md:col-span-4">
-                  <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">
-                    Category *
-                  </label>
+                  <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">Category *</label>
                   <select
                     name="primaryCategory"
                     value={form.primaryCategory}
                     onChange={onChange}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500"
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500"
                   >
-                    {PRIMARY_CATEGORIES.map((cat) => (
+                    {EXAM_CATEGORIES.map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="md:col-span-4">
-                  <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">
-                    Exam Status *
-                  </label>
+                  <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">Display Status *</label>
                   <select
-                    name="stageStatus"
-                    value={form.stageStatus}
+                    name="displayStatus"
+                    value={form.displayStatus}
                     onChange={onChange}
-                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500"
+                    className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold outline-none focus:bg-white focus:border-emerald-500"
                   >
-                    {EXAM_STAGE_STATUSES.map((st) => (
+                    {DISPLAY_STATUSES.map((st) => (
                       <option key={st} value={st}>{st}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="md:col-span-4">
-                  <Field
-                    label="Notification / Advt No."
-                    name="notificationNumber"
-                    value={form.notificationNumber}
-                    onChange={onChange}
-                    placeholder="e.g., CEN 01/2027"
-                  />
+                  <Field label="Advt / Notification No." name="notificationNumber" value={form.notificationNumber} onChange={onChange} placeholder="e.g., CEN 01/2027" />
                 </div>
 
                 <div className="md:col-span-8">
-                  <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">
-                    Website Filter Tags (Optional)
-                  </label>
+                  <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">Optional Sub-Tags</label>
                   <div className="flex flex-wrap gap-1.5">
                     {EXTRA_WEBSITE_TAGS.map((tag) => (
                       <button
                         key={tag}
                         type="button"
                         onClick={() => toggleExtraTag(tag)}
-                        className={`px-3 py-1.5 rounded-xl border text-[11px] font-black transition ${
+                        className={`px-3 py-1 rounded-xl border text-[11px] font-black transition ${
                           form.extraTags.includes(tag)
                             ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
                             : 'bg-gray-50 border-gray-200 text-gray-500'
@@ -1491,123 +1256,185 @@ export default function AddExamAlert() {
 
                 <div className="md:col-span-12">
                   <Field
-                    label="Overview / Short Description *"
-                    name="shortDescription"
-                    value={form.shortDescription}
+                    label="Overview / Description"
+                    name="description"
+                    value={form.description}
                     onChange={onChange}
                     textarea
-                    required
-                    placeholder="Concise summary of the exam, conducting authority, key highlights..."
+                    placeholder="Crisp overview shown on Exam Detail header..."
                   />
                 </div>
               </div>
             </Card>
 
-            {/* 2. Important Dates */}
-            <Card title="2. Important Dates" sub="Optional dates can be left blank cleanly (never sends invalid date values).">
+            {/* 2. Important Dates Section */}
+            <Card title="2. Important Dates" sub="Dedicated dates render in a clean vertical timeline. Leave optional dates blank cleanly.">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <Field label="Notification Date" name="notificationDate" type="date" value={form.notificationDate} onChange={onChange} />
                 <Field label="Application Start Date" name="applicationStartDate" type="date" value={form.applicationStartDate} onChange={onChange} />
-                <Field label="Last Date to Apply ★" name="lastDateToApply" type="date" value={form.lastDateToApply} onChange={onChange} highlight />
-                <Field label="Fee Payment Last Date" name="feeLastDate" type="date" value={form.feeLastDate} onChange={onChange} />
-                <Field label="Correction Window" name="correctionWindow" value={form.correctionWindow} onChange={onChange} placeholder="e.g., 15 Mar – 18 Mar 2027" />
-                <Field label="Admit Card Date" name="admitCardDate" value={form.admitCardDate} onChange={onChange} placeholder="e.g., 10 May 2027 / 1 week prior" />
+                <Field label="Last Date to Apply ★" name="lastDate" type="date" value={form.lastDate} onChange={onChange} highlight />
+                <Field label="Fee Last Date" name="feeLastDate" type="date" value={form.feeLastDate} onChange={onChange} />
+                <Field label="Correction Window" name="correctionWindow" value={form.correctionWindow} onChange={onChange} placeholder="15 Mar – 18 Mar 2027" />
+                <Field label="Admit Card Date" name="admitCardDate" value={form.admitCardDate} onChange={onChange} placeholder="25 Apr 2027 / 1 wk before" />
                 <div className="sm:col-span-2">
-                  <Field label="Exam Date" name="examDate" value={form.examDate} onChange={onChange} placeholder="e.g., 24 May 2027 or May 2027" />
+                  <Field label="Exam Date" name="examDate" value={form.examDate} onChange={onChange} placeholder="24 May 2027 or May 2027" />
                 </div>
+              </div>
+
+              <div className="mt-5 pt-4 border-t border-gray-100">
+                <p className="text-xs font-black text-gray-700 mb-2.5">Custom Important Dates (Optional)</p>
+                <KeyValBuilder
+                  rows={builders.importantDates}
+                  onChange={(next) => setBuilders((prev) => ({ ...prev, importantDates: next }))}
+                  labelKey="label"
+                  valueKey="date"
+                  labelPH="e.g., Answer Key / Result Date"
+                  valuePH="e.g., 14 Jun 2027"
+                  addLabel="Add Custom Date Row"
+                />
               </div>
             </Card>
 
-            {/* 3. Eligibility & Age Limit */}
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-              <Card title="3A. Eligibility & Qualification" sub="Educational qualification, minimum percentage, stream rules.">
-                <ListRows
-                  rows={rows.qualificationRows}
-                  setRows={setRows}
-                  type="qualificationRows"
-                  addText="Add Eligibility Criteria"
-                  placeholder="e.g., Class 12th passed with Physics, Chemistry & Biology (min 50%)"
-                />
-              </Card>
-
-              <Card title="3B. Age Limit & Relaxation" sub="Minimum age, maximum age & category relaxation rules.">
-                <KVRows
-                  rows={rows.ageRows}
-                  setRows={setRows}
-                  type="ageRows"
-                  addText="Add Age Rule"
-                  labelPH="Minimum Age / OBC Relaxation"
-                  valuePH="17 Years / +3 Years"
-                />
-              </Card>
-            </div>
-
-            {/* 4. Application Fee */}
-            <Card title="4. Application Fee Breakdown" sub="Category-wise fee (General / OBC / EWS, SC / ST / PwD, Female) and payment modes.">
-              <KVRows
-                rows={rows.feeRows}
-                setRows={setRows}
-                type="feeRows"
-                addText="Add Fee Category"
-                labelPH="General / OBC / EWS"
+            {/* 3. Structured Fee Builder */}
+            <Card title="3. Structured Application Fee" sub="Builds a clean 2-column Fee Table on Website & Mobile App.">
+              <KeyValBuilder
+                rows={builders.feeBreakdown}
+                onChange={(next) => setBuilders((prev) => ({ ...prev, feeBreakdown: next }))}
+                labelKey="label"
+                valueKey="amount"
+                labelPH="General / EWS"
                 valuePH="₹1,000"
+                addLabel="Add Category Fee Row"
               />
-              <div className="mt-4">
-                <Field
-                  label="Payment Modes"
-                  name="paymentMode"
-                  value={form.paymentMode}
-                  onChange={onChange}
-                  placeholder="Online: Debit Card / Credit Card / Net Banking / UPI"
-                />
+              <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Field label="Payment Mode" name="paymentMode" value={form.paymentMode} onChange={onChange} placeholder="UPI, Debit/Credit Card, Net Banking" />
+                <Field label="Short Fee Summary (Optional Override)" name="fees" value={form.fees} onChange={onChange} placeholder="Auto-generated if left blank (e.g. ₹500 – ₹1,000)" />
               </div>
             </Card>
 
-            {/* 5. Vacancies & Selection Process */}
-            <Card title="5. Vacancies, Selection Process & Instructions">
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {/* 4. Eligibility, Age Limit & Vacancy */}
+            <Card title="4. Eligibility, Age Limit & Vacancy" sub="Clean structured inputs — never shows raw unformatted walls of text.">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="md:col-span-2">
+                  <Field label="Qualification / Educational Eligibility" name="qualification" value={form.qualification} onChange={onChange} textarea placeholder="e.g., Bachelor Degree / Class 12th Passed with Physics, Chemistry & Biology" />
+                </div>
+                <Field label="Minimum Marks / Stream" name="minMarksOrStream" value={form.minMarksOrStream} onChange={onChange} placeholder="e.g., 50% aggregate (40% Reserved)" />
+                <Field label="Vacancy / Total Posts" name="vacancy" value={form.vacancy} onChange={onChange} placeholder="e.g., 14,582 Posts or 1,08,000 Seats" />
+                <Field label="Age Limit" name="ageLimit" value={form.ageLimit} onChange={onChange} placeholder="e.g., 18 – 27 Years as on 01 Jan 2027" />
+                <Field label="Age Relaxation" name="ageRelaxation" value={form.ageRelaxation} onChange={onChange} placeholder="e.g., OBC: +3 Yrs, SC/ST: +5 Yrs" />
+              </div>
+            </Card>
+
+            {/* 5. Selection Process, Pattern, Syllabus & Documents Builders */}
+            <Card title="5. Selection Steps, Exam Pattern, Syllabus & Documents" sub="Tip: You can paste multi-line bullet lists directly into any input box.">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-[11px] font-black uppercase tracking-widest text-gray-500">
-                    Total Vacancies / Seats Summary (Optional)
-                  </label>
-                  <div className="mb-3">
-                    <Field label="Quick Total Seats" name="seats" value={form.seats} onChange={onChange} placeholder="e.g., 14,582 Posts or 1,08,000 MBBS Seats" />
+                  <label className="block text-xs font-black text-gray-700 mb-2">Selection Process Steps (Numbered 1, 2, 3)</label>
+                  <ListBuilder
+                    items={builders.selectionProcess}
+                    onChange={(next) => setBuilders((prev) => ({ ...prev, selectionProcess: next }))}
+                    placeholder="e.g., Computer Based Test (Tier-1)"
+                    addLabel="Add Selection Step"
+                    numbered
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black text-gray-700 mb-2">Exam Pattern Rows</label>
+                  <ListBuilder
+                    items={builders.examPattern}
+                    onChange={(next) => setBuilders((prev) => ({ ...prev, examPattern: next }))}
+                    placeholder="e.g., Total Questions: 180 | Duration: 3 Hours | -1 Negative"
+                    addLabel="Add Pattern Row"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black text-gray-700 mb-2">Syllabus Highlights</label>
+                  <ListBuilder
+                    items={builders.syllabusHighlights}
+                    onChange={(next) => setBuilders((prev) => ({ ...prev, syllabusHighlights: next }))}
+                    placeholder="e.g., Quantitative Aptitude & Reasoning"
+                    addLabel="Add Syllabus Topic"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-black text-gray-700 mb-2">Key Instructions (Warning Callout)</label>
+                  <ListBuilder
+                    items={builders.keyInstructions}
+                    onChange={(next) => setBuilders((prev) => ({ ...prev, keyInstructions: next }))}
+                    placeholder="e.g., Photo must have clear white background"
+                    addLabel="Add Instruction"
+                  />
+                </div>
+              </div>
+
+              {/* Documents Required Chips */}
+              <div className="mt-6 pt-5 border-t border-gray-100">
+                <label className="block text-xs font-black text-gray-700 mb-2">Documents Required Checklist</label>
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {DOCUMENT_PRESETS.map((doc) => {
+                    const selected = builders.documentsRequired.includes(doc);
+                    return (
+                      <button
+                        key={doc}
+                        type="button"
+                        onClick={() => toggleDocPreset(doc)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-black border transition ${
+                          selected
+                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                            : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-emerald-300'
+                        }`}
+                      >
+                        {selected ? '✓ ' : '+ '}
+                        {doc}
+                      </button>
+                    );
+                  })}
+                </div>
+                {builders.documentsRequired.filter((d) => !DOCUMENT_PRESETS.includes(d)).length > 0 && (
+                  <div className="flex flex-wrap gap-2 mb-3">
+                    {builders.documentsRequired
+                      .filter((d) => !DOCUMENT_PRESETS.includes(d))
+                      .map((doc) => (
+                        <span
+                          key={doc}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900 text-white text-xs font-black"
+                        >
+                          {doc}
+                          <button type="button" onClick={() => toggleDocPreset(doc)}>
+                            <X size={12} />
+                          </button>
+                        </span>
+                      ))}
                   </div>
-                  <KVRows
-                    rows={rows.vacancyRows}
-                    setRows={setRows}
-                    type="vacancyRows"
-                    addText="Add Post / Seat Row"
-                    labelPH="Post / Course Name"
-                    valuePH="Seats / Count"
+                )}
+                <div className="flex gap-2 max-w-md">
+                  <input
+                    value={customDocInput}
+                    onChange={(e) => setCustomDocInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCustomDocument();
+                      }
+                    }}
+                    placeholder="Add custom required document..."
+                    className="flex-1 rounded-xl border border-gray-200 px-3.5 py-2 text-xs font-bold outline-none focus:border-emerald-500"
                   />
-                </div>
-
-                <div>
-                  <Field
-                    label="Selection Process / Exam Pattern & Syllabus Highlights"
-                    name="selectionProcess"
-                    value={form.selectionProcess}
-                    onChange={onChange}
-                    textarea
-                    placeholder="Stage 1: CBT Tier-1 (100 Qs, -0.25 negative marking)&#10;Stage 2: Tier-2 Mains&#10;Stage 3: Document Verification"
-                  />
-                </div>
-              </div>
-
-              <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 border-t border-gray-100 pt-5">
-                <div>
-                  <p className="mb-2 text-xs font-black uppercase tracking-wider text-gray-600">How to Apply Steps</p>
-                  <ListRows rows={rows.howRows} setRows={setRows} type="howRows" addText="Add Apply Step" placeholder="Visit official portal and register..." />
-                </div>
-                <div>
-                  <p className="mb-2 text-xs font-black uppercase tracking-wider text-gray-600">Key Instructions</p>
-                  <ListRows rows={rows.instructionRows} setRows={setRows} type="instructionRows" addText="Add Instruction" placeholder="Keep scanned photo and signature ready..." />
+                  <button
+                    type="button"
+                    onClick={addCustomDocument}
+                    className="px-4 py-2 rounded-xl bg-gray-950 text-white text-xs font-black"
+                  >
+                    Add
+                  </button>
                 </div>
               </div>
             </Card>
 
-            {/* 6. Official Portal & Visibility + Send Auto-Notification */}
+            {/* 6. Official Portal, Visibility & Auto-Notifications */}
             <Card title="6. Official Portal, Visibility & Notifications" badge="HTTPS Only">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="md:col-span-2">
@@ -1624,33 +1451,42 @@ export default function AddExamAlert() {
                       <Globe size={13} /> Domain Preview: <strong>{officialDomainPreview}</strong>
                     </span>
                     <span className="text-gray-500">
-                      Use official portals only (e.g., <code>.gov.in</code>, <code>.nic.in</code>, <code>.ac.in</code>).
+                      Only link to official <code>.gov.in</code>, <code>.nic.in</code>, or <code>.ac.in</code> portals.
                     </span>
                   </div>
                 </div>
-
-                <Field label="Apply Online Link (Optional)" name="applyOnlineLink" value={form.applyOnlineLink} onChange={onChange} placeholder="https://..." />
                 <Field label="Notification PDF Link (Optional)" name="notificationLink" value={form.notificationLink} onChange={onChange} placeholder="https://..." />
                 <Field label="Syllabus PDF Link (Optional)" name="syllabusLink" value={form.syllabusLink} onChange={onChange} placeholder="https://..." />
-                <Field label="Official Root Website (Optional)" name="officialWebsite" value={form.officialWebsite} onChange={onChange} placeholder="https://..." />
               </div>
 
               <div className="mt-5 pt-5 border-t border-gray-100 space-y-4">
-                <label className="inline-flex items-center gap-2.5 text-sm font-black text-gray-900 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.isPublished}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setForm((prev) => ({ ...prev, isPublished: checked }));
-                      if (checked && !(editId && editBaseline?.isPublished) && manualNotifChoice === null) {
-                        setSendAutoNotification(true);
-                      }
-                    }}
-                    className="w-4 h-4 accent-emerald-600"
-                  />
-                  Published (Live on Website &amp; Mobile App)
-                </label>
+                <div className="flex flex-wrap gap-6">
+                  <label className="inline-flex items-center gap-2.5 text-sm font-black text-gray-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isPublished}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setForm((prev) => ({ ...prev, isPublished: checked }));
+                        if (checked && !(editId && editBaseline?.isPublished) && manualNotifChoice === null) {
+                          setSendAutoNotification(true);
+                        }
+                      }}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    Published (Visible on Website &amp; App)
+                  </label>
+
+                  <label className="inline-flex items-center gap-2.5 text-sm font-black text-gray-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isFeatured}
+                      onChange={(e) => setForm((prev) => ({ ...prev, isFeatured: e.target.checked }))}
+                      className="w-4 h-4 accent-amber-500"
+                    />
+                    <Star size={15} className="text-amber-500" /> Featured Exam
+                  </label>
+                </div>
 
                 <AutoNotificationCard
                   checked={sendAutoNotification}
@@ -1666,9 +1502,9 @@ export default function AddExamAlert() {
             </Card>
 
             {/* SEO Settings */}
-            <Card title="SEO Settings (Website Search Discovery)" sub={`Current SEO Score: ${seoScore}/100`}>
+            <Card title="SEO Settings (Website Discovery)" sub={`Current SEO Score: ${seoScore}/100`}>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                <p className="text-xs font-bold text-emerald-800">Auto-fills SEO title, description &amp; keywords from your exam details.</p>
+                <p className="text-xs font-bold text-emerald-800">Auto-fills SEO metadata from your structured exam fields.</p>
                 <button type="button" onClick={generateSEO} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
                   Auto Generate SEO
                 </button>
@@ -1680,7 +1516,7 @@ export default function AddExamAlert() {
                 <Field label="Canonical URL" name="canonicalUrl" value={form.canonicalUrl} onChange={onChange} />
                 <div>
                   <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">Robots</label>
-                  <select name="robots" value={form.robots} onChange={onChange} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold outline-none">
+                  <select name="robots" value={form.robots} onChange={onChange} className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-bold outline-none">
                     <option>index, follow</option>
                     <option>noindex, nofollow</option>
                   </select>
@@ -1745,7 +1581,7 @@ export default function AddExamAlert() {
                       className="rounded-xl border border-gray-200 bg-white py-2.5 pl-8 pr-6 text-xs font-black text-gray-700 outline-none"
                     >
                       <option value="All">Category: All</option>
-                      {PRIMARY_CATEGORIES.map((c) => (
+                      {EXAM_CATEGORIES.map((c) => (
                         <option key={c} value={c}>{c}</option>
                       ))}
                     </select>
@@ -1757,7 +1593,7 @@ export default function AddExamAlert() {
                     className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-black text-gray-700 outline-none"
                   >
                     <option value="All">Status: All</option>
-                    {EXAM_STAGE_STATUSES.map((s) => (
+                    {DISPLAY_STATUSES.map((s) => (
                       <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
@@ -1767,7 +1603,7 @@ export default function AddExamAlert() {
                     onChange={(e) => setVisibilityFilter(e.target.value)}
                     className="rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-black text-gray-700 outline-none"
                   >
-                    <option value="All">State: All</option>
+                    <option value="All">Visibility: All</option>
                     <option value="Published">Published</option>
                     <option value="Draft">Draft</option>
                   </select>
@@ -1798,9 +1634,9 @@ export default function AddExamAlert() {
                       <th className="px-4 py-3.5">Category</th>
                       <th className="px-4 py-3.5">Quick Status</th>
                       <th className="px-4 py-3.5">Last Date</th>
-                      <th className="px-4 py-3.5">Exam Date</th>
+                      <th className="px-4 py-3.5">Fee Range</th>
                       <th className="px-4 py-3.5">Official Domain</th>
-                      <th className="px-4 py-3.5">Visibility</th>
+                      <th className="px-4 py-3.5">State</th>
                       <th className="px-5 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1808,19 +1644,22 @@ export default function AddExamAlert() {
                   <tbody className="divide-y divide-gray-100 text-sm">
                     {filtered.map((exam) => {
                       const id = exam._id || exam.id;
-                      const stage = computeDisplayStage(exam);
-                      const { primary } = parseCategories(exam.category);
+                      const stage = getDisplayStatus(exam);
+                      const stageMeta = getStatusBadgeMeta(stage);
+                      const primary = getPrimaryCategory(exam.category);
                       const isPub = exam.isPublished !== false;
                       const domainHost =
                         exam.officialSourceDomain ||
                         extractHttpsHost(exam.officialUrl || exam.officialLink || exam.applyOnlineLink || exam.officialWebsite) ||
                         '—';
-                      const timerText = getExpiryTimer(exam.lastDate, exam.status);
 
                       return (
                         <tr key={id} className="hover:bg-gray-50/70">
-                          <td className="px-5 py-4 max-w-[280px]">
-                            <p className="font-black text-gray-900 truncate">{exam.title}</p>
+                          <td className="px-5 py-4 max-w-[270px]">
+                            <div className="flex items-center gap-1.5">
+                              {exam.isFeatured && <Star size={13} className="text-amber-500 fill-amber-400 shrink-0" />}
+                              <p className="font-black text-gray-900 truncate">{exam.title}</p>
+                            </div>
                             <p className="text-xs font-semibold text-gray-500 truncate mt-0.5">
                               {exam.conductingBody || exam.board || exam.department}
                             </p>
@@ -1836,28 +1675,21 @@ export default function AddExamAlert() {
                             <select
                               value={stage}
                               disabled={inlineBusyId === id}
-                              onChange={(e) => handleQuickStageChange(exam, e.target.value)}
-                              className={`rounded-full border px-2.5 py-1 text-[11px] font-black outline-none cursor-pointer ${
-                                STAGE_BADGE_MAP[stage] || STAGE_BADGE_MAP.Open
-                              }`}
+                              onChange={(e) => handleQuickStatusChange(exam, e.target.value)}
+                              className={`rounded-full border px-2.5 py-1 text-[11px] font-black outline-none cursor-pointer ${stageMeta.pill}`}
                             >
-                              {EXAM_STAGE_STATUSES.map((st) => (
+                              {DISPLAY_STATUSES.map((st) => (
                                 <option key={st} value={st}>{st}</option>
                               ))}
                             </select>
-                            {stage === 'Closed' && timerText && timerText !== 'READY_TO_DELETE' && (
-                              <div className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-red-50 px-2 py-0.5 text-[10px] font-black text-red-600 border border-red-100">
-                                <Timer size={10} /> {timerText}
-                              </div>
-                            )}
                           </td>
 
                           <td className="px-4 py-4 text-xs font-bold text-gray-700 whitespace-nowrap">
                             {exam.lastDate ? new Date(exam.lastDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'TBA'}
                           </td>
 
-                          <td className="px-4 py-4 text-xs font-semibold text-gray-600 whitespace-nowrap">
-                            {exam.examDate || 'TBA'}
+                          <td className="px-4 py-4 text-xs font-bold text-gray-700 whitespace-nowrap">
+                            {extractShortFeeRange(exam)}
                           </td>
 
                           <td className="px-4 py-4 text-xs font-mono text-gray-600 max-w-[160px] truncate">
@@ -1911,7 +1743,7 @@ export default function AddExamAlert() {
                     {!filtered.length && (
                       <tr>
                         <td colSpan="8" className="px-6 py-16 text-center text-sm font-bold text-gray-400">
-                          No exam alerts found matching your filters.
+                          No exams found matching your filters.
                         </td>
                       </tr>
                     )}

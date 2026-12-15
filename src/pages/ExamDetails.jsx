@@ -1,526 +1,744 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
+  AlertTriangle,
   ArrowLeft,
   BadgeIndianRupee,
+  Bookmark,
   BookOpen,
-  Briefcase,
-  Building,
+  Building2,
   Calendar,
   CheckCircle2,
-  Clock3,
+  ClipboardCheck,
+  Clock,
   ExternalLink,
-  FileText,
+  FileCheck2,
+  Globe,
   GraduationCap,
-  Link as LinkIcon,
-  ShieldCheck,
+  Layers,
+  Share2,
+  ShieldAlert,
   Sparkles,
+  Users,
 } from 'lucide-react';
+import { auth } from '../firebase';
 import SEO from '../components/SEO';
+import Header from '../components/home/Header';
 import Footer from '../components/Footer';
+import { formatApiError, getApiBaseUrl } from '../utils/apiBase';
+import {
+  buildDatesTimeline,
+  extractHttpsHost,
+  extractShortFeeRange,
+  formatExamDate,
+  getDeadlineUrgency,
+  getDisplayStatus,
+  getPrimaryCategory,
+  getStatusBadgeMeta,
+  isSafeHttpsUrl,
+  parseKVField,
+  parseListField,
+} from '../utils/examFormatters';
 
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? 'http://localhost:5000' : '')
-).replace(/\/$/, '');
+const API_BASE = getApiBaseUrl();
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 
-const isSafeExternalUrl = (url) => {
-  if (!url || typeof url !== 'string') return false;
-
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
+const TONE_DOT = {
+  red: 'bg-red-500 ring-red-100',
+  emerald: 'bg-emerald-500 ring-emerald-100',
+  blue: 'bg-blue-500 ring-blue-100',
+  amber: 'bg-amber-500 ring-amber-100',
+  purple: 'bg-purple-500 ring-purple-100',
+  indigo: 'bg-indigo-500 ring-indigo-100',
+  slate: 'bg-slate-600 ring-slate-200',
 };
 
-const safeValue = (value, fallback = 'Not specified') => {
-  if (value === null || value === undefined) return fallback;
-  const text = String(value).trim();
-  return text || fallback;
-};
+function SectionCard({ id, icon: Icon, title, sub, children, accent = 'emerald' }) {
+  const iconTone =
+    accent === 'amber'
+      ? 'bg-amber-50 border-amber-200 text-amber-700'
+      : accent === 'blue'
+        ? 'bg-blue-50 border-blue-200 text-blue-700'
+        : accent === 'purple'
+          ? 'bg-purple-50 border-purple-200 text-purple-700'
+          : 'bg-emerald-50 border-emerald-200 text-emerald-700';
 
-const fmt = (value) => {
-  if (!value) return 'Not specified';
-
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime())
-    ? safeValue(value)
-    : date.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      });
-};
-
-const splitRows = (value) => {
-  if (!value) return [];
-
-  if (Array.isArray(value)) {
-    return value.map(String).map((item) => item.trim()).filter(Boolean);
-  }
-
-  if (typeof value === 'object') {
-    return Object.entries(value)
-      .filter(([, v]) => v !== null && v !== undefined && String(v).trim() !== '')
-      .map(([k, v]) => `${k}: ${v}`);
-  }
-
-  return String(value)
-    .replace(/\r/g, '')
-    .split(/\n|\||;|•|\u2022/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-};
-
-const parseKV = (value, fallback) =>
-  splitRows(value).map((row) => {
-    const parts = row.split(/:|-/);
-
-    if (parts.length > 1) {
-      const label = parts.shift().trim();
-      return {
-        label: label || fallback,
-        value: parts.join('-').trim() || row,
-      };
-    }
-
-    return { label: fallback, value: row };
-  });
-
-function Card({ icon: Icon, title, sub, children }) {
   return (
-    <section className="overflow-hidden rounded-[1.45rem] border border-gray-200 bg-white shadow-sm">
-      <div className="flex items-start gap-3 border-b border-gray-100 px-5 py-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-700">
-          <Icon size={20} />
+    <section
+      id={id}
+      className="scroll-mt-28 rounded-3xl border border-gray-200 bg-white shadow-sm overflow-hidden"
+    >
+      <div className="flex items-start gap-3 border-b border-gray-100 px-5 sm:px-6 py-4">
+        <div className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 ${iconTone}`}>
+          <Icon size={19} />
         </div>
-        <div>
-          <h2 className="font-black text-gray-900">{title}</h2>
-          {sub ? <p className="mt-1 text-xs font-semibold text-gray-500">{sub}</p> : null}
+        <div className="min-w-0">
+          <h2 className="text-base sm:text-lg font-black text-gray-900">{title}</h2>
+          {sub && <p className="text-xs font-semibold text-gray-500 mt-0.5">{sub}</p>}
         </div>
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-5 sm:p-6">{children}</div>
     </section>
-  );
-}
-
-function KVGrid({ items }) {
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {items.map((item, index) => (
-        <div
-          key={`${item.label}-${index}`}
-          className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4"
-        >
-          <p className="mb-1 text-[11px] font-black uppercase tracking-widest text-emerald-700">
-            {item.label}
-          </p>
-          <p className="text-sm font-black leading-relaxed text-gray-900">
-            {item.value}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ListBox({ items }) {
-  return (
-    <div className="space-y-3">
-      {items.map((item, index) => (
-        <div
-          key={`${item}-${index}`}
-          className="flex items-start gap-3 rounded-2xl border border-purple-100 bg-purple-50/60 p-4"
-        >
-          <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-xs font-black">
-            {index + 1}
-          </div>
-          <p className="text-sm font-bold leading-relaxed text-gray-900">
-            {item}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function LoadingScreen() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC]">
-      <div className="text-center">
-        <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-600" />
-        <p className="mt-4 text-sm font-bold text-gray-500">Loading exam details...</p>
-      </div>
-    </div>
-  );
-}
-
-function NotFoundScreen({ examKey = '' }) {
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#F8FAFC] px-4 text-center">
-      <SEO
-        title="Exam Not Found | EduFill"
-        description="The requested exam update could not be found or has expired."
-        url={examKey ? `/exam/${examKey}` : '/exams'}
-        noindex={true}
-      />
-      <h1 className="text-2xl font-black text-gray-900">Exam Not Found</h1>
-      <p className="mt-2 max-w-md text-sm font-semibold text-gray-500">
-        Ye job update available nahi hai ya URL galat hai.
-      </p>
-      <Link
-        to="/exams"
-        className="mt-5 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-black text-white hover:bg-emerald-700"
-      >
-        Back to Exams
-      </Link>
-    </div>
   );
 }
 
 export default function ExamDetails() {
   const params = useParams();
   const navigate = useNavigate();
-  const examKey = params.slug || params.id || params.idOrSlug;
+  const examKey = params.slug || params.idOrSlug || params.id;
 
+  const [authUser, setAuthUser] = useState(null);
   const [exam, setExam] = useState(null);
-  const [status, setStatus] = useState('loading'); // loading | success | not-found
+  const [status, setStatus] = useState('loading');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [savingBookmark, setSavingBookmark] = useState(false);
+  const [toast, setToast] = useState(null);
   const requestIdRef = useRef(0);
+
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => setAuthUser(user || null));
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-
     const controller = new AbortController();
-    const currentRequestId = requestIdRef.current + 1;
-    requestIdRef.current = currentRequestId;
+    const currentId = requestIdRef.current + 1;
+    requestIdRef.current = currentId;
 
-    const fetchExam = async () => {
+    const loadExam = async () => {
       if (!examKey) {
         setStatus('not-found');
-        setExam(null);
         return;
       }
 
       try {
         setStatus('loading');
-        setExam(null);
+        setErrorMsg('');
+        const headers = {};
+        if (auth.currentUser) {
+          const token = await auth.currentUser.getIdToken().catch(() => null);
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
 
-        const response = await axios.get(`${API_BASE}/api/exams/${examKey}`, {
+        const res = await axios.get(`${API_BASE}/api/exams/${encodeURIComponent(examKey)}`, {
+          headers,
           signal: controller.signal,
         });
 
-        // Important: ignore stale/aborted request results.
-        if (controller.signal.aborted || requestIdRef.current !== currentRequestId) return;
+        if (controller.signal.aborted || requestIdRef.current !== currentId) return;
 
-        const data = response.data?.exam || response.data;
-
+        const data = res.data?.data || res.data?.exam || res.data;
         if (data && (data._id || data.title)) {
           setExam(data);
           setStatus('success');
         } else {
-          setExam(null);
           setStatus('not-found');
         }
-      } catch (error) {
-        // Important: do not set not-found for aborted request.
-        // React StrictMode/dev mode abort can otherwise show flicker for a few milliseconds.
-        if (controller.signal.aborted || requestIdRef.current !== currentRequestId) return;
-
-        if (error.name === 'CanceledError' || error.code === 'ERR_CANCELED') return;
-
-        if (import.meta.env.DEV) {
-          console.warn('Exam fetch error:', error);
-        }
-        setExam(null);
+      } catch (err) {
+        if (controller.signal.aborted || requestIdRef.current !== currentId) return;
+        if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
+        setErrorMsg(formatApiError(err, 'Exam details could not be loaded.', API_BASE));
         setStatus('not-found');
       }
     };
 
-    fetchExam();
-
+    loadExam();
     return () => controller.abort();
-  }, [examKey]);
+  }, [examKey, authUser?.uid]);
 
-  const fees = useMemo(() => parseKV(exam?.applicationFee, 'Application Fee'), [exam?.applicationFee]);
-  const ages = useMemo(() => parseKV(exam?.ageLimit, 'Age Limit'), [exam?.ageLimit]);
-  const vacancies = useMemo(() => parseKV(exam?.totalVacancies, 'Vacancy'), [exam?.totalVacancies]);
-  const qualifications = useMemo(() => splitRows(exam?.qualification), [exam?.qualification]);
-  const how = useMemo(() => splitRows(exam?.howToApply), [exam?.howToApply]);
-  const instructions = useMemo(() => splitRows(exam?.importantInstructions), [exam?.importantInstructions]);
+  const handleToggleSave = async () => {
+    if (!exam?._id) return;
+    if (!auth.currentUser) {
+      showToast('info', 'Please sign in via Vault to save this exam.');
+      navigate('/vault');
+      return;
+    }
 
-  if (status === 'loading') return <LoadingScreen />;
-  if (status === 'not-found' || !exam) return <NotFoundScreen examKey={examKey} />;
+    const wasSaved = Boolean(exam.isSaved);
+    setSavingBookmark(true);
+    setExam((prev) => (prev ? { ...prev, isSaved: !wasSaved } : prev));
 
-  const cleanSlug = exam.slug || examKey || exam._id || '';
-  const rawCanonical = exam.canonicalUrl || '';
-  const pageUrl =
-    rawCanonical && rawCanonical.includes('edufills.com/exam/')
-      ? rawCanonical
-      : `${SITE_URL}/exam/${cleanSlug}`;
-  const seoTitle = exam.seoTitle || `${exam.title} | EduFill`;
-  const description =
-    exam.metaDescription ||
-    exam.shortInfo ||
-    `Check ${exam.title} important dates, application fee, age limit, vacancies and eligibility.`;
-
-  const jobSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'JobPosting',
-    title: safeValue(exam.title, 'EduFill Exam Update'),
-    description,
-    hiringOrganization: {
-      '@type': 'Organization',
-      name: exam.department || 'EduFill',
-      ...(isSafeExternalUrl(exam.officialWebsite || exam.officialLink)
-        ? { sameAs: exam.officialWebsite || exam.officialLink }
-        : {}),
-    },
-    datePosted: exam.postDate || exam.createdAt,
-    ...(exam.lastDate ? { validThrough: exam.lastDate } : {}),
-    employmentType: 'FULL_TIME',
-    url: pageUrl,
-    jobLocation: {
-      '@type': 'Place',
-      address: {
-        '@type': 'PostalAddress',
-        addressCountry: 'IN',
-      },
-    },
-    applicantLocationRequirements: {
-      '@type': 'Country',
-      name: 'India',
-    },
+    try {
+      const token = await auth.currentUser.getIdToken();
+      const headers = { Authorization: `Bearer ${token}` };
+      if (wasSaved) {
+        await axios.delete(`${API_BASE}/api/exams/${exam._id}/save`, { headers });
+        showToast('success', 'Removed from Saved Exams.');
+      } else {
+        await axios.post(`${API_BASE}/api/exams/${exam._id}/save`, {}, { headers });
+        showToast('success', 'Exam saved to your profile!');
+      }
+    } catch (err) {
+      setExam((prev) => (prev ? { ...prev, isSaved: wasSaved } : prev));
+      showToast('error', formatApiError(err, 'Could not update bookmark.', API_BASE));
+    } finally {
+      setSavingBookmark(false);
+    }
   };
 
-  const eventSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'EducationEvent',
-    name: safeValue(exam.title, 'EduFill Exam Update'),
-    description,
-    organizer: {
-      '@type': 'Organization',
-      name: exam.department || 'EduFill',
-      url: isSafeExternalUrl(exam.officialWebsite || exam.officialLink)
-        ? exam.officialWebsite || exam.officialLink
-        : SITE_URL,
-    },
-    eventStatus:
-      exam.status === 'Expired'
-        ? 'https://schema.org/EventCancelled'
-        : 'https://schema.org/EventScheduled',
-    startDate: exam.startDate || exam.postDate || exam.createdAt,
-    ...(exam.lastDate ? { endDate: exam.lastDate } : {}),
-    url: pageUrl,
+  const handleShare = async () => {
+    if (!exam) return;
+    const shareUrl = window.location.href;
+    const shareText = `${exam.title} (${exam.conductingBody || exam.department || ''}) — Dates, Eligibility & Official Portal on Edufills:`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: exam.title, text: shareText, url: shareUrl });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+        showToast('success', 'Exam link copied to clipboard!');
+      }
+    } catch {
+      // dismissed cleanly
+    }
   };
 
-  const links = [
-    ['Apply Online', exam.applyOnlineLink],
-    ['Download Notification', exam.notificationLink || exam.officialLink],
-    ['Download Syllabus', exam.syllabusLink],
-    ['Official Website', exam.officialWebsite || exam.officialLink],
-  ].filter((item) => isSafeExternalUrl(item[1]));
+  const scrollToSection = (sectionId) => {
+    const el = document.getElementById(sectionId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
-  return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] font-sans">
-      <SEO
-        title={seoTitle}
-        description={description}
-        keywords={exam.keywords}
-        url={`/exam/${cleanSlug}`}
-        canonical={pageUrl}
-        image={exam.ogImage || `${SITE_URL}/seo-banner.jpg`}
-        imageAlt={exam.title}
-        type="article"
-        publishedTime={exam.postDate || exam.createdAt}
-        modifiedTime={exam.updatedAt || exam.postDate || exam.createdAt}
-        section={exam.category || 'Exam Alert'}
-        robots={exam.robots || 'index, follow, max-image-preview:large, max-snippet:-1'}
-        breadcrumbs={[
-          { name: 'Home', url: '/' },
-          { name: 'Latest Exams', url: '/exams' },
-          { name: exam.title, url: `/exam/${cleanSlug}` },
-        ]}
-        schema={[jobSchema, eventSchema]}
-      />
+  const timelineDates = useMemo(() => buildDatesTimeline(exam || {}), [exam]);
+  const feeRows = useMemo(
+    () =>
+      Array.isArray(exam?.feeBreakdown) && exam.feeBreakdown.length
+        ? exam.feeBreakdown.map((r) => ({ label: r.label, value: r.amount }))
+        : parseKVField(exam?.fees || exam?.applicationFee, 'Category'),
+    [exam]
+  );
+  const ageRows = useMemo(() => {
+    const rows = [];
+    if (exam?.ageLimit) {
+      const parsed = parseKVField(exam.ageLimit, 'Age Limit');
+      rows.push(...(parsed.length ? parsed : [{ label: 'Age Limit', value: exam.ageLimit }]));
+    }
+    if (exam?.ageRelaxation) {
+      rows.push({ label: 'Age Relaxation', value: exam.ageRelaxation });
+    }
+    return rows;
+  }, [exam]);
 
-      <header className="relative overflow-hidden bg-gray-950 pb-14 sm:pb-20 pt-6 sm:pt-10 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.18),transparent_30%),radial-gradient(circle_at_bottom_left,rgba(59,130,246,0.15),transparent_25%)]" />
+  const eligibilityItems = useMemo(
+    () => parseListField(exam?.qualification || exam?.eligibility),
+    [exam]
+  );
+  const selectionSteps = useMemo(() => {
+    const steps = parseListField(exam?.selectionProcess);
+    return steps.length ? steps : parseListField(exam?.howToApply);
+  }, [exam]);
+  const patternRows = useMemo(() => parseKVField(exam?.examPattern, 'Pattern'), [exam]);
+  const syllabusList = useMemo(() => parseListField(exam?.syllabusHighlights), [exam]);
+  const docsList = useMemo(() => parseListField(exam?.documentsRequired), [exam]);
+  const instructionList = useMemo(
+    () =>
+      parseListField(
+        Array.isArray(exam?.keyInstructions) && exam.keyInstructions.length
+          ? exam.keyInstructions
+          : exam?.importantInstructions
+      ),
+    [exam]
+  );
 
-        <div className="relative z-10 mx-auto max-w-6xl px-4 md:px-8">
-          <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-xs font-bold text-gray-400">
-            <Link to="/" className="hover:text-emerald-300 transition-colors">Home</Link>
-            <span aria-hidden="true">/</span>
-            <Link to="/exams" className="hover:text-emerald-300 transition-colors">Latest Exams</Link>
-            <span aria-hidden="true">/</span>
-            <span className="text-gray-200 truncate max-w-xs sm:max-w-md" aria-current="page">{exam.title}</span>
-          </nav>
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+        <Header currentUser={authUser} />
+        <div className="flex-1 max-w-5xl w-full mx-auto px-4 py-10 space-y-5">
+          <div className="h-52 rounded-3xl bg-white border border-gray-200 animate-pulse" />
+          <div className="h-64 rounded-3xl bg-white border border-gray-200 animate-pulse" />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
+  if (status === 'not-found' || !exam) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+        <SEO
+          title="Exam Not Found | Edufills"
+          description="The requested exam could not be found or is no longer active."
+          url={examKey ? `/exam/${examKey}` : '/exams'}
+          noindex={true}
+        />
+        <Header currentUser={authUser} />
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-16 text-center">
+          <h1 className="text-2xl font-black text-gray-900">Exam Not Available</h1>
+          <p className="mt-2 max-w-md text-sm font-semibold text-gray-500">
+            {errorMsg || 'This exam alert could not be found or has been archived.'}
+          </p>
           <Link
             to="/exams"
-            className="mb-8 inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-2.5 text-sm font-bold text-gray-300 hover:bg-white/10 hover:text-white"
+            className="mt-5 rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-black text-white hover:bg-emerald-700"
           >
-            <ArrowLeft size={16} /> Back to Exams
+            Back to All Exams
+          </Link>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  const displayStatus = getDisplayStatus(exam);
+  const statusMeta = getStatusBadgeMeta(displayStatus);
+  const urgencyText = getDeadlineUrgency(exam.lastDate || exam.lastDateToApply, displayStatus);
+  const bodyName = exam.conductingBody || exam.board || exam.department;
+  const primaryCat = getPrimaryCategory(exam.category);
+  const lastDateLabel = formatExamDate(exam.lastDate || exam.lastDateToApply);
+  const examDateLabel = formatExamDate(exam.examDate);
+  const shortFee = extractShortFeeRange(exam);
+  const shortQual = eligibilityItems[0] || exam.minMarksOrStream || '';
+  const vacancyText = String(exam.vacancy || exam.totalVacancies || exam.seats || '').trim();
+  const overviewText = String(exam.description || exam.shortDescription || exam.overview || exam.shortInfo || '').trim();
+
+  const rawOfficialUrl =
+    exam.officialUrl || exam.applyOnlineLink || exam.officialLink || exam.officialWebsite || '';
+  const safeOfficialUrl = isSafeHttpsUrl(rawOfficialUrl) ? rawOfficialUrl.trim() : '';
+  const officialDomain = exam.officialSourceDomain || extractHttpsHost(safeOfficialUrl);
+
+  const extraLinks = [
+    ['Download Official Notification', exam.notificationLink],
+    ['Download Syllabus', exam.syllabusLink],
+  ].filter(([, url]) => isSafeHttpsUrl(url));
+
+  const cleanSlug = exam.slug || examKey || exam._id || '';
+  const canonicalUrl = `${SITE_URL}/exam/${cleanSlug}`;
+
+  const jumpTabs = [
+    { id: 'section-dates', label: 'Dates', show: timelineDates.length > 0 },
+    { id: 'section-eligibility', label: 'Eligibility', show: eligibilityItems.length > 0 || ageRows.length > 0 || Boolean(exam.minMarksOrStream) },
+    { id: 'section-fees', label: 'Fees', show: feeRows.length > 0 || Boolean(exam.paymentMode) },
+    {
+      id: 'section-pattern-docs',
+      label: 'Pattern & Docs',
+      show: selectionSteps.length > 0 || patternRows.length > 0 || syllabusList.length > 0 || docsList.length > 0,
+    },
+  ].filter((t) => t.show);
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans pb-24 lg:pb-0">
+      <SEO
+        title={exam.seoTitle || `${exam.title} | Edufills`}
+        description={exam.metaDescription || overviewText || `Dates, fees, eligibility & official link for ${exam.title}.`}
+        keywords={exam.keywords}
+        url={`/exam/${cleanSlug}`}
+        canonical={canonicalUrl}
+        image={exam.ogImage || `${SITE_URL}/seo-banner.jpg`}
+        type="article"
+      />
+
+      <Header currentUser={authUser} />
+
+      {toast && (
+        <div
+          className={`fixed top-20 right-4 z-[90] max-w-sm flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl border text-xs font-black ${
+            toast.type === 'error'
+              ? 'bg-red-600 text-white border-red-500'
+              : toast.type === 'info'
+                ? 'bg-slate-900 text-white border-slate-700'
+                : 'bg-emerald-600 text-white border-emerald-500'
+          }`}
+        >
+          <Sparkles size={15} />
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      <main className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-8 py-6 sm:py-9 space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            to="/exams"
+            className="inline-flex items-center gap-2 text-xs sm:text-sm font-black text-gray-700 hover:text-emerald-700 bg-white border border-gray-200 px-4 py-2 rounded-2xl shadow-sm transition"
+          >
+            <ArrowLeft size={15} /> Back to Exams
           </Link>
 
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-              <Building size={14} /> {exam.department || 'Department'}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/20 bg-blue-500/15 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-blue-300">
-              <Sparkles size={14} /> {exam.category || 'Exam'}
-            </span>
-          </div>
-
-          <h1 className="mb-3 sm:mb-4 max-w-5xl text-2xl sm:text-3xl font-black leading-tight text-white md:text-4xl lg:text-5xl">
-            {exam.title}
-          </h1>
-
-          <p className="max-w-4xl text-sm font-medium leading-relaxed text-gray-300 md:text-base">
-            {exam.shortInfo || description}
-          </p>
-
-          <div className="mt-8 grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-            {[
-              ['Start Date', fmt(exam.startDate)],
-              ['Last Date', fmt(exam.lastDate)],
-              ['Exam Date', exam.examDate || 'Notify Later'],
-              ['Vacancies', exam.totalVacancies || 'Check Notice'],
-            ].map(([label, value]) => (
-              <div key={label} className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <p className="mb-1 text-[11px] font-black uppercase tracking-widest text-gray-400">
-                  {label}
-                </p>
-                <p className="text-sm font-black text-white">{value}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </header>
-
-      <main className="-mt-10 mx-auto w-full max-w-6xl flex-1 px-4 py-10 md:px-8">
-        <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
-          <div className="xl:col-span-2">
-            <Card icon={Calendar} title="Important Dates" sub="Application timeline and exam schedule.">
-              <KVGrid
-                items={[
-                  { label: 'Post Date', value: fmt(exam.postDate) },
-                  { label: 'Application Start', value: fmt(exam.startDate) },
-                  { label: 'Last Date', value: fmt(exam.lastDate) },
-                  { label: 'Fee Last Date', value: fmt(exam.payFeeLastDate) },
-                  { label: 'Exam Date', value: exam.examDate || 'As per schedule' },
-                  { label: 'Admit Card', value: exam.admitCardDate || 'Before exam' },
-                ]}
-              />
-            </Card>
-          </div>
-
-          <Card icon={FileText} title="Exam Overview" sub="Basic information.">
-            <div className="space-y-3 text-sm">
-              <div className="flex justify-between gap-3">
-                <span className="font-bold text-gray-500">Department</span>
-                <span className="text-right font-black text-gray-900">{exam.department || 'N/A'}</span>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="font-bold text-gray-500">Advt No.</span>
-                <span className="text-right font-black text-gray-900">{exam.notificationNumber || 'N/A'}</span>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="font-bold text-gray-500">Category</span>
-                <span className="text-right font-black text-gray-900">{exam.category || 'N/A'}</span>
-              </div>
-              <div className="flex justify-between gap-3">
-                <span className="font-bold text-gray-500">Status</span>
-                <span className="text-right font-black text-emerald-600">{exam.status || 'Active'}</span>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card icon={BadgeIndianRupee} title="Application Fee" sub={exam.paymentMode || 'Category-wise fee details.'}>
-            <KVGrid items={fees.length ? fees : [{ label: 'Application Fee', value: 'Check official notification' }]} />
-          </Card>
-
-          <Card icon={Clock3} title="Age Limit" sub="Age rules and relaxation.">
-            <KVGrid items={ages.length ? ages : [{ label: 'Age Limit', value: 'Not specified' }]} />
-          </Card>
-        </div>
-
-        <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card icon={Briefcase} title="Vacancies" sub="Total posts and post-wise details.">
-            <KVGrid items={vacancies.length ? vacancies : [{ label: 'Total Vacancies', value: 'Not specified' }]} />
-          </Card>
-
-          <Card icon={GraduationCap} title="Educational Qualification" sub="Eligibility details.">
-            <ListBox items={qualifications.length ? qualifications : ['Please check official notification for detailed eligibility.']} />
-          </Card>
-        </div>
-
-        <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card icon={BookOpen} title="How to Apply" sub="Step-by-step process.">
-            <ListBox
-              items={
-                how.length
-                  ? how
-                  : ['Read the notification before applying online.', 'Fill the form carefully and check all details before final submit.']
-              }
-            />
-          </Card>
-
-          <Card icon={ShieldCheck} title="Important Instructions" sub="Before applying.">
-            <ListBox
-              items={
-                instructions.length
-                  ? instructions
-                  : ['Keep required documents ready.', 'Check preview before final submit.']
-              }
-            />
-          </Card>
-        </div>
-
-        {links.length ? (
-          <Card icon={LinkIcon} title="Important Links" sub="Official links for application and notification.">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {links.map(([label, url]) => (
-                <a
-                  key={label}
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm font-black text-gray-900 hover:border-emerald-200 hover:bg-emerald-50"
-                >
-                  {label} <ExternalLink size={16} />
-                </a>
-              ))}
-            </div>
-          </Card>
-        ) : null}
-
-        <div className="my-8 rounded-[1.75rem] border border-emerald-100 bg-gradient-to-r from-emerald-50 to-blue-50 p-5 md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="mb-2 flex items-center gap-2 text-sm font-black text-emerald-700">
-                <CheckCircle2 size={18} /> Fill Form Safely
-              </div>
-              <p className="max-w-3xl text-sm font-semibold leading-relaxed text-gray-700">
-                Category, fee, age, qualification and official notification verify karke hi form submit karein.
-              </p>
-            </div>
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => navigate('/live-connect')}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3.5 font-black text-white hover:bg-emerald-600"
+              disabled={savingBookmark}
+              onClick={handleToggleSave}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-black transition ${
+                exam.isSaved
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                  : 'bg-white border-gray-200 text-gray-700 hover:bg-gray-50'
+              }`}
             >
-              Fill Form via EduFill
+              <Bookmark size={14} className={exam.isSaved ? 'fill-emerald-600 text-emerald-600' : ''} />
+              {exam.isSaved ? 'Saved' : 'Save'}
+            </button>
+            <button
+              type="button"
+              onClick={handleShare}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs font-black transition"
+            >
+              <Share2 size={14} /> Share
             </button>
           </div>
         </div>
+
+        {/* Hero Summary Card */}
+        <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-7 shadow-sm space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {bodyName && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-black">
+                  <Building2 size={13} className="text-slate-500" /> {bodyName}
+                </span>
+              )}
+              <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-xs font-black">
+                {primaryCat}
+              </span>
+            </div>
+
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-black ${statusMeta.pill}`}>
+              <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
+              {statusMeta.label}
+            </span>
+          </div>
+
+          <div>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-gray-900 leading-tight">
+              {exam.title}
+            </h1>
+            {overviewText && (
+              <p className="mt-3 text-sm sm:text-base font-medium text-gray-600 leading-relaxed">
+                {overviewText}
+              </p>
+            )}
+          </div>
+
+          {urgencyText && (
+            <div className="rounded-2xl bg-red-50 border border-red-200 px-4 py-3 flex items-center gap-2.5 text-red-800 text-xs sm:text-sm font-black">
+              <Clock size={17} className="text-red-600 shrink-0" />
+              <span>
+                Application deadline closing soon: <strong>{urgencyText}</strong>
+                {lastDateLabel ? ` (${lastDateLabel})` : ''}
+              </span>
+            </div>
+          )}
+
+          {/* 2x2 Quick Highlights Grid */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              lastDateLabel ? { label: 'Last Date', value: lastDateLabel, tone: 'text-red-600' } : null,
+              examDateLabel ? { label: 'Exam Date', value: examDateLabel, tone: 'text-gray-900' } : null,
+              shortFee && shortFee !== 'Check Official' ? { label: 'Application Fee', value: shortFee, tone: 'text-emerald-700' } : null,
+              shortQual ? { label: 'Eligibility', value: shortQual, tone: 'text-gray-900' } : null,
+            ]
+              .filter(Boolean)
+              .map((box) => (
+                <div key={box.label} className="rounded-2xl bg-gray-50 border border-gray-100 p-3.5 min-w-0">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{box.label}</p>
+                  <p className={`text-xs sm:text-sm font-black mt-1 line-clamp-2 ${box.tone}`}>{box.value}</p>
+                </div>
+              ))}
+          </div>
+
+          {safeOfficialUrl && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
+              <a
+                href={safeOfficialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-md shadow-emerald-600/20 transition"
+              >
+                Visit Official Portal <ExternalLink size={16} />
+              </a>
+              {officialDomain && (
+                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600">
+                  <Globe size={14} className="text-blue-600" />
+                  Official Domain: <strong className="text-gray-900">{officialDomain}</strong>
+                </span>
+              )}
+            </div>
+          )}
+        </section>
+
+        {/* Quick Section Jump Bar */}
+        {jumpTabs.length > 1 && (
+          <nav
+            aria-label="Exam sections"
+            className="sticky top-[68px] z-30 bg-white/95 backdrop-blur-md border border-gray-200 rounded-2xl p-2 shadow-sm flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+          >
+            {jumpTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => scrollToSection(t.id)}
+                className="shrink-0 px-4 py-2 rounded-xl text-xs font-black text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition"
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {/* Vacancy Highlight Banner */}
+        {vacancyText && (
+          <div className="rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-5 sm:p-6 shadow-md flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
+                <Users size={22} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-black uppercase tracking-widest text-emerald-100">
+                  Total Vacancies / Seats
+                </p>
+                <p className="text-lg sm:text-xl font-black mt-0.5 break-words">{vacancyText}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 1. Visual Vertical Important Dates Timeline */}
+        {timelineDates.length > 0 && (
+          <SectionCard
+            id="section-dates"
+            icon={Calendar}
+            title="Important Dates Timeline"
+            sub="Key schedule milestones verified from the official notification."
+            accent="blue"
+          >
+            <div className="relative pl-4 sm:pl-6 space-y-4 before:content-[''] before:absolute before:left-[7px] sm:before:left-[11px] before:top-2 before:bottom-2 before:w-0.5 before:bg-gray-200">
+              {timelineDates.map((item, idx) => (
+                <div key={`${item.label}-${idx}`} className="relative flex items-center justify-between gap-3 pl-4">
+                  <span
+                    className={`absolute -left-[13px] sm:-left-[17px] w-3 h-3 rounded-full ring-4 ${
+                      TONE_DOT[item.tone] || TONE_DOT.slate
+                    }`}
+                  />
+                  <span className="text-xs sm:text-sm font-bold text-gray-800">{item.label}</span>
+                  <span className="shrink-0 px-3 py-1 rounded-xl bg-gray-100 text-gray-900 text-xs font-black">
+                    {item.date}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </SectionCard>
+        )}
+
+        {/* 2. Application Fee Table */}
+        {(feeRows.length > 0 || exam.paymentMode) && (
+          <SectionCard
+            id="section-fees"
+            icon={BadgeIndianRupee}
+            title="Application Fee Breakdown"
+            sub="Category-wise fee & accepted payment methods."
+            accent="emerald"
+          >
+            {feeRows.length > 0 && (
+              <div className="overflow-hidden rounded-2xl border border-gray-200">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-gray-50 border-b border-gray-200 text-[11px] font-black uppercase tracking-wider text-gray-500">
+                    <tr>
+                      <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3 text-right">Fee</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 text-xs sm:text-sm">
+                    {feeRows.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="px-4 py-3 font-bold text-gray-800">{row.label}</td>
+                        <td className="px-4 py-3 font-black text-emerald-700 text-right">{row.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {exam.paymentMode && (
+              <div className="mt-4 inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-black text-emerald-800">
+                <CheckCircle2 size={14} /> Payment Modes: {exam.paymentMode}
+              </div>
+            )}
+          </SectionCard>
+        )}
+
+        {/* 3. Eligibility & Age Limit */}
+        {(eligibilityItems.length > 0 || exam.minMarksOrStream || ageRows.length > 0) && (
+          <SectionCard
+            id="section-eligibility"
+            icon={GraduationCap}
+            title="Eligibility & Age Limit"
+            sub="Educational requirements, minimum marks, and age rules."
+            accent="purple"
+          >
+            <div className="space-y-5">
+              {eligibilityItems.length > 0 && (
+                <ul className="space-y-2.5">
+                  {eligibilityItems.map((item, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm font-semibold text-gray-800 leading-relaxed">
+                      <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {(exam.minMarksOrStream || ageRows.length > 0) && (
+                <div className="overflow-hidden rounded-2xl border border-gray-200">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <tbody className="divide-y divide-gray-100">
+                      {exam.minMarksOrStream && (
+                        <tr>
+                          <td className="px-4 py-3 font-bold text-gray-500 w-2/5">Minimum Marks / Stream</td>
+                          <td className="px-4 py-3 font-black text-gray-900">{exam.minMarksOrStream}</td>
+                        </tr>
+                      )}
+                      {ageRows.map((row, idx) => (
+                        <tr key={idx}>
+                          <td className="px-4 py-3 font-bold text-gray-500 w-2/5">{row.label}</td>
+                          <td className="px-4 py-3 font-black text-gray-900">{row.value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </SectionCard>
+        )}
+
+        {/* 4. Pattern, Selection Process, Syllabus & Docs */}
+        {(selectionSteps.length > 0 || patternRows.length > 0 || syllabusList.length > 0 || docsList.length > 0) && (
+          <div id="section-pattern-docs" className="scroll-mt-28 space-y-6">
+            {selectionSteps.length > 0 && (
+              <SectionCard icon={ClipboardCheck} title="Selection Process" sub="Step-by-step stages from application to selection." accent="emerald">
+                <ol className="space-y-3">
+                  {selectionSteps.map((step, idx) => (
+                    <li key={idx} className="flex items-start gap-3">
+                      <span className="w-7 h-7 rounded-full bg-slate-900 text-white text-xs font-black flex items-center justify-center shrink-0 mt-0.5">
+                        {idx + 1}
+                      </span>
+                      <p className="text-xs sm:text-sm font-bold text-gray-800 leading-relaxed pt-1">{step}</p>
+                    </li>
+                  ))}
+                </ol>
+              </SectionCard>
+            )}
+
+            {patternRows.length > 0 && (
+              <SectionCard icon={Layers} title="Exam Pattern" sub="Scheme of examination, questions & marking." accent="blue">
+                <div className="overflow-hidden rounded-2xl border border-gray-200">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <tbody className="divide-y divide-gray-100">
+                      {patternRows.map((row, idx) => (
+                        <tr key={idx}>
+                          {row.label !== 'Pattern' && (
+                            <td className="px-4 py-3 font-bold text-gray-500 w-2/5">{row.label}</td>
+                          )}
+                          <td className="px-4 py-3 font-black text-gray-900">{row.value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </SectionCard>
+            )}
+
+            {syllabusList.length > 0 && (
+              <SectionCard icon={BookOpen} title="Syllabus Highlights" sub="Core topics covered in the examination." accent="purple">
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {syllabusList.map((topic, idx) => (
+                    <li key={idx} className="flex items-start gap-2 rounded-2xl bg-purple-50/70 border border-purple-100 p-3 text-xs sm:text-sm font-bold text-gray-800">
+                      <CheckCircle2 size={15} className="text-purple-600 shrink-0 mt-0.5" />
+                      <span>{topic}</span>
+                    </li>
+                  ))}
+                </ul>
+              </SectionCard>
+            )}
+
+            {docsList.length > 0 && (
+              <SectionCard icon={FileCheck2} title="Documents Required Checklist" sub="Keep these scanned documents ready before applying." accent="emerald">
+                <div className="flex flex-wrap gap-2">
+                  {docsList.map((doc, idx) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black"
+                    >
+                      <CheckCircle2 size={13} /> {doc}
+                    </span>
+                  ))}
+                </div>
+              </SectionCard>
+            )}
+          </div>
+        )}
+
+        {/* Key Instructions Warning Callout */}
+        {instructionList.length > 0 && (
+          <section className="rounded-3xl border border-amber-200 bg-amber-50 p-5 sm:p-6 space-y-3">
+            <h2 className="text-base font-black text-amber-900 flex items-center gap-2">
+              <AlertTriangle size={18} className="text-amber-700" /> Important Instructions
+            </h2>
+            <ul className="space-y-2">
+              {instructionList.map((inst, idx) => (
+                <li key={idx} className="flex items-start gap-2 text-xs sm:text-sm font-semibold text-amber-900 leading-relaxed">
+                  <span className="font-black">•</span>
+                  <span>{inst}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {/* Official Links + Disclaimer */}
+        <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            {safeOfficialUrl && (
+              <a
+                href={safeOfficialUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-md transition"
+              >
+                Visit Official Portal <ExternalLink size={16} />
+              </a>
+            )}
+            {extraLinks.map(([label, url]) => (
+              <a
+                key={label}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-gray-100 hover:bg-gray-200 text-gray-900 text-xs font-black transition"
+              >
+                {label} <ExternalLink size={14} />
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={() => navigate('/live-connect')}
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-black transition"
+            >
+              Get Live Form Filling Help
+            </button>
+          </div>
+
+          <div className="pt-4 border-t border-gray-100 flex items-start gap-3 text-xs font-medium text-gray-600">
+            <ShieldAlert size={18} className="text-gray-400 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              <strong>Disclaimer:</strong> Edufills aggregates official exam information for student convenience and is not a government entity.{' '}
+              {officialDomain ? (
+                <>
+                  Official details should always be verified directly on <strong>{officialDomain}</strong>.
+                </>
+              ) : (
+                'Always verify details on the official exam portal.'
+              )}
+            </p>
+          </div>
+        </section>
       </main>
 
       <Footer />

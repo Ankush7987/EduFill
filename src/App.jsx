@@ -233,6 +233,7 @@ const AppRoutes = () => {
             <Route path="/booking" element={<LegacyBookSlotRedirect />} />
 
             <Route path="/exams" element={<ExamsPage />} />
+            <Route path="/exams/:idOrSlug" element={<ExamDetails />} />
             <Route path="/admin/add-exam" element={<AddExamAlert />} />
             <Route path="/exam/:slug" element={<ExamDetails />} />
             <Route path="/results" element={<ResultsPage />} />
