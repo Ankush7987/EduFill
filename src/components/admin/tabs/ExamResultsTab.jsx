@@ -138,12 +138,29 @@ export default function ExamResultsTab({ initialRouteMode = null, initialEditId 
     setSavingForm(true);
     try {
       const headers = await getAuthHeaders();
+      let response;
       if (editingResult?._id) {
-        await axios.put(`${API_BASE}/api/admin/results/${editingResult._id}`, payload, { headers });
-        showToast('success', 'Exam result updated successfully.');
+        response = await axios.put(`${API_BASE}/api/admin/results/${editingResult._id}`, payload, { headers });
+        const notified = Boolean(response?.data?.notificationTriggered || payload.sendAutoNotification);
+        showToast(
+          'success',
+          payload.isPublished
+            ? notified
+              ? 'Exam result updated & automatic notification triggered.'
+              : 'Exam result updated (notification skipped).'
+            : 'Saved as draft.'
+        );
       } else {
-        await axios.post(`${API_BASE}/api/admin/results`, payload, { headers });
-        showToast('success', payload.isPublished ? 'Exam result published!' : 'Saved as draft.');
+        response = await axios.post(`${API_BASE}/api/admin/results`, payload, { headers });
+        const notified = Boolean(response?.data?.notificationTriggered || payload.sendAutoNotification);
+        showToast(
+          'success',
+          payload.isPublished
+            ? notified
+              ? 'Exam result published & automatic notification triggered!'
+              : 'Exam result published (notification skipped).'
+            : 'Saved as draft.'
+        );
       }
       setFormModalOpen(false);
       setEditingResult(null);
@@ -183,9 +200,15 @@ export default function ExamResultsTab({ initialRouteMode = null, initialEditId 
     setSavingQuickStatus(true);
     try {
       const headers = await getAuthHeaders();
-      await axios.patch(`${API_BASE}/api/admin/results/${resultId}/status`, payload, { headers });
+      const response = await axios.patch(`${API_BASE}/api/admin/results/${resultId}/status`, payload, { headers });
+      const notified = Boolean(response?.data?.notificationTriggered || payload.sendAutoNotification);
       setQuickStatusTarget(null);
-      showToast('success', 'Result-day status & links updated.');
+      showToast(
+        'success',
+        notified
+          ? 'Result status updated & automatic notification triggered.'
+          : 'Result-day status & links updated (notification skipped).'
+      );
       await fetchResults();
     } catch (err) {
       showToast('error', formatApiError(err, 'Quick update failed.', API_BASE));

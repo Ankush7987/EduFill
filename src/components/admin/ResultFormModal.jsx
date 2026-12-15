@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import AutoNotificationCard from './AutoNotificationCard';
 
 const CATEGORIES = ['Board', 'Entrance', 'Sarkari', 'University', 'State'];
 const STATUSES = ['Expected', 'Out Now', 'Server Slow', 'Link Updated'];
@@ -110,6 +111,15 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
   const [slugEditedManually, setSlugEditedManually] = useState(Boolean(initialData?.slug));
   const [customCredential, setCustomCredential] = useState('');
   const [errors, setErrors] = useState({});
+  const [sendAutoNotification, setSendAutoNotification] = useState(false);
+  const [autoSuggested, setAutoSuggested] = useState(false);
+  const [manualChoice, setManualChoice] = useState(null);
+
+  const initialPublished = Boolean(initialData?._id && initialData?.isPublished);
+  const initialStatus = initialData?.status || 'Expected';
+  const initialDate = initialData?.resultDate
+    ? new Date(initialData.resultDate).toISOString().split('T')[0]
+    : '';
 
   useEffect(() => {
     if (isOpen) {
@@ -117,8 +127,47 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
       setSlugEditedManually(Boolean(initialData?.slug));
       setCustomCredential('');
       setErrors({});
+      setSendAutoNotification(false);
+      setAutoSuggested(false);
+      setManualChoice(null);
     }
   }, [isOpen, initialData]);
+
+  // Smart auto-suggestion for Send Auto-Notification
+  useEffect(() => {
+    if (!isOpen) return;
+    if (!form.isPublished) {
+      setSendAutoNotification(false);
+      setAutoSuggested(false);
+      return;
+    }
+
+    if (manualChoice !== null) return;
+
+    if (!initialPublished) {
+      setSendAutoNotification(true);
+      setAutoSuggested(false);
+      return;
+    }
+
+    const majorChanged = form.status !== initialStatus || form.resultDate !== initialDate;
+    if (majorChanged) {
+      setSendAutoNotification(true);
+      setAutoSuggested(true);
+    } else {
+      setSendAutoNotification(false);
+      setAutoSuggested(false);
+    }
+  }, [
+    isOpen,
+    form.isPublished,
+    form.status,
+    form.resultDate,
+    initialPublished,
+    initialStatus,
+    initialDate,
+    manualChoice,
+  ]);
 
   const primaryDomainPreview = useMemo(() => {
     const primary = form.officialLinks.find((l) => l.isPrimary) || form.officialLinks[0];
@@ -233,6 +282,14 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
     setErrors({});
     const primary = form.officialLinks.find((l) => l.isPrimary) || form.officialLinks[0];
     const officialSourceDomain = extractHttpsHost(primary?.url);
+    const effectivePublish = typeof publishState === 'boolean' ? publishState : form.isPublished;
+    const effectiveAutoNotify = !effectivePublish
+      ? false
+      : manualChoice !== null
+        ? manualChoice
+        : !initialPublished
+          ? true
+          : sendAutoNotification;
 
     await onSave({
       ...form,
@@ -250,7 +307,8 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
       })),
       stepsToCheck: form.stepsToCheck.map((s) => s.trim()).filter(Boolean),
       shortNote: form.shortNote.trim(),
-      isPublished: typeof publishState === 'boolean' ? publishState : form.isPublished,
+      isPublished: effectivePublish,
+      sendAutoNotification: effectiveAutoNotify,
     });
   };
 
@@ -637,12 +695,29 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
                 <input
                   type="checkbox"
                   checked={form.isPublished}
-                  onChange={(e) => setForm((prev) => ({ ...prev, isPublished: e.target.checked }))}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setForm((prev) => ({ ...prev, isPublished: checked }));
+                    if (checked && !initialPublished && manualChoice === null) {
+                      setSendAutoNotification(true);
+                    }
+                  }}
                   className="w-4 h-4 accent-emerald-600"
                 />
                 Published (Visible to Users)
               </label>
             </div>
+
+            <AutoNotificationCard
+              checked={sendAutoNotification}
+              isPublished={form.isPublished}
+              autoSuggested={autoSuggested}
+              onChange={(val) => {
+                setManualChoice(val);
+                setSendAutoNotification(val);
+              }}
+              helperText="Notify mobile app users when this result is Out Now or Link Updated (users who saved this result receive a priority alert)."
+            />
           </section>
         </div>
 

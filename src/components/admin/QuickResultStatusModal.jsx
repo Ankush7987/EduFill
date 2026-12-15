@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
+import AutoNotificationCard from './AutoNotificationCard';
 
 const STATUSES = ['Expected', 'Out Now', 'Server Slow', 'Link Updated'];
 
@@ -7,6 +8,9 @@ export default function QuickResultStatusModal({ result, onClose, onSave, saving
   const [status, setStatus] = useState(result?.status || 'Expected');
   const [shortNote, setShortNote] = useState(result?.shortNote || '');
   const [links, setLinks] = useState(result?.officialLinks || []);
+  const [sendAutoNotification, setSendAutoNotification] = useState(false);
+  const [autoSuggested, setAutoSuggested] = useState(false);
+  const [manualChoice, setManualChoice] = useState(null);
 
   useEffect(() => {
     if (result) {
@@ -17,8 +21,31 @@ export default function QuickResultStatusModal({ result, onClose, onSave, saving
           ? result.officialLinks.map((l) => ({ ...l }))
           : []
       );
+      setSendAutoNotification(false);
+      setAutoSuggested(false);
+      setManualChoice(null);
     }
   }, [result]);
+
+  useEffect(() => {
+    if (!result) return;
+    if (!result.isPublished) {
+      setSendAutoNotification(false);
+      setAutoSuggested(false);
+      return;
+    }
+    if (manualChoice !== null) return;
+
+    const statusChangedToMajor =
+      status !== result.status && ['Out Now', 'Link Updated'].includes(status);
+    if (statusChangedToMajor) {
+      setSendAutoNotification(true);
+      setAutoSuggested(true);
+    } else {
+      setSendAutoNotification(false);
+      setAutoSuggested(false);
+    }
+  }, [result, status, manualChoice]);
 
   if (!result) return null;
 
@@ -34,6 +61,7 @@ export default function QuickResultStatusModal({ result, onClose, onSave, saving
       status,
       shortNote: shortNote.trim(),
       officialLinks: links,
+      sendAutoNotification: Boolean(result.isPublished && sendAutoNotification),
     });
   };
 
@@ -128,6 +156,17 @@ export default function QuickResultStatusModal({ result, onClose, onSave, saving
               className="w-full rounded-xl border-2 border-gray-200 focus:border-emerald-500 px-3.5 py-2.5 text-xs font-bold outline-none resize-none"
             />
           </div>
+
+          <AutoNotificationCard
+            checked={sendAutoNotification}
+            isPublished={Boolean(result.isPublished)}
+            autoSuggested={autoSuggested}
+            onChange={(val) => {
+              setManualChoice(val);
+              setSendAutoNotification(val);
+            }}
+            helperText="Notify mobile app users when this result is Out Now or Link Updated (users who saved this result receive a priority alert)."
+          />
         </div>
 
         <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end gap-2.5">
