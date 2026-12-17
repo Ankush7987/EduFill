@@ -11,7 +11,8 @@ import {
   addDoc,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
+import { signInWithCustomToken, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
 import {
   UserCircle,
   Lock,
@@ -53,18 +54,13 @@ import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import SEO from '../components/SEO';
 import { liveApiFetch } from '../services/liveApi';
-import {
-  getLiveSocket,
-  registerLiveAgent,
-  subscribeAgentLiveEvents,
-} from '../services/liveSocket';
 import { toLiveRequestId } from '../utils/liveRequestUtils';
 
 // ==========================================
 // 🔧 CONSTANTS & HELPERS
 // ==========================================
 
-const LIVE_OFFER_DURATION_MS = 10000;
+const LIVE_OFFER_DURATION_MS = 25000;
 const VIRTUAL_QUEUE_COLLECTION = '__backend_live_queue__';
 
 const MASTER_TIME_SLOTS = [
@@ -1045,6 +1041,11 @@ const QueueTable = ({
                               <button
                                 type="button"
                                 onClick={() => openPaymentModal(student)}
+                                title={
+                                  student?.formFeePaise || student?.fillupChargePaise
+                                    ? `Form ₹${Math.round((student.formFeePaise || 0) / 100)} + Fillup ₹${Math.round((student.fillupChargePaise || 0) / 100)}`
+                                    : 'Payment verified'
+                                }
                                 className="flex-1 flex justify-center items-center gap-1 px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
                               >
                                 <CheckCircle size={12} /> Paid
@@ -1056,7 +1057,7 @@ const QueueTable = ({
                                 onClick={() => openPaymentModal(student)}
                                 className="flex-1 flex justify-center items-center gap-1 px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors animate-pulse"
                               >
-                                <AlertCircle size={12} /> Due
+                                <AlertCircle size={12} /> {student?.paymentAmount ? `Due ₹${student.paymentAmount}` : 'Due'}
                               </button>
                             )}
                           </div>
@@ -1195,12 +1196,12 @@ export default function AgentPanel() {
   const [dateFilter, setDateFilter] = useState('all'); // all | today | yesterday | custom
   const [customDate, setCustomDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all | pending | completed
+  const [actionNotice, setActionNotice] = useState('');
 
   const [isLiveOnline, setIsLiveOnline] = useState(false);
   const [liveRequests, setLiveRequests] = useState([]);
   const [acceptingId, setAcceptingId] = useState(null);
   const [cancelingLiveId, setCancelingLiveId] = useState(null);
-  const [offerCountdown, setOfferCountdown] = useState(LIVE_OFFER_DURATION_MS / 1000);
   const autoSkipInProgressRef = useRef(null);
   const isAgentBusyRef = useRef(false);
   const queueSnapshotVersionRef = useRef(0);
@@ -1387,6 +1388,9 @@ export default function AgentPanel() {
       isCompleted: isDone,
       paymentStatus: request.paymentStatus || 'Due',
       paymentAmount: request.paymentAmount || '',
+      formFeePaise: Number(request.formFeePaise || 0),
+      fillupChargePaise: Number(request.fillupChargePaise || 0),
+      paymentId: request.paymentId || '',
       tokenWhatsappSent: Boolean(request.tokenWhatsappSent),
       tokenWhatsappSentAt: request.tokenWhatsappSentAt || null,
       assignedTo: request.acceptedAgentName || request.agentName || agentData?.name || '',
@@ -1429,6 +1433,9 @@ export default function AgentPanel() {
       isCompleted: isDone,
       paymentStatus: data.paymentStatus || 'Due',
       paymentAmount: data.paymentAmount || '',
+      formFeePaise: Number(data.formFeePaise || 0),
+      fillupChargePaise: Number(data.fillupChargePaise || 0),
+      paymentId: data.paymentId || '',
       tokenWhatsappSent: Boolean(data.tokenWhatsappSent),
       tokenWhatsappSentAt: data.tokenWhatsappSentAt || null,
       assignedTo: data.agentName || data.assignedTo || agentData?.name || '',
@@ -1634,30 +1641,49 @@ export default function AgentPanel() {
     setLiveRequests(nextList);
   };
 
-  // ---------- Session restore ----------
+  // ---------- Session restore (requires valid Firebase Auth session + agent/staff claim) ----------
   useEffect(() => {
-    const verifyStoredSession = async () => {
+    let resolved = false;
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (resolved) return;
+      resolved = true;
+
       const storedAgentId = localStorage.getItem('edufill_agent_session');
-      if (storedAgentId) {
+      if (storedAgentId && fbUser) {
         try {
-          const docSnap = await getDoc(doc(db, 'Employees', storedAgentId));
-          if (docSnap.exists()) {
-            const data = docSnap.data() || {};
-            setAgentData({ id: docSnap.id, ...data });
-            setIsAuthenticated(true);
-            setIsLiveOnline(
-              data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live'
-            );
-          } else {
+          const tokenRes = await fbUser.getIdTokenResult();
+          const hasStaffAccess = Boolean(
+            tokenRes?.claims?.agent ||
+            tokenRes?.claims?.staff ||
+            tokenRes?.claims?.admin ||
+            ['agent', 'staff', 'admin'].includes(String(tokenRes?.claims?.role || '').toLowerCase())
+          );
+
+          if (!hasStaffAccess) {
             localStorage.removeItem('edufill_agent_session');
+          } else {
+            const docSnap = await getDoc(doc(db, 'Employees', storedAgentId));
+            if (docSnap.exists()) {
+              const data = docSnap.data() || {};
+              setAgentData({ id: docSnap.id, ...data });
+              setIsAuthenticated(true);
+              setIsLiveOnline(
+                data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live'
+              );
+            } else {
+              localStorage.removeItem('edufill_agent_session');
+            }
           }
         } catch (err) {
           console.error('Auto-login failed:', err);
         }
+      } else if (storedAgentId && !fbUser) {
+        localStorage.removeItem('edufill_agent_session');
       }
       setIsInitializing(false);
-    };
-    verifyStoredSession();
+    });
+
+    return () => unsubscribe();
   }, []);
 
   // ---------- Firestore queue listeners ----------
@@ -1960,7 +1986,7 @@ export default function AgentPanel() {
     agentData?.currentStudentId,
   ]);
 
-  // ---------- Live agent sync / offers / socket ----------
+  // ---------- Live agent sync & polling (REST only, no Socket.IO) ----------
   useEffect(() => {
     if (!isOnlineAgent || !isLiveOnline || !agentData?.id) {
       liveOfferIdsRef.current = '';
@@ -1970,9 +1996,17 @@ export default function AgentPanel() {
 
     let mounted = true;
 
-    const syncAndRegisterAgent = async () => {
+    const pollOffers = async () => {
       try {
-        await liveApiFetch('/api/live/agent/sync', {
+        const data = await liveApiFetch(`/api/live/agent/${agentData.id}/offers`, { timeoutMs: 8000 });
+        const offers = (data.offers || []).map(normalizeLiveOffer).filter((offer) => offer.id);
+        if (mounted && !isAgentBusyRef.current) setLiveRequestsIfChanged(offers);
+      } catch {}
+    };
+
+    const syncAndPollAgent = async () => {
+      try {
+        const syncRes = await liveApiFetch('/api/live/agent/sync', {
           method: 'POST',
           body: JSON.stringify({
             employeeId: agentData.id,
@@ -1986,56 +2020,28 @@ export default function AgentPanel() {
           }),
         });
 
-        registerLiveAgent(agentData.id);
-        await liveApiFetch(`/api/live/agent/${agentData.id}/heartbeat`, { method: 'POST' });
+        if (mounted && syncRes?.agent && syncRes.agent.isBusy === false) {
+          isAgentBusyRef.current = false;
+          setAgentData((prev) =>
+            prev && (prev.busy || prev.isBusy || prev.currentLiveRequestId || prev.currentStudentId)
+              ? { ...prev, busy: false, isBusy: false, currentLiveRequestId: null, currentStudentId: null }
+              : prev
+          );
+          if (agentData?.busy || agentData?.isBusy || agentData?.currentLiveRequestId) {
+            updateDoc(doc(db, 'Employees', agentData.id), {
+              busy: false,
+              isBusy: false,
+              currentLiveRequestId: null,
+              currentStudentId: null,
+            }).catch(() => {});
+          }
+        }
 
-        const data = await liveApiFetch(`/api/live/agent/${agentData.id}/offers`);
-        const offers = (data.offers || []).map(normalizeLiveOffer).filter((offer) => offer.id);
-        if (mounted && !isAgentBusyRef.current) setLiveRequestsIfChanged(offers);
+        await liveApiFetch(`/api/live/agent/${agentData.id}/heartbeat`, { method: 'POST' });
+        await pollOffers();
       } catch (err) {
         console.error('Live agent sync/listen failed:', err);
       }
-    };
-
-    const handleNewOffer = (payload = {}) => {
-      if (isAgentBusyRef.current) return;
-      const offer = normalizeLiveOffer(payload);
-      if (!offer.id) return;
-      setLiveRequestsIfChanged([offer]);
-      const expiry = getExactMillis(
-        offer.offerExpiresAt || offer.expiresAt,
-        Date.now() + LIVE_OFFER_DURATION_MS
-      );
-      setOfferCountdown(Math.max(0, Math.ceil((expiry - Date.now()) / 1000)));
-    };
-
-    const handleAccepted = (payload = {}) => {
-      const id = payload.requestId || payload.firebaseRequestId;
-      if (id) removeLiveRequestLocally(id);
-    };
-
-    const handleCompleted = (payload = {}) => {
-      const id = payload.requestId || payload.firebaseRequestId;
-      if (!id) return;
-      setLiveRequests((prev) =>
-        prev.filter((item) => item?.id !== id && item?.backendRequestId !== id && item?.firebaseRequestId !== id)
-      );
-      setAssignedStudents((prev) =>
-        prev.map((item) => {
-          if (item?.backendRequestId === id || item?.liveRequestId === id || item?.firebaseRequestId === id) {
-            const updates = {
-              status: 'Completed',
-              completed: true,
-              isCompleted: true,
-              completedAt: new Date().toISOString(),
-              applicationNumber: payload.applicationNumber || item.applicationNumber || 'N/A',
-            };
-            saveCompletedOverride(item, updates);
-            return applyCompletedOverride({ ...item, ...updates });
-          }
-          return applyCompletedOverride(item);
-        })
-      );
     };
 
     const syncBackendQueue = async () => {
@@ -2045,7 +2051,27 @@ export default function AgentPanel() {
           .map(normalizeBackendQueueStudent)
           .filter((student) => student?.id);
 
-        if (!backendQueue.length) return;
+        if (!backendQueue.length) {
+          // Backend reports ZERO active live requests for this agent: release stale virtual/pending flags
+          let changedPending = false;
+          for (const [k, item] of pendingAcceptedStudentsRef.current.entries()) {
+            if (item?.liveRequestId && item?.status !== 'Completed') {
+              pendingAcceptedStudentsRef.current.delete(k);
+              changedPending = true;
+            }
+          }
+          if (changedPending) persistPendingAccepted();
+          if (mounted) {
+            setAssignedStudents((prev) =>
+              prev.map((item) =>
+                item?.collectionName === VIRTUAL_QUEUE_COLLECTION && item?.status !== 'Completed'
+                  ? applyCompletedOverride({ ...item, status: 'Completed', completed: true, isCompleted: true })
+                  : item
+              )
+            );
+          }
+          return;
+        }
         backendQueue.forEach(storePendingAcceptedStudent);
 
         if (mounted) {
@@ -2064,27 +2090,14 @@ export default function AgentPanel() {
       }
     };
 
-    syncAndRegisterAgent();
+    syncAndPollAgent();
     syncBackendQueue();
-
-    const cleanupSocket = subscribeAgentLiveEvents({
-      onOfferNew: handleNewOffer,
-      onAccepted: handleAccepted,
-      onCompleted: handleCompleted,
-    });
 
     const heartbeat = window.setInterval(() => {
       liveApiFetch(`/api/live/agent/${agentData.id}/heartbeat`, { method: 'POST' }).catch(() => {});
     }, 15000);
 
-    const offerPoller = window.setInterval(async () => {
-      try {
-        const data = await liveApiFetch(`/api/live/agent/${agentData.id}/offers`, { timeoutMs: 8000 });
-        const offers = (data.offers || []).map(normalizeLiveOffer).filter((offer) => offer.id);
-        if (mounted && !isAgentBusyRef.current) setLiveRequestsIfChanged(offers);
-      } catch {}
-    }, 2500);
-
+    const offerPoller = window.setInterval(pollOffers, 2000);
     const backendQueuePoller = window.setInterval(syncBackendQueue, 4000);
 
     return () => {
@@ -2092,7 +2105,6 @@ export default function AgentPanel() {
       window.clearInterval(heartbeat);
       window.clearInterval(offerPoller);
       window.clearInterval(backendQueuePoller);
-      cleanupSocket();
     };
   }, [isOnlineAgent, isLiveOnline, agentData?.id]);
 
@@ -2138,29 +2150,37 @@ export default function AgentPanel() {
     return () => unsub();
   }, [walkInForm.institute, todayStr]);
 
-  // ---------- Auth ----------
+  // ---------- Auth (Server-verified Name + PIN -> Firebase Custom Token) ----------
   const handleLogin = async (e) => {
     e.preventDefault();
     setLoggingIn(true);
     setError('');
     try {
-      const snap = await getDocs(query(collection(db, 'Employees'), where('pin', '==', pin)));
-      let found = false;
-      snap.forEach((document) => {
-        const data = document.data() || {};
-        if (data.name?.trim().toLowerCase() === agentName.trim().toLowerCase()) {
-          setAgentData({ id: document.id, ...data });
-          setIsAuthenticated(true);
-          setIsLiveOnline(
-            data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live'
-          );
-          found = true;
-          localStorage.setItem('edufill_agent_session', document.id);
-        }
+      const data = await liveApiFetch('/api/live/agent/login', {
+        method: 'POST',
+        authRequired: false,
+        body: JSON.stringify({
+          name: agentName.trim(),
+          pin: pin.trim(),
+        }),
       });
-      if (!found) setError('Invalid Agent ID or PIN.');
-    } catch (_) {
-      setError('Network Error. Check connection.');
+
+      if (!data?.customToken || !data?.agent?.id) {
+        throw new Error('Invalid agent login response.');
+      }
+
+      await signInWithCustomToken(auth, data.customToken);
+
+      setAgentData(data.agent);
+      setIsAuthenticated(true);
+      setIsLiveOnline(
+        data.agent?.isLiveOnline === true ||
+        data.agent?.liveStatus === 'online' ||
+        data.agent?.onlineStatus === 'live'
+      );
+      localStorage.setItem('edufill_agent_session', data.agent.id);
+    } catch (err) {
+      setError(err?.message || 'Invalid Agent ID or PIN.');
     } finally {
       setLoggingIn(false);
     }
@@ -2189,6 +2209,8 @@ export default function AgentPanel() {
           phone: agentData.phone || agentData.mobile || '',
           email: agentData.email || '',
           skills: Array.isArray(agentData.skills) && agentData.skills.length ? agentData.skills : ['ALL'],
+          agentType: 'online',
+          isOnlineAgent: true,
         }),
       });
 
@@ -2197,7 +2219,7 @@ export default function AgentPanel() {
         body: JSON.stringify({ isLiveOnline: nextLiveStatus }),
       });
 
-      await updateDoc(doc(db, 'Employees', agentData.id), updates);
+      await updateDoc(doc(db, 'Employees', agentData.id), updates).catch(() => {});
       setAgentData((prev) =>
         prev
           ? {
@@ -2210,7 +2232,6 @@ export default function AgentPanel() {
       );
 
       if (nextLiveStatus) {
-        registerLiveAgent(agentData.id);
         try {
           const offerData = await liveApiFetch(`/api/live/agent/${agentData.id}/offers`);
           const offers = (offerData.offers || []).map(normalizeLiveOffer).filter((offer) => offer.id);
@@ -2226,7 +2247,7 @@ export default function AgentPanel() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     if (agentData?.id) {
       liveApiFetch(`/api/live/agent/${agentData.id}/live`, {
         method: 'PATCH',
@@ -2244,9 +2265,7 @@ export default function AgentPanel() {
         lastSeenAt: serverTimestamp(),
       }).catch(console.error);
     }
-    try {
-      getLiveSocket().disconnect();
-    } catch (_) {}
+    await firebaseSignOut(auth).catch(() => {});
     setIsAuthenticated(false);
     setAgentData(null);
     setIsLiveOnline(false);
@@ -2477,10 +2496,14 @@ export default function AgentPanel() {
       mobile: request.mobile || 'N/A',
       exam: request.exam || 'N/A',
       institute: 'Online Student (Website)',
-      category: 'General',
+      category: request.category || 'General',
       tokenNumber: studentToken,
       status: 'Pending',
-      paymentStatus: 'Due',
+      paymentStatus: request.paymentStatus || 'Due',
+      paymentAmount: request.paymentAmount || '',
+      formFeePaise: Number(request.formFeePaise || 0),
+      fillupChargePaise: Number(request.fillupChargePaise || 0),
+      paymentId: request.paymentId || '',
       tokenWhatsappSent: false,
       assignedTo: agentData.name,
       slotDate: todayStr,
@@ -2549,10 +2572,17 @@ export default function AgentPanel() {
         timestamp: serverTimestamp(),
       };
 
-      const newDocRef = await addDoc(collection(db, 'Other_Students'), queuePayload);
+      let targetDocId = liveData.otherStudentDocId || null;
+      if (targetDocId) {
+        await updateDoc(doc(db, 'Other_Students', targetDocId), queuePayload).catch(() => {});
+      } else {
+        const newDocRef = await addDoc(collection(db, 'Other_Students'), queuePayload);
+        targetDocId = newDocRef.id;
+      }
+
       const acceptedLocalStudent = {
         ...queuePayload,
-        id: newDocRef.id,
+        id: targetDocId,
         collectionName: 'Other_Students',
         timestamp: new Date().toISOString(),
       };
@@ -2565,9 +2595,9 @@ export default function AgentPanel() {
         busy: true,
         isBusy: true,
         currentLiveRequestId: backendRequestId,
-        currentStudentId: newDocRef.id,
+        currentStudentId: targetDocId,
         lastAcceptedAt: serverTimestamp(),
-      });
+      }).catch(() => {});
 
       setAgentData((prev) =>
         prev
@@ -2576,7 +2606,7 @@ export default function AgentPanel() {
               busy: true,
               isBusy: true,
               currentLiveRequestId: backendRequestId,
-              currentStudentId: newDocRef.id,
+              currentStudentId: targetDocId,
             }
           : prev
       );
@@ -2592,31 +2622,7 @@ export default function AgentPanel() {
     }
   };
 
-  // Offer countdown + auto skip
-  useEffect(() => {
-    const currentOffer = liveRequests?.[0];
-    if (!currentOffer) {
-      setOfferCountdown(LIVE_OFFER_DURATION_MS / 1000);
-      return undefined;
-    }
-
-    const tick = () => {
-      const expiryMs = getExactMillis(
-        currentOffer.offerExpiresAt || currentOffer.expiresAt,
-        Date.now() + LIVE_OFFER_DURATION_MS
-      );
-      const remainingSeconds = Math.max(0, Math.ceil((expiryMs - Date.now()) / 1000));
-      setOfferCountdown(remainingSeconds);
-
-      if (remainingSeconds <= 0 && acceptingId !== currentOffer.id && cancelingLiveId !== currentOffer.id) {
-        handleCancelLiveRequest(currentOffer, { auto: true });
-      }
-    };
-
-    tick();
-    const timer = window.setInterval(tick, 500);
-    return () => window.clearInterval(timer);
-  }, [liveRequests, acceptingId, cancelingLiveId]);
+  // Offer stays cleanly on Agent screen without countdown pressure until accepted/skipped or 2-min busy timeout.
 
   // ---------- Document replace (crop + upload) ----------
   const handleReplaceFileChange = (e, docKey) => {
@@ -2939,137 +2945,86 @@ export default function AgentPanel() {
       );
     };
 
-    let firestoreWriteCount = 0;
+    // Instant UI update & terminal unlock so the agent never waits for multi-collection DB syncs
+    unlockAgentLocally();
+    setActionNotice(`Marked Done (App No: ${applicationNumber}) — Agent unlocked!`);
+    setTimeout(() => setActionNotice((prev) => (prev.includes(applicationNumber) ? '' : prev)), 4500);
 
     try {
-      if (await tryUpdateDocSafe(student?.collectionName, student?.id, completePayload, 'visible queue record')) {
-        firestoreWriteCount += 1;
-      }
-
-      if (!firestoreWriteCount && student?.id) {
-        for (const col of ['Other_Students', 'Slot_Bookings']) {
-          if (await tryUpdateDocSafe(col, student.id, completePayload, 'fallback queue record')) {
-            firestoreWriteCount += 1;
-            break;
-          }
-        }
-      }
-
-      for (const col of ['Other_Students', 'Slot_Bookings']) {
-        firestoreWriteCount += await updateMatchingDocsSafe(col, 'liveRequestId', liveRequestIdForBackend, completePayload, 'liveRequestId queue record');
-        firestoreWriteCount += await updateMatchingDocsSafe(col, 'backendRequestId', liveRequestIdForBackend, completePayload, 'backendRequestId queue record');
-        firestoreWriteCount += await updateMatchingDocsSafe(col, 'firebaseRequestId', firebaseRequestIdForFirestore, completePayload, 'firebaseRequestId queue record');
-      }
-
-      if (!firestoreWriteCount && student?.mobile) {
-        for (const col of ['Other_Students', 'Slot_Bookings']) {
-          firestoreWriteCount += await updateMatchingDocsSafe(col, 'mobile', student.mobile, completePayload, 'mobile queue record');
-        }
-      }
-
-      if (firebaseRequestIdForFirestore) {
-        if (await tryUpdateDocSafe('Live_Form_Requests', firebaseRequestIdForFirestore, completePayload, 'legacy Live_Form_Requests')) {
-          firestoreWriteCount += 1;
-        }
-      }
-
+      // 1. Primary fast atomic completion on backend (marks Completed + frees agent + routes next waiting student)
+      let backendCompleted = false;
       if (liveRequestIdForBackend && agentData?.id) {
-        await liveApiFetch(`/api/live/agent/${agentData.id}/request/${liveRequestIdForBackend}/complete`, {
-          method: 'POST',
-          body: JSON.stringify({
-            applicationNumber,
-            legacySafe: true,
-            forceComplete: true,
-            queueStudentId: student?.id || null,
-            collectionName: student?.collectionName || null,
-            firebaseRequestId: firebaseRequestIdForFirestore || null,
-          }),
-        }).catch((backendError) => {
-          console.warn('⚠️ Backend complete skipped for legacy/stuck request:', backendError);
-        });
+        try {
+          await liveApiFetch(`/api/live/agent/${agentData.id}/request/${liveRequestIdForBackend}/complete`, {
+            method: 'POST',
+            body: JSON.stringify({
+              applicationNumber,
+              legacySafe: true,
+              forceComplete: true,
+              queueStudentId: student?.id || null,
+              collectionName: student?.collectionName || null,
+              firebaseRequestId: firebaseRequestIdForFirestore || null,
+            }),
+          });
+          backendCompleted = true;
+        } catch (backendError) {
+          console.warn('⚠️ Backend complete fallback triggered:', backendError);
+        }
       }
 
+      // 2. Always unlock Firestore Employees & sync queue docs concurrently in background
+      const bgTasks = [];
       if (agentData?.id) {
-        await updateDoc(doc(db, 'Employees', agentData.id), {
-          busy: false,
-          isBusy: false,
-          currentLiveRequestId: null,
-          currentStudentId: null,
-          lastCompletedAt: serverTimestamp(),
-        }).catch((err) => {
-          console.warn('⚠️ Employee Firestore unlock skipped:', err);
-        });
-
-        await liveApiFetch(`/api/live/agent/${agentData.id}/unblock`, {
-          method: 'POST',
-          body: JSON.stringify({
-            requestId: liveRequestIdForBackend,
-            firebaseRequestId: firebaseRequestIdForFirestore,
-            applicationNumber,
-            keepOnline: isLiveOnline,
-          }),
-        }).catch(async (unblockError) => {
-          console.warn('⚠️ Backend unblock endpoint failed, using live toggle fallback:', unblockError);
-
-          await liveApiFetch(`/api/live/agent/${agentData.id}/live`, {
-            method: 'PATCH',
-            body: JSON.stringify({ isLiveOnline: false }),
-          }).catch(() => {});
-
-          if (isLiveOnline) {
-            await liveApiFetch(`/api/live/agent/${agentData.id}/live`, {
-              method: 'PATCH',
-              body: JSON.stringify({ isLiveOnline: true }),
-            }).catch(() => {});
-          }
-        });
-
-        unlockAgentLocally();
-      }
-
-      saveCompletedOverride(student, localUpdates);
-      updateStudentInLocalState(student?.id, student?.collectionName, localUpdates);
-
-      if (!firestoreWriteCount) {
-        console.warn('⚠️ No Firestore queue row was matched, but agent was unlocked locally/backend.');
-      }
-
-      alert('Marked Done successfully. Agent is unlocked for next request.');
-    } catch (err) {
-      console.error('Emergency Mark Done fallback used:', err);
-
-      try {
-        if (agentData?.id) {
-          await updateDoc(doc(db, 'Employees', agentData.id), {
+        bgTasks.push(
+          updateDoc(doc(db, 'Employees', agentData.id), {
             busy: false,
             isBusy: false,
             currentLiveRequestId: null,
             currentStudentId: null,
             lastCompletedAt: serverTimestamp(),
-          }).catch(() => {});
-
-          await liveApiFetch(`/api/live/agent/${agentData.id}/live`, {
-            method: 'PATCH',
-            body: JSON.stringify({ isLiveOnline: false }),
-          }).catch(() => {});
-
-          if (isLiveOnline) {
-            await liveApiFetch(`/api/live/agent/${agentData.id}/live`, {
-              method: 'PATCH',
-              body: JSON.stringify({ isLiveOnline: true }),
-            }).catch(() => {});
-          }
-
-          unlockAgentLocally();
-        }
-
-        saveCompletedOverride(student, localUpdates);
-        updateStudentInLocalState(student?.id, student?.collectionName, localUpdates);
-        alert('Legacy stuck form was force-unlocked. Please refresh once and try new request.');
-      } catch (fatalError) {
-        console.error('Force unlock failed:', fatalError);
-        alert('Force unlock failed. Send console error screenshot.');
+          }).catch(() => {})
+        );
       }
+      if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
+        bgTasks.push(tryUpdateDocSafe(student.collectionName, student.id, completePayload, 'visible queue record'));
+      }
+      if (firebaseRequestIdForFirestore) {
+        bgTasks.push(
+          tryUpdateDocSafe('Live_Form_Requests', firebaseRequestIdForFirestore, completePayload, 'legacy Live_Form_Requests')
+        );
+      }
+      if (!backendCompleted && agentData?.id) {
+        bgTasks.push(
+          liveApiFetch(`/api/live/agent/${agentData.id}/unblock`, {
+            method: 'POST',
+            body: JSON.stringify({
+              requestId: liveRequestIdForBackend,
+              firebaseRequestId: firebaseRequestIdForFirestore,
+              applicationNumber,
+              keepOnline: isLiveOnline,
+            }),
+          }).catch(() => {})
+        );
+      }
+
+      if (student?.collectionName !== VIRTUAL_QUEUE_COLLECTION && liveRequestIdForBackend) {
+        for (const col of ['Other_Students', 'Slot_Bookings']) {
+          bgTasks.push(
+            updateMatchingDocsSafe(col, 'liveRequestId', liveRequestIdForBackend, completePayload, 'liveRequestId queue')
+          );
+        }
+      }
+
+      if (bgTasks.length > 0) {
+        Promise.allSettled(bgTasks).catch(() => {});
+      }
+
+      saveCompletedOverride(student, localUpdates);
+      updateStudentInLocalState(student?.id, student?.collectionName, localUpdates);
+    } catch (err) {
+      console.error('Emergency Mark Done fallback used:', err);
+      saveCompletedOverride(student, localUpdates);
+      updateStudentInLocalState(student?.id, student?.collectionName, localUpdates);
     }
   };
 
@@ -3371,6 +3326,16 @@ export default function AgentPanel() {
       />
 
       <main className="flex-1 max-w-[1400px] mx-auto w-full p-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        {actionNotice && (
+          <div className="bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-lg font-black text-xs sm:text-sm flex items-center justify-between gap-3 animate-in fade-in">
+            <span className="flex items-center gap-2">
+              <CheckCircle size={18} /> {actionNotice}
+            </span>
+            <button type="button" onClick={() => setActionNotice('')} className="text-white/80 hover:text-white">
+              <X size={16} />
+            </button>
+          </div>
+        )}
         <section className="relative overflow-hidden rounded-[2rem] border border-emerald-100 bg-gradient-to-r from-[#081527] via-[#0c1d34] to-[#123458] text-white shadow-xl">
           <div className="absolute inset-y-0 right-0 w-72 bg-emerald-500/10 blur-3xl"></div>
           <div className="relative p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
@@ -3448,12 +3413,44 @@ export default function AgentPanel() {
             </div>
 
             {isAgentBusy ? (
-              <div className="text-center py-10 text-white relative z-10 bg-black/20 rounded-[1.5rem] border border-white/10 backdrop-blur-sm px-4">
-                <AlertCircle className="mx-auto mb-3 text-amber-400" size={36} />
-                <p className="font-black text-lg sm:text-xl">Terminal is Currently Busy</p>
-                <p className="text-xs sm:text-sm font-medium text-gray-300 mt-2 max-w-md mx-auto">
-                  Please finish your current student&apos;s application and mark it as &apos;Done&apos; to unlock the live queue.
-                </p>
+              <div className="text-center py-10 text-white relative z-10 bg-black/20 rounded-[1.5rem] border border-white/10 backdrop-blur-sm px-4 space-y-4">
+                <AlertCircle className="mx-auto text-amber-400" size={36} />
+                <div>
+                  <p className="font-black text-lg sm:text-xl">Terminal is Currently Busy</p>
+                  <p className="text-xs sm:text-sm font-medium text-gray-300 mt-1.5 max-w-md mx-auto">
+                    Please finish your current student&apos;s application and mark it as &apos;Done&apos; to unlock the live queue.
+                  </p>
+                </div>
+                {!visibleAssignedStudents.some((s) => s?.liveRequestId && ACTIVE_STATUSES.includes(s?.status)) && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      isAgentBusyRef.current = false;
+                      setAgentData((prev) =>
+                        prev ? { ...prev, busy: false, isBusy: false, currentLiveRequestId: null, currentStudentId: null } : prev
+                      );
+                      if (agentData?.id) {
+                        await Promise.allSettled([
+                          updateDoc(doc(db, 'Employees', agentData.id), {
+                            busy: false,
+                            isBusy: false,
+                            currentLiveRequestId: null,
+                            currentStudentId: null,
+                          }),
+                          liveApiFetch(`/api/live/agent/${agentData.id}/unblock`, {
+                            method: 'POST',
+                            body: JSON.stringify({ keepOnline: true }),
+                          }),
+                        ]);
+                      }
+                      setActionNotice('Terminal unlocked & synced for live requests!');
+                      setTimeout(() => setActionNotice(''), 3500);
+                    }}
+                    className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-md"
+                  >
+                    <RotateCw size={14} /> Reset &amp; Unlock Terminal
+                  </button>
+                )}
               </div>
             ) : liveRequests?.length === 0 ? (
               <div className="text-center py-12 text-indigo-200 relative z-10 border-2 border-dashed border-white/20 rounded-[1.5rem] bg-white/5 px-4">
@@ -3488,11 +3485,33 @@ export default function AgentPanel() {
                         {req?.exam?.split(' ')?.[0] || 'Form'}
                       </span>
                     </div>
-                    <div className="mb-4 rounded-xl bg-amber-50 border border-amber-100 px-3 py-2 flex items-center justify-between gap-3">
-                      <span className="text-[11px] font-black text-amber-700 uppercase tracking-widest">
-                        Accept within
-                      </span>
-                      <span className="text-lg font-black text-amber-700 tabular-nums">{offerCountdown}s</span>
+                    <div className="mb-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
+                        <span>Category: <strong className="text-gray-900">{req?.category || 'General'}</strong></span>
+                        {(req?.formFeePaise || req?.fillupChargePaise) ? (
+                          <span className="text-[10px] font-bold text-gray-500">
+                            Form ₹{Math.round((req.formFeePaise || 0) / 100)} + Fillup ₹{Math.round((req.fillupChargePaise || 0) / 100)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {String(req?.paymentStatus || '').toLowerCase() === 'paid' ? (
+                        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 text-emerald-800">
+                          <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                            <CheckCircle size={14} /> Payment Confirmed
+                          </span>
+                          <span className="text-sm font-black">₹{req?.paymentAmount || ''} ✓</span>
+                        </div>
+                      ) : (
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between gap-2 text-amber-800">
+                          <span className="text-[11px] font-black uppercase tracking-wider">
+                            Payment Pending
+                          </span>
+                          <span className="text-xs font-black">
+                            {req?.paymentAmount ? `₹${req.paymentAmount}` : 'Pending'}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <div className="grid grid-cols-2 gap-2 mt-2">
                       <button

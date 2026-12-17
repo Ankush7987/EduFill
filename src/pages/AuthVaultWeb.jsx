@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { 
   signInWithEmailAndPassword, createUserWithEmailAndPassword, 
-  onAuthStateChanged, signOut, sendEmailVerification, updateProfile,
+  onAuthStateChanged, signOut, sendEmailVerification, sendPasswordResetEmail, updateProfile,
   GoogleAuthProvider, signInWithPopup
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
@@ -35,10 +35,21 @@ import {
   Edit,
   User,
   ChevronDown,
+  CreditCard,
+  ExternalLink,
   HelpCircle,
+  Receipt,
   Save,
 } from 'lucide-react';
 import SEO from '../components/SEO';
+import StudentPaymentsCard from '../components/StudentPaymentsCard';
+import PaymentReceiptModal from '../components/PaymentReceiptModal';
+import { getApiBaseUrl } from '../utils/apiBase';
+import {
+  fetchMyPayments,
+  formatPaiseToInr,
+  startBookingPayment,
+} from '../utils/razorpayCheckout';
 
 const REQUIRED_DOCS = [
   { id: 'profilePicUrl', label: 'Passport Photo', icon: '🖼️', desc: 'White background' },
@@ -97,6 +108,15 @@ export default function AuthVaultWeb() {
   const [userData, setUserData] = useState({});
   const [userDocs, setUserDocs] = useState({});
   const [recentForms, setRecentForms] = useState([]);
+  const [formHistoryFilter, setFormHistoryFilter] = useState('All');
+  const [formHistorySearch, setFormHistorySearch] = useState('');
+  const [selectedHistoryForm, setSelectedHistoryForm] = useState(null);
+  const [historyPayBusy, setHistoryPayBusy] = useState(false);
+  const [payingRowId, setPayingRowId] = useState('');
+  const [paymentsRefreshTick, setPaymentsRefreshTick] = useState(0);
+  const [myPaymentsMap, setMyPaymentsMap] = useState(new Map());
+  const [cancelledBookingIds, setCancelledBookingIds] = useState([]);
+  const [receiptPayment, setReceiptPayment] = useState(null);
   const [loadingForms, setLoadingForms] = useState(true);
   
   // Search & Menus
@@ -122,6 +142,9 @@ export default function AuthVaultWeb() {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resendLoading, setResendLoading] = useState(false);
   const [resendMessage, setResendMessage] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
+  const [resetCooldown, setResetCooldown] = useState(0);
 
   // Upload/Crop States
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -140,14 +163,15 @@ export default function AuthVaultWeb() {
   };
 
   useEffect(() => {
-    if (resendCooldown <= 0) return undefined;
+    if (resendCooldown <= 0 && resetCooldown <= 0) return undefined;
 
     const timer = setInterval(() => {
       setResendCooldown((prev) => Math.max(prev - 1, 0));
+      setResetCooldown((prev) => Math.max(prev - 1, 0));
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [resendCooldown]);
+  }, [resendCooldown, resetCooldown]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -166,32 +190,38 @@ export default function AuthVaultWeb() {
           return;
         }
 
-        await currentUser.reload();
+        await currentUser.reload().catch(() => {});
 
         // Email/password users cannot enter Vault until email is verified.
         // This also blocks entry when the user opens this page directly in another tab.
         if (isEmailPasswordUser(currentUser) && !currentUser.emailVerified) {
           setVerificationEmail(currentUser.email || '');
 
-          // During signup/resend/login, the handler needs the user object for a moment
-          // to send the verification email, then it signs out manually.
           if (authFlowRef.current === 'signup' || authFlowRef.current === 'resend' || authFlowRef.current === 'login') {
             setUser(null);
             setAuthChecking(false);
             return;
           }
 
-          await signOut(auth);
+          await signOut(auth).catch(() => {});
           setUser(null);
           setCurrentScreen('verify_email_link');
           setAuthChecking(false);
           return;
         }
 
+        await currentUser.getIdToken(true).catch(() => {});
+
         const userDocRef = doc(db, "Users", currentUser.uid);
-        const userDocSnap = await getDoc(userDocRef);
-        
-        if (!userDocSnap.exists()) {
+        let userDocSnap = await getDoc(userDocRef).catch(() => null);
+        if (!userDocSnap?.exists()) {
+          const lowerSnap = await getDoc(doc(db, "users", currentUser.uid)).catch(() => null);
+          if (lowerSnap?.exists()) {
+            userDocSnap = lowerSnap;
+          }
+        }
+
+        if (!userDocSnap?.exists()) {
           setIsProfileComplete(false); 
           setFullName(currentUser.displayName || '');
           setEmail(currentUser.email || '');
@@ -201,9 +231,8 @@ export default function AuthVaultWeb() {
           setUserData(data);
           setUserDocs(data.documents || {}); 
 
-          // Keep Firestore status in sync after a verified email/password login.
           if (isEmailPasswordUser(currentUser) && data.emailVerified !== true) {
-            await updateDoc(userDocRef, { emailVerified: true });
+            updateDoc(userDocRef, { emailVerified: true }).catch(() => {});
           }
 
           fetchRecentApplications(currentUser.uid);
@@ -212,8 +241,6 @@ export default function AuthVaultWeb() {
         setUser(currentUser);
       } catch (error) {
         console.error("Auth checking failed:", error);
-        await signOut(auth);
-        setUser(null);
       } finally {
         setAuthChecking(false);
       }
@@ -221,14 +248,14 @@ export default function AuthVaultWeb() {
     return unsubscribe;
   }, []);
 
-  // Fetch Recent Exam Forms from Live Connect + Applications
-  // LiveConnect saves requests in "Live_Form_Requests" with fields: exam, status, timestamp.
-  // Normal exam form pages may save data in "Applications" with fields: examName, status, createdAt.
-  // We merge both collections and show latest 5 in Vault.
+  // Fetch complete student Form Requests History from backend LiveRequest + Slot Bookings + Firestore Applications
   const fetchRecentApplications = async (uid) => {
     setLoadingForms(true);
 
     try {
+      const token = await auth.currentUser?.getIdToken().catch(() => '');
+      const apiBase = getApiBaseUrl();
+
       const liveReqQuery = query(
         collection(db, "Live_Form_Requests"),
         where("userId", "==", uid)
@@ -239,47 +266,246 @@ export default function AuthVaultWeb() {
         where("userId", "==", uid)
       );
 
-      const [liveReqSnapshot, applicationsSnapshot] = await Promise.all([
-        getDocs(liveReqQuery),
-        getDocs(applicationsQuery),
+      const [
+        liveReqSnapshot,
+        applicationsSnapshot,
+        backendLiveRes,
+        backendSlotsRes,
+        paymentsList,
+      ] = await Promise.all([
+        getDocs(liveReqQuery).catch(() => ({ docs: [] })),
+        getDocs(applicationsQuery).catch(() => ({ docs: [] })),
+        token
+          ? fetch(`${apiBase}/api/live/student/requests`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+              .then((r) => r.json().catch(() => ({})))
+              .catch(() => ({}))
+          : Promise.resolve({}),
+        token
+          ? fetch(`${apiBase}/api/live/slots/my`, {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+              .then((r) => r.json().catch(() => ({})))
+              .catch(() => ({}))
+          : Promise.resolve({}),
+        token ? fetchMyPayments().catch(() => []) : Promise.resolve([]),
       ]);
 
-      const liveForms = liveReqSnapshot.docs.map((docSnap) => {
+      const payByBooking = new Map();
+      const paidList = [];
+      for (const p of Array.isArray(paymentsList) ? paymentsList : []) {
+        if (!p?.bookingId) continue;
+        const k = String(p.bookingId);
+        if (p.status === 'paid' || !payByBooking.has(k)) {
+          payByBooking.set(k, p);
+        }
+        if (p.status === 'paid') {
+          paidList.push(p);
+        }
+      }
+
+      const seenIds = new Set();
+      const merged = [];
+      const cancelledIds = [];
+      const activeOrFilledIds = new Set();
+
+      const applyMatchedPayment = (item, mp) => {
+        if (!mp || mp.status !== 'paid') return;
+        item.paymentStatus = 'Paid';
+        item.paymentId = item.paymentId || mp.paymentId || '';
+        item.razorpayPaymentId = mp.razorpayPaymentId || '';
+        item.paidAt = mp.paidAt || item.paidAt || null;
+        item.linkedPaymentBookingId = String(mp.bookingId || '');
+        if (mp.bookingId) {
+          payByBooking.set(String(item.id || ''), mp);
+        }
+        if (!item.formFeePaise && mp.formFeePaise) item.formFeePaise = Number(mp.formFeePaise);
+        if (!item.fillupChargePaise && mp.fillupChargePaise) item.fillupChargePaise = Number(mp.fillupChargePaise);
+        if (!item.paymentAmount && mp.amount) item.paymentAmount = String(Math.round(Number(mp.amount) / 100));
+      };
+
+      const pushUnique = (item) => {
+        const key = String(item.dedupKey || item.id);
+        if (!key || seenIds.has(key)) return;
+        seenIds.add(key);
+
+        const stLower = String(item.status || '').toLowerCase().trim();
+        if (stLower === 'busytimeout') {
+          // Never add unassigned BusyTimeout / Book Slot placeholders into Form History
+          if (item.id) cancelledIds.push(String(item.id));
+          if (item.bookingId) cancelledIds.push(String(item.bookingId));
+          if (item.firebaseRequestId) cancelledIds.push(String(item.firebaseRequestId));
+          return;
+        }
+
+        if (['cancelled', 'failed', 'rejected', 'absent'].includes(stLower)) {
+          if (item.id) cancelledIds.push(String(item.id));
+          if (item.bookingId) cancelledIds.push(String(item.bookingId));
+          if (item.requestId) cancelledIds.push(String(item.requestId));
+          if (item.firebaseRequestId) cancelledIds.push(String(item.firebaseRequestId));
+        } else {
+          if (item.id) activeOrFilledIds.add(String(item.id));
+          if (item.bookingId) activeOrFilledIds.add(String(item.bookingId));
+          if (item.requestId) activeOrFilledIds.add(String(item.requestId));
+          if (item.firebaseRequestId) activeOrFilledIds.add(String(item.firebaseRequestId));
+        }
+
+        const mp =
+          payByBooking.get(String(item.id || '')) ||
+          payByBooking.get(String(item.bookingId || '')) ||
+          payByBooking.get(String(item.requestId || '')) ||
+          payByBooking.get(String(item.firebaseRequestId || ''));
+        applyMatchedPayment(item, mp);
+        merged.push(item);
+      };
+
+      const backendLiveList = Array.isArray(backendLiveRes?.requests) ? backendLiveRes.requests : [];
+      for (const req of backendLiveList) {
+        const backendId = String(req._id || req.id || '');
+        const fbId = String(req.firebaseRequestId || '');
+        pushUnique({
+          id: backendId || fbId,
+          dedupKey: fbId || backendId,
+          requestId: backendId || fbId,
+          firebaseRequestId: fbId,
+          source: 'LiveRequest',
+          typeLabel: 'Live Connect',
+          examName: req.exam || 'Live Form Request',
+          examId: req.examId || '',
+          category: req.category || 'General',
+          status: req.status || 'Searching',
+          paymentStatus: req.paymentStatus || 'Due',
+          paymentAmount: req.paymentAmount || '',
+          formFeePaise: Number(req.formFeePaise || 0),
+          fillupChargePaise: Number(req.fillupChargePaise || 0),
+          paymentId: req.paymentId || '',
+          applicationNumber: req.applicationNumber || '',
+          acceptedAgentName: req.acceptedAgentName || '',
+          completedByAgentName: req.completedByAgentName || '',
+          officialRemarks: req.officialRemarks || '',
+          acknowledgementUrl: req.acknowledgementUrl || '',
+          completedAt: req.completedAt || null,
+          createdAt: req.createdAt || req.timestamp || null,
+        });
+      }
+
+      const backendSlotsList = Array.isArray(backendSlotsRes?.bookings) ? backendSlotsRes.bookings : [];
+      for (const slot of backendSlotsList) {
+        pushUnique({
+          id: slot.docId,
+          dedupKey: `slot:${slot.docId}`,
+          requestId: slot.bookingId || slot.docId,
+          bookingId: slot.bookingId || slot.docId,
+          source: 'Slot_Bookings',
+          typeLabel: `Slot Booking (${slot.selectedDate || ''} • ${slot.selectedSlot || ''})`,
+          examName: slot.examName || 'Slot Booking',
+          examId: slot.examId || '',
+          category: slot.category || 'General',
+          selectedDate: slot.selectedDate || '',
+          selectedSlot: slot.selectedSlot || '',
+          status: slot.status || 'Pending',
+          paymentStatus: slot.paymentStatus || 'Pending',
+          paymentAmount: slot.paymentAmount || '',
+          formFeePaise: Number(slot.formFeePaise || 0),
+          fillupChargePaise: Number(slot.fillupChargePaise || 0),
+          paymentId: slot.paymentId || '',
+          officialRemarks: slot.officialRemarks || slot.message || '',
+          createdAt: slot.createdAt || null,
+        });
+      }
+
+      for (const docSnap of liveReqSnapshot.docs || []) {
         const data = docSnap.data();
-        return {
-          id: `live-${docSnap.id}`,
+        pushUnique({
+          id: docSnap.id,
+          dedupKey: String(data.firebaseRequestId || docSnap.id),
           requestId: docSnap.id,
-          source: "Live_Form_Requests",
-          examName: data.exam || data.examName || "Live Form Request",
-          status: data.status || "Pending",
+          firebaseRequestId: docSnap.id,
+          source: 'Live_Form_Requests',
+          typeLabel: 'Live Connect',
+          examName: data.exam || data.examName || 'Live Form Request',
+          examId: data.examId || '',
+          category: data.category || 'General',
+          status: data.status || 'Pending',
+          paymentStatus: data.paymentStatus || 'Due',
+          paymentAmount: data.paymentAmount || '',
+          paymentId: data.paymentId || '',
+          applicationNumber: data.applicationNumber || '',
           createdAt: data.timestamp || data.createdAt || null,
           examLogo: data.examLogo || null,
-        };
-      });
+        });
+      }
 
-      const applicationForms = applicationsSnapshot.docs.map((docSnap) => {
+      for (const docSnap of applicationsSnapshot.docs || []) {
         const data = docSnap.data();
-        return {
-          id: `app-${docSnap.id}`,
+        pushUnique({
+          id: docSnap.id,
+          dedupKey: `app:${docSnap.id}`,
           requestId: docSnap.id,
-          source: "Applications",
-          examName: data.examName || data.exam || data.serviceName || "Competitive Exam",
-          status: data.status || "Pending",
+          source: 'Applications',
+          typeLabel: 'Exam Application',
+          examName: data.examName || data.exam || data.serviceName || 'Competitive Exam',
+          examId: data.examId || '',
+          category: data.category || 'General',
+          status: data.status || 'Pending',
+          paymentStatus: data.paymentStatus || '',
+          paymentId: data.paymentId || '',
           createdAt: data.createdAt || data.timestamp || null,
           examLogo: data.examLogo || null,
-        };
-      });
+        });
+      }
 
-      const mergedForms = [...liveForms, ...applicationForms]
+      // Pass 2: Pre-payment matching — if student paid BEFORE form submission (e.g. Custom Payment Link
+      // or an unassigned timed-out request for the same exam), link that verified paid receipt cleanly.
+      const consumedPayIds = new Set();
+      for (const item of merged) {
+        if (String(item.paymentStatus || '').toLowerCase() === 'paid' && item.paymentId) {
+          consumedPayIds.add(String(item.paymentId));
+        }
+      }
+      const normTitle = (v) => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      for (const item of merged) {
+        const isPaidAlready = String(item.paymentStatus || '').toLowerCase() === 'paid';
+        const stLower = String(item.status || '').toLowerCase();
+        const isItemCancelled = ['cancelled', 'failed', 'rejected', 'absent'].includes(stLower);
+        if (isPaidAlready || isItemCancelled) continue;
+
+        const candidate = paidList.find((p) => {
+          if (consumedPayIds.has(String(p.paymentId || ''))) return false;
+          const payBooking = String(p.bookingId || '');
+          const isUnlinkedPrepay =
+            p.bookingCollection === 'CustomPaymentRequest' ||
+            (payBooking && !activeOrFilledIds.has(payBooking));
+          if (!isUnlinkedPrepay) return false;
+          if (item.examId && p.examId && String(item.examId) === String(p.examId)) return true;
+          const pExam = normTitle(p.exam || p.serviceType);
+          const iExam = normTitle(item.examName);
+          return Boolean(pExam && iExam && (pExam === iExam || pExam.includes(iExam) || iExam.includes(pExam)));
+        });
+
+        if (candidate) {
+          consumedPayIds.add(String(candidate.paymentId || ''));
+          applyMatchedPayment(item, candidate);
+        }
+      }
+
+      setMyPaymentsMap(payByBooking);
+      setCancelledBookingIds(Array.from(new Set(cancelledIds)));
+
+      const toMillis = (val) => {
+        if (!val) return 0;
+        if (typeof val.toMillis === 'function') return val.toMillis();
+        if (val.seconds) return val.seconds * 1000;
+        const parsed = Date.parse(val);
+        return Number.isNaN(parsed) ? 0 : parsed;
+      };
+
+      const sortedForms = merged
         .filter((item) => item.examName)
-        .sort((a, b) => {
-          const aTime = a.createdAt?.toMillis?.() || (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
-          const bTime = b.createdAt?.toMillis?.() || (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
-          return bTime - aTime;
-        })
-        .slice(0, 5);
+        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
 
-      setRecentForms(mergedForms);
+      setRecentForms(sortedForms);
     } catch (err) {
       console.error("Error fetching recent forms:", err);
       setRecentForms([]);
@@ -358,6 +584,7 @@ export default function AuthVaultWeb() {
       setUserData(profileData);
       setUserDocs({});
       setIsProfileComplete(true);
+      fetchRecentApplications(currentUser.uid);
     } catch (error) {
       if (import.meta.env.DEV) {
         console.warn('Profile save failed:', error);
@@ -515,6 +742,34 @@ export default function AuthVaultWeb() {
   };
 
   const handleLogout = async () => { await signOut(auth); setCurrentScreen('login'); };
+
+  const handlePasswordReset = async (e) => {
+    e?.preventDefault?.();
+    const targetEmail = (resetEmail || loginEmail).trim().toLowerCase();
+    if (!targetEmail) return alert('Please enter your registered email address.');
+    if (resetCooldown > 0) return;
+
+    setLoading(true);
+    setResetMessage('');
+    try {
+      auth.languageCode = 'en';
+      await sendPasswordResetEmail(auth, targetEmail, {
+        url: `${window.location.origin}/vault`,
+        handleCodeInApp: false,
+      });
+      setResetCooldown(45);
+      setResetMessage(`If an account exists for ${targetEmail}, a password reset link has been sent. Please check Inbox & Spam.`);
+    } catch (error) {
+      if (error?.code === 'auth/user-not-found') {
+        setResetCooldown(45);
+        setResetMessage(`If an account exists for ${targetEmail}, a password reset link has been sent. Please check Inbox & Spam.`);
+      } else {
+        alert(safeAlertMessage(error));
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Working Edit Profile Feature
   const handleOpenEdit = () => {
@@ -859,20 +1114,88 @@ export default function AuthVaultWeb() {
     }
   };
 
+  const getNormalizedFormStage = (status) => {
+    const s = String(status || '').toLowerCase();
+    if (s.includes('complet') || s.includes('submit') || s.includes('success') || s.includes('done') || s === 'filled') {
+      return 'Filled';
+    }
+    if (s.includes('cancel') || s.includes('fail') || s.includes('reject') || s.includes('absent')) {
+      return 'Cancelled';
+    }
+    return 'Processing';
+  };
+
   const getStatusColor = (status) => {
-    const s = (status || '').toLowerCase();
-    if (s.includes('submit') || s.includes('success') || s.includes('done')) return 'bg-emerald-500';
-    if (s.includes('pend') || s.includes('process')) return 'bg-amber-500';
-    if (s.includes('cancel') || s.includes('fail') || s.includes('reject')) return 'bg-red-500';
-    return 'bg-blue-500';
+    const stage = getNormalizedFormStage(status);
+    if (stage === 'Filled') return 'bg-emerald-500';
+    if (stage === 'Cancelled') return 'bg-red-500';
+    return 'bg-amber-500';
   };
 
   const getStatusTextColor = (status) => {
-    const s = (status || '').toLowerCase();
-    if (s.includes('submit') || s.includes('success') || s.includes('done')) return 'text-emerald-600';
-    if (s.includes('pend') || s.includes('process')) return 'text-amber-600';
-    if (s.includes('cancel') || s.includes('fail') || s.includes('reject')) return 'text-red-600';
-    return 'text-blue-600';
+    const stage = getNormalizedFormStage(status);
+    if (stage === 'Filled') return 'text-emerald-700';
+    if (stage === 'Cancelled') return 'text-red-600';
+    return 'text-amber-700';
+  };
+
+  const getMatchedPaymentForForm = (form = {}) =>
+    myPaymentsMap.get(String(form.id || '')) ||
+    myPaymentsMap.get(String(form.bookingId || '')) ||
+    myPaymentsMap.get(String(form.requestId || '')) ||
+    myPaymentsMap.get(String(form.firebaseRequestId || '')) ||
+    myPaymentsMap.get(String(form.linkedPaymentBookingId || '')) ||
+    null;
+
+  const buildPrintableReceipt = (form = {}) => {
+    const matchedPay = getMatchedPaymentForForm(form);
+    if (matchedPay && matchedPay.status === 'paid') return matchedPay;
+    const formFee = Number(form.formFeePaise || 0);
+    const fillup = Number(form.fillupChargePaise || 0);
+    const totalPaise = formFee + fillup > 0 ? formFee + fillup : Math.round(Number(form.paymentAmount || 0) * 100);
+    return {
+      paymentId: form.paymentId || `PAID-${form.bookingId || form.id}`,
+      razorpayPaymentId: form.razorpayPaymentId || '',
+      bookingId: form.bookingId || form.requestId || form.id,
+      exam: form.examName || 'Exam Form',
+      category: form.category || 'General',
+      formFeePaise: formFee,
+      fillupChargePaise: fillup,
+      amount: totalPaise,
+      source: 'online',
+      status: 'paid',
+      paidAt: form.paidAt || form.completedAt || form.createdAt || new Date().toISOString(),
+    };
+  };
+
+  const triggerFormPayment = async (form) => {
+    if (!form?.id) return;
+    setPayingRowId(String(form.id));
+    setHistoryPayBusy(true);
+    try {
+      await startBookingPayment({
+        bookingId: form.id,
+        bookingCollection: form.source,
+        serviceType: form.examName || 'Exam Form',
+        examId: form.examId || '',
+        category: form.category || 'General',
+        examLabel: form.examName || 'Exam Form',
+        studentName: userData.fullName || '',
+        studentEmail: user?.email || '',
+        studentPhone: userData.phone || '',
+        onSuccess: (payment) => {
+          setSelectedHistoryForm(null);
+          setReceiptPayment(payment);
+          setPaymentsRefreshTick((n) => n + 1);
+          fetchRecentApplications(user.uid);
+        },
+      });
+    } catch (err) {
+      alert(err?.message || 'Unable to launch payment.');
+    } finally {
+      setPayingRowId('');
+      setHistoryPayBusy(false);
+    }
   };
 
   // --------------------------------------------------------
@@ -1072,62 +1395,187 @@ export default function AuthVaultWeb() {
                 </div>
               </div>
 
-              {/* 🌟 WORKING RECENT EXAM FORMS (FETCHED FROM FIRESTORE) 🌟 */}
+              {/* 🌟 COMPLETE STUDENT FORM HISTORY (SUCCESS / ACTIVE / CANCELLED / BUSY) 🌟 */}
               <div className="bg-white rounded-3xl border border-gray-200 shadow-sm p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h2 className="text-xl font-black text-gray-900">Recent Exam Forms (Last 5)</h2>
-                  <Link to="/exams" className="text-sm font-bold text-emerald-600 hover:text-emerald-700 flex items-center gap-1">
-                    Apply Now <ArrowRight size={16}/>
-                  </Link>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                  <div>
+                    <h2 className="text-xl font-black text-gray-900">My Form Requests &amp; History ({recentForms.length})</h2>
+                    <p className="text-xs font-semibold text-gray-500">Track filled confirmations, processing forms, cancelled requests &amp; official receipts</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" size={13} />
+                      <input
+                        type="text"
+                        placeholder="Search form or ID..."
+                        value={formHistorySearch}
+                        onChange={(e) => setFormHistorySearch(e.target.value)}
+                        className="pl-7 pr-2.5 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-gray-800 outline-none focus:border-emerald-400"
+                      />
+                    </div>
+                    {['All', 'Processing', 'Filled', 'Cancelled'].map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setFormHistoryFilter(tab)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-colors ${
+                          formHistoryFilter === tab
+                            ? 'bg-emerald-600 text-white shadow-sm'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {tab}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => user?.uid && fetchRecentApplications(user.uid)}
+                      disabled={loadingForms}
+                      title="Refresh History"
+                      className="p-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700"
+                    >
+                      <RefreshCw size={13} className={loadingForms ? 'animate-spin' : ''} />
+                    </button>
+                  </div>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-gray-100">
-                        <th className="pb-3 text-xs font-bold text-gray-500 uppercase">Exam Name</th>
+                        <th className="pb-3 text-xs font-bold text-gray-500 uppercase">Exam / Type</th>
                         <th className="pb-3 text-xs font-bold text-gray-500 uppercase">Applied On</th>
+                        <th className="pb-3 text-xs font-bold text-gray-500 uppercase">Payment</th>
                         <th className="pb-3 text-xs font-bold text-gray-500 uppercase">Status</th>
                         <th className="pb-3 text-xs font-bold text-gray-500 uppercase text-right"></th>
                       </tr>
                     </thead>
                     {loadingForms ? (
-                      <tbody><tr><td colSpan="4" className="text-center py-8 text-sm font-bold text-gray-400"><Loader2 className="animate-spin inline mr-2" size={16}/> Loading Forms...</td></tr></tbody>
+                      <tbody><tr><td colSpan="5" className="text-center py-8 text-sm font-bold text-gray-400"><Loader2 className="animate-spin inline mr-2" size={16}/> Loading History...</td></tr></tbody>
                     ) : recentForms.length === 0 ? (
-                      <tbody><tr><td colSpan="4" className="text-center py-10 text-sm font-bold text-gray-500">You haven't filled any forms using Edufills yet.</td></tr></tbody>
+                      <tbody><tr><td colSpan="5" className="text-center py-10 text-sm font-bold text-gray-500">You haven't requested or filled any forms using Edufills yet.</td></tr></tbody>
                     ) : (
                       <tbody>
-                        {recentForms.map((form) => (
-                          <tr key={form.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
-                            <td className="py-4 flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-full bg-white border border-gray-100 flex items-center justify-center p-1 shadow-sm overflow-hidden">
-                                <img src={form.examLogo || 'https://cdn-icons-png.flaticon.com/512/2965/2965306.png'} className="w-full h-full object-contain" alt="Exam"/>
-                              </div>
-                              <span className="text-sm font-black text-gray-900">{form.examName || 'Competitive Exam'}</span>
-                            </td>
-                            <td className="py-4 text-sm font-bold text-gray-600">
-                              {formatFormDate(form.createdAt)}
-                            </td>
-                            <td className="py-4">
-                              <span className={`inline-flex items-center gap-1.5 text-xs font-black ${getStatusTextColor(form.status)}`}>
-                                <span className={`w-2 h-2 rounded-full ${getStatusColor(form.status)}`}></span>
-                                {form.status || 'Pending'}
-                              </span>
-                            </td>
-                            <td className="py-4 text-right">
-                              <button
-                                onClick={() => navigate(form.source === 'Live_Form_Requests' ? '/live-connect' : '/exams')}
-                                className="text-xs font-black text-emerald-600 hover:text-emerald-800"
-                              >
-                                Track
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                        {recentForms
+                          .filter((form) => {
+                            const q = formHistorySearch.trim().toLowerCase();
+                            if (q) {
+                              const hay = `${form.examName || ''} ${form.requestId || ''} ${form.bookingId || ''} ${form.applicationNumber || ''} ${form.typeLabel || ''}`.toLowerCase();
+                              if (!hay.includes(q)) return false;
+                            }
+                            const stage = getNormalizedFormStage(form.status);
+                            if (formHistoryFilter === 'Filled') return stage === 'Filled';
+                            if (formHistoryFilter === 'Cancelled') return stage === 'Cancelled';
+                            if (formHistoryFilter === 'Processing') return stage === 'Processing';
+                            return true;
+                          })
+                          .map((form) => {
+                            const stage = getNormalizedFormStage(form.status);
+                            const isCancelled = stage === 'Cancelled';
+                            const isFilled = stage === 'Filled';
+                            const matchedPay = getMatchedPaymentForForm(form);
+                            const isPaid =
+                              String(form.paymentStatus || '').toLowerCase() === 'paid' ||
+                              Boolean(form.paymentId && String(form.paymentStatus || '').toLowerCase() !== 'refunded') ||
+                              matchedPay?.status === 'paid';
+                            const totalPaise =
+                              Number(form.formFeePaise || 0) + Number(form.fillupChargePaise || 0) ||
+                              (matchedPay?.amount ? Number(matchedPay.amount) : 0) ||
+                              (form.paymentAmount ? Math.round(Number(form.paymentAmount) * 100) : 0);
+
+                            return (
+                              <tr key={form.id} className="border-b border-gray-50 hover:bg-gray-50/50 transition-colors">
+                                <td className="py-4 pr-3">
+                                  <div className="flex items-center gap-3">
+                                    <div className="w-8 h-8 rounded-full bg-white border border-gray-100 flex items-center justify-center p-1 shadow-sm overflow-hidden shrink-0">
+                                      <img src={form.examLogo || 'https://cdn-icons-png.flaticon.com/512/2965/2965306.png'} className="w-full h-full object-contain" alt="Exam"/>
+                                    </div>
+                                    <div>
+                                      <span className="text-sm font-black text-gray-900 block">
+                                        {form.examName || 'Competitive Exam'}
+                                        {form.category ? (
+                                          <span className="ml-1.5 text-[10px] font-black text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                                            {form.category}
+                                          </span>
+                                        ) : null}
+                                      </span>
+                                      <span className="text-[11px] font-semibold text-gray-400">
+                                        {form.typeLabel || form.source}
+                                        {form.applicationNumber && form.applicationNumber !== 'N/A'
+                                          ? ` • App No: ${form.applicationNumber}`
+                                          : ''}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="py-4 pr-3 text-xs font-bold text-gray-600">
+                                  {formatFormDate(form.createdAt)}
+                                </td>
+                                <td className="py-4 pr-3">
+                                  {isPaid ? (
+                                    <span className="inline-flex px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      Paid ✓ {totalPaise > 0 ? formatPaiseToInr(totalPaise) : ''}
+                                    </span>
+                                  ) : isCancelled ? (
+                                    <span className="inline-flex px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-red-50 text-red-600 border border-red-200">
+                                      Cancelled
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                                      Due {totalPaise > 0 ? formatPaiseToInr(totalPaise) : ''}
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-4 pr-3">
+                                  <span className={`inline-flex items-center gap-1.5 text-xs font-black ${getStatusTextColor(form.status)}`}>
+                                    <span className={`w-2 h-2 rounded-full ${getStatusColor(form.status)}`}></span>
+                                    {isFilled ? 'Filled' : isCancelled ? 'Cancelled' : 'Processing'}
+                                  </span>
+                                </td>
+                                <td className="py-4 text-right whitespace-nowrap space-x-2">
+                                  {!isPaid && !isCancelled && (
+                                    <button
+                                      type="button"
+                                      disabled={payingRowId === String(form.id)}
+                                      onClick={() => triggerFormPayment(form)}
+                                      className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white px-3 py-1.5 rounded-xl text-xs font-black shadow-sm"
+                                    >
+                                      <CreditCard size={13} />
+                                      {payingRowId === String(form.id) ? 'Opening...' : 'Pay Now'}
+                                    </button>
+                                  )}
+                                  {isPaid && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setReceiptPayment(buildPrintableReceipt(form))}
+                                      className="inline-flex items-center gap-1 bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-xl text-xs font-black"
+                                    >
+                                      <Receipt size={13} /> Receipt
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedHistoryForm(form)}
+                                    className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-black"
+                                  >
+                                    <Eye size={13} /> Details
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })}
                       </tbody>
                     )}
                   </table>
                 </div>
               </div>
+
+              <StudentPaymentsCard
+                user={user}
+                userData={userData}
+                refreshTrigger={paymentsRefreshTick}
+                cancelledBookingIds={cancelledBookingIds}
+                onPaymentUpdated={() => fetchRecentApplications(user.uid)}
+              />
 
             </div>
 
@@ -1305,6 +1753,239 @@ export default function AuthVaultWeb() {
             </div>
           </div>
         )}
+
+        {/* Full Form & Slot Booking Details Modal */}
+        {selectedHistoryForm && (
+          <div
+            className="fixed inset-0 z-[120] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            onClick={() => setSelectedHistoryForm(null)}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-200 space-y-4 my-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between border-b border-gray-100 pb-3">
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                    {selectedHistoryForm.source === 'Slot_Bookings' ? 'Slot Booking Summary' : 'Application History Detail'}
+                  </p>
+                  <h3 className="text-lg font-black text-gray-900 mt-0.5">{selectedHistoryForm.examName}</h3>
+                  <p className="text-xs font-mono font-bold text-gray-500">
+                    Ref: {selectedHistoryForm.bookingId || selectedHistoryForm.requestId || selectedHistoryForm.id}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedHistoryForm(null)}
+                  className="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div
+                  className={`rounded-xl p-3 border ${
+                    getNormalizedFormStage(selectedHistoryForm.status) === 'Cancelled'
+                      ? 'bg-red-50 border-red-200'
+                      : getNormalizedFormStage(selectedHistoryForm.status) === 'Filled'
+                        ? 'bg-emerald-50 border-emerald-200'
+                        : 'bg-amber-50 border-amber-200'
+                  }`}
+                >
+                  <p className="text-[10px] font-black uppercase text-gray-500">Status</p>
+                  <p className={`font-black mt-0.5 ${getStatusTextColor(selectedHistoryForm.status)}`}>
+                    {getNormalizedFormStage(selectedHistoryForm.status) === 'Filled'
+                      ? 'Filled (Success ✓)'
+                      : getNormalizedFormStage(selectedHistoryForm.status)}
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                  <p className="text-[10px] font-black uppercase text-gray-400">Category</p>
+                  <p className="font-black text-gray-900 mt-0.5">{selectedHistoryForm.category || 'General'}</p>
+                </div>
+                <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                  <p className="text-[10px] font-black uppercase text-gray-400">Applied On</p>
+                  <p className="font-black text-gray-900 mt-0.5">{formatFormDate(selectedHistoryForm.createdAt)}</p>
+                </div>
+                {selectedHistoryForm.completedAt && (
+                  <div className="bg-gray-50 rounded-xl p-3 border border-gray-100">
+                    <p className="text-[10px] font-black uppercase text-gray-400">Completed On</p>
+                    <p className="font-black text-gray-900 mt-0.5">{formatFormDate(selectedHistoryForm.completedAt)}</p>
+                  </div>
+                )}
+                {selectedHistoryForm.paymentId && (
+                  <div className="bg-gray-50 rounded-xl p-3 border border-gray-100 col-span-2">
+                    <p className="text-[10px] font-black uppercase text-gray-400">Payment Reference ID</p>
+                    <p className="font-mono font-black text-gray-900 mt-0.5">
+                      {selectedHistoryForm.paymentId}
+                      {selectedHistoryForm.razorpayPaymentId ? ` • ${selectedHistoryForm.razorpayPaymentId}` : ''}
+                    </p>
+                  </div>
+                )}
+                {selectedHistoryForm.selectedDate && (
+                  <div className="bg-sky-50 rounded-xl p-3 border border-sky-100 col-span-2">
+                    <p className="text-[10px] font-black uppercase text-sky-700">Booked Slot Date &amp; Time</p>
+                    <p className="font-black text-sky-950 mt-0.5">
+                      {selectedHistoryForm.selectedDate} • {selectedHistoryForm.selectedSlot}
+                    </p>
+                  </div>
+                )}
+                {selectedHistoryForm.applicationNumber && (
+                  <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-200 col-span-2">
+                    <p className="text-[10px] font-black uppercase text-emerald-700">Generated Application Number</p>
+                    <p className="font-mono font-black text-sm text-emerald-950 mt-0.5">
+                      {selectedHistoryForm.applicationNumber}
+                    </p>
+                  </div>
+                )}
+                {(selectedHistoryForm.completedByAgentName || selectedHistoryForm.acceptedAgentName) && (
+                  <div className="bg-gray-50 rounded-xl p-3 border border-gray-100 col-span-2">
+                    <p className="text-[10px] font-black uppercase text-gray-400">Assigned Expert</p>
+                    <p className="font-black text-gray-900 mt-0.5">
+                      {selectedHistoryForm.completedByAgentName || selectedHistoryForm.acceptedAgentName}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {(() => {
+                const stage = getNormalizedFormStage(selectedHistoryForm.status);
+                const isModalCancelled = stage === 'Cancelled';
+                const matchedPay = getMatchedPaymentForForm(selectedHistoryForm);
+                const isModalPaid =
+                  String(selectedHistoryForm.paymentStatus || '').toLowerCase() === 'paid' ||
+                  Boolean(selectedHistoryForm.paymentId && String(selectedHistoryForm.paymentStatus || '').toLowerCase() !== 'refunded') ||
+                  matchedPay?.status === 'paid';
+                const modalTotalPaise =
+                  Number(selectedHistoryForm.formFeePaise || 0) + Number(selectedHistoryForm.fillupChargePaise || 0) ||
+                  (matchedPay?.amount ? Number(matchedPay.amount) : 0) ||
+                  (selectedHistoryForm.paymentAmount ? Math.round(Number(selectedHistoryForm.paymentAmount) * 100) : 0);
+
+                return (
+                  <div
+                    className={`rounded-2xl border p-4 text-xs space-y-1.5 ${
+                      isModalCancelled && !isModalPaid
+                        ? 'bg-red-50/60 border-red-200'
+                        : 'bg-emerald-50/75 border-emerald-200'
+                    }`}
+                  >
+                    <div className="flex justify-between font-bold text-gray-700">
+                      <span>Exam Form Fee</span>
+                      <span className="font-black text-gray-900">
+                        {selectedHistoryForm.formFeePaise > 0
+                          ? formatPaiseToInr(selectedHistoryForm.formFeePaise)
+                          : 'Included'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between font-bold text-gray-700">
+                      <span>Edufills Fillup Charge</span>
+                      <span className="font-black text-gray-900">
+                        {selectedHistoryForm.fillupChargePaise > 0
+                          ? formatPaiseToInr(selectedHistoryForm.fillupChargePaise)
+                          : 'Included'}
+                      </span>
+                    </div>
+                    <div
+                      className={`border-t pt-1.5 flex justify-between font-black text-sm text-gray-950 ${
+                        isModalCancelled && !isModalPaid ? 'border-red-200' : 'border-emerald-200'
+                      }`}
+                    >
+                      <span>
+                        Payment ({isModalPaid ? 'Paid ✓' : isModalCancelled ? 'Cancelled' : 'Due'})
+                      </span>
+                      <span className={isModalCancelled && !isModalPaid ? 'text-red-600' : 'text-emerald-700'}>
+                        {modalTotalPaise > 0 ? formatPaiseToInr(modalTotalPaise) : isModalCancelled ? 'Cancelled' : 'Due'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {selectedHistoryForm.officialRemarks && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs font-semibold text-amber-900">
+                  <strong>Note / Remarks:</strong> {selectedHistoryForm.officialRemarks}
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                {(() => {
+                  const stage = getNormalizedFormStage(selectedHistoryForm.status);
+                  const isCancelled = stage === 'Cancelled';
+                  const matchedPay = getMatchedPaymentForForm(selectedHistoryForm);
+                  const isPaid =
+                    String(selectedHistoryForm.paymentStatus || '').toLowerCase() === 'paid' ||
+                    Boolean(selectedHistoryForm.paymentId && String(selectedHistoryForm.paymentStatus || '').toLowerCase() !== 'refunded') ||
+                    matchedPay?.status === 'paid';
+
+                  if (isPaid) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const receipt = buildPrintableReceipt(selectedHistoryForm);
+                          setSelectedHistoryForm(null);
+                          setReceiptPayment(receipt);
+                        }}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black py-3 rounded-xl flex items-center justify-center gap-1.5"
+                      >
+                        <Receipt size={14} /> Print / Download Receipt
+                      </button>
+                    );
+                  }
+
+                  if (isCancelled) {
+                    return (
+                      <span className="flex-1 bg-red-50 text-red-700 border border-red-200 text-xs font-black py-3 px-4 rounded-xl text-center">
+                        Cancelled — No Payment Required
+                      </span>
+                    );
+                  }
+
+                  return (
+                    <button
+                      type="button"
+                      disabled={historyPayBusy}
+                      onClick={() => triggerFormPayment(selectedHistoryForm)}
+                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black py-3 rounded-xl flex items-center justify-center gap-1.5 disabled:opacity-60"
+                    >
+                      <CreditCard size={14} /> {historyPayBusy ? 'Opening...' : 'Pay Fee Now'}
+                    </button>
+                  );
+                })()}
+
+                {selectedHistoryForm.acknowledgementUrl && (
+                  <a
+                    href={selectedHistoryForm.acknowledgementUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 bg-gray-900 text-white text-xs font-black px-4 py-3 rounded-xl"
+                  >
+                    <ExternalLink size={14} /> Acknowledgement
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const f = selectedHistoryForm;
+                    setSelectedHistoryForm(null);
+                    navigate(
+                      f.source === 'Slot_Bookings'
+                        ? `/book-slot?exam=${encodeURIComponent(f.examName || '')}&examId=${encodeURIComponent(f.examId || '')}&category=${encodeURIComponent(f.category || 'General')}`
+                        : `/live-connect?exam=${encodeURIComponent(f.examName || '')}&examId=${encodeURIComponent(f.examId || '')}&category=${encodeURIComponent(f.category || 'General')}`
+                    );
+                  }}
+                  className="px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-black py-3 rounded-xl"
+                >
+                  New Request
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <PaymentReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
 
       </div>
     );
@@ -1499,7 +2180,20 @@ export default function AuthVaultWeb() {
                       <input type="email" required value={loginEmail} onChange={(e)=>setLoginEmail(e.target.value)} className="w-full bg-gray-50 border border-gray-200 focus:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 p-3.5 rounded-xl outline-none font-bold text-gray-800 transition-all" />
                     </div>
                     <div>
-                      <label className="block text-xs font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">Password</label>
+                      <div className="flex items-center justify-between mb-1.5 ml-1">
+                        <label className="block text-xs font-black text-gray-500 uppercase tracking-widest">Password</label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetEmail(loginEmail);
+                            setResetMessage('');
+                            setCurrentScreen('forgot_password');
+                          }}
+                          className="text-xs font-black text-emerald-600 hover:underline"
+                        >
+                          Forgot Password?
+                        </button>
+                      </div>
                       <div className="flex bg-gray-50 border border-gray-200 focus-within:bg-white focus-within:border-emerald-400 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-xl pr-3 items-center transition-all">
                         <input type={showPassword ? "text" : "password"} required value={password} onChange={(e)=>setPassword(e.target.value)} className="w-full bg-transparent p-3.5 outline-none font-bold text-gray-800" />
                         <span onClick={()=>setShowPassword(!showPassword)} className="cursor-pointer text-gray-500 hover:text-gray-800">{showPassword ? '🙈' : '👁️'}</span>
@@ -1508,6 +2202,58 @@ export default function AuthVaultWeb() {
                     <button type="submit" disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-xl shadow-lg mt-2 transition-transform active:scale-95 flex items-center justify-center">{loading ? <Loader2 className="animate-spin"/> : 'Secure Login'}</button>
                   </form>
                   <p className="text-sm text-gray-500 font-bold mt-8 text-center">Don't have an account? <span onClick={() => setCurrentScreen('signup_choice')} className="text-emerald-600 cursor-pointer hover:underline">Sign up now</span></p>
+                </div>
+              )}
+
+              {currentScreen === 'forgot_password' && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentScreen('login')}
+                    className="text-gray-400 hover:text-gray-900 font-bold text-xs flex items-center gap-1 mb-6 w-fit transition-colors"
+                  >
+                    <ArrowLeft size={14} /> Back to Login
+                  </button>
+                  <h2 className="text-3xl font-black text-gray-900 mb-2">Reset Password</h2>
+                  <p className="text-sm text-gray-500 font-medium mb-6">
+                    Enter your registered email to receive a secure Firebase password reset link.
+                  </p>
+
+                  <form onSubmit={handlePasswordReset} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-black text-gray-500 uppercase tracking-widest mb-1.5 ml-1">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={resetEmail}
+                        onChange={(e) => setResetEmail(e.target.value)}
+                        placeholder="student@email.com"
+                        className="w-full bg-gray-50 border border-gray-200 focus:bg-white focus:border-emerald-400 focus:ring-4 focus:ring-emerald-500/10 p-3.5 rounded-xl outline-none font-bold text-gray-800 transition-all"
+                      />
+                    </div>
+
+                    {resetMessage && (
+                      <p className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                        {resetMessage}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={loading || resetCooldown > 0}
+                      className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white font-black py-4 rounded-xl shadow-lg transition-transform active:scale-95 flex items-center justify-center"
+                    >
+                      {loading ? (
+                        <Loader2 className="animate-spin" />
+                      ) : resetCooldown > 0 ? (
+                        `Resend in ${resetCooldown}s`
+                      ) : (
+                        'Send Reset Link'
+                      )}
+                    </button>
+                  </form>
                 </div>
               )}
 

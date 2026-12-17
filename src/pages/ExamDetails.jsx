@@ -22,6 +22,8 @@ import {
   ShieldAlert,
   Sparkles,
   Users,
+  X,
+  Zap,
 } from 'lucide-react';
 import { auth } from '../firebase';
 import SEO from '../components/SEO';
@@ -94,6 +96,7 @@ export default function ExamDetails() {
   const [status, setStatus] = useState('loading');
   const [errorMsg, setErrorMsg] = useState('');
   const [savingBookmark, setSavingBookmark] = useState(false);
+  const [fillOptionsOpen, setFillOptionsOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const requestIdRef = useRef(0);
 
@@ -254,7 +257,91 @@ export default function ExamDetails() {
           <div className="h-52 rounded-3xl bg-white border border-gray-200 animate-pulse" />
           <div className="h-64 rounded-3xl bg-white border border-gray-200 animate-pulse" />
         </div>
-        <Footer />
+        {fillOptionsOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setFillOptionsOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-md rounded-3xl border border-gray-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-950 text-white p-5 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                  Fill Exam via Edufills
+                </p>
+                <h3 className="text-lg font-black mt-0.5 leading-snug">{exam.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFillOptionsOpen(false)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs font-semibold text-gray-600">
+                Choose how you want our expert to fill this exam form (your selected exam will be pre-filled automatically):
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFillOptionsOpen(false);
+                  navigate(
+                    `/live-connect?exam=${encodeURIComponent(exam?.title || '')}&examId=${encodeURIComponent(
+                      exam?._id || exam?.id || ''
+                    )}`
+                  );
+                }}
+                className="w-full text-left p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 hover:border-emerald-500 transition-all group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-black text-sm text-emerald-900">
+                    <Zap size={17} className="text-emerald-600" /> Fill Form Now (Live Expert)
+                  </span>
+                  <span className="text-xs font-black text-emerald-700 group-hover:translate-x-0.5 transition-transform">
+                    Select →
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-emerald-800/80 mt-1">
+                  Connect live with an Edufills agent right away, confirm your category fee + fillup charge, and submit.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFillOptionsOpen(false);
+                  navigate(
+                    `/book-slot?exam=${encodeURIComponent(exam?.title || '')}&examId=${encodeURIComponent(
+                      exam?._id || exam?.id || ''
+                    )}`
+                  );
+                }}
+                className="w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-400 transition-all group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-black text-sm text-slate-900">
+                    <Calendar size={17} className="text-slate-700" /> Book Slot for Fill Form
+                  </span>
+                  <span className="text-xs font-black text-slate-700 group-hover:translate-x-0.5 transition-transform">
+                    Select →
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-slate-600 mt-1">
+                  Pick your preferred date &amp; time slot, check category fee breakdown, and lock your appointment.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Footer />
       </div>
     );
   }
@@ -281,7 +368,91 @@ export default function ExamDetails() {
             Back to All Exams
           </Link>
         </main>
-        <Footer />
+        {fillOptionsOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setFillOptionsOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-md rounded-3xl border border-gray-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-950 text-white p-5 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                  Fill Exam via Edufills
+                </p>
+                <h3 className="text-lg font-black mt-0.5 leading-snug">{exam.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFillOptionsOpen(false)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs font-semibold text-gray-600">
+                Choose how you want our expert to fill this exam form (your selected exam will be pre-filled automatically):
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFillOptionsOpen(false);
+                  navigate(
+                    `/live-connect?exam=${encodeURIComponent(exam?.title || '')}&examId=${encodeURIComponent(
+                      exam?._id || exam?.id || ''
+                    )}`
+                  );
+                }}
+                className="w-full text-left p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 hover:border-emerald-500 transition-all group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-black text-sm text-emerald-900">
+                    <Zap size={17} className="text-emerald-600" /> Fill Form Now (Live Expert)
+                  </span>
+                  <span className="text-xs font-black text-emerald-700 group-hover:translate-x-0.5 transition-transform">
+                    Select →
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-emerald-800/80 mt-1">
+                  Connect live with an Edufills agent right away, confirm your category fee + fillup charge, and submit.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFillOptionsOpen(false);
+                  navigate(
+                    `/book-slot?exam=${encodeURIComponent(exam?.title || '')}&examId=${encodeURIComponent(
+                      exam?._id || exam?.id || ''
+                    )}`
+                  );
+                }}
+                className="w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-400 transition-all group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-black text-sm text-slate-900">
+                    <Calendar size={17} className="text-slate-700" /> Book Slot for Fill Form
+                  </span>
+                  <span className="text-xs font-black text-slate-700 group-hover:translate-x-0.5 transition-transform">
+                    Select →
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-slate-600 mt-1">
+                  Pick your preferred date &amp; time slot, check category fee breakdown, and lock your appointment.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Footer />
       </div>
     );
   }
@@ -442,24 +613,34 @@ export default function ExamDetails() {
               ))}
           </div>
 
-          {safeOfficialUrl && (
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
-              <a
-                href={safeOfficialUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-md shadow-emerald-600/20 transition"
-              >
-                Visit Official Portal <ExternalLink size={16} />
-              </a>
-              {officialDomain && (
-                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600">
-                  <Globe size={14} className="text-blue-600" />
-                  Official Domain: <strong className="text-gray-900">{officialDomain}</strong>
-                </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-100">
+            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+              {safeOfficialUrl && (
+                <a
+                  href={safeOfficialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-black shadow-md shadow-emerald-600/20 transition"
+                >
+                  Visit Official Portal <ExternalLink size={16} />
+                </a>
               )}
+              <button
+                type="button"
+                onClick={() => setFillOptionsOpen(true)}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-black shadow-md transition"
+              >
+                <Zap size={16} className="text-amber-300" />
+                Fill Exam via Edufills
+              </button>
             </div>
-          )}
+            {officialDomain && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-600">
+                <Globe size={14} className="text-blue-600" />
+                Official Domain: <strong className="text-gray-900">{officialDomain}</strong>
+              </span>
+            )}
+          </div>
         </section>
 
         {/* Quick Section Jump Bar */}
@@ -718,10 +899,10 @@ export default function ExamDetails() {
             ))}
             <button
               type="button"
-              onClick={() => navigate('/live-connect')}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-black transition"
+              onClick={() => setFillOptionsOpen(true)}
+              className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black shadow-md transition"
             >
-              Get Live Form Filling Help
+              <Zap size={15} className="text-amber-300" /> Fill Exam via Edufills
             </button>
           </div>
 
@@ -740,6 +921,90 @@ export default function ExamDetails() {
           </div>
         </section>
       </main>
+
+      {fillOptionsOpen && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setFillOptionsOpen(false)}
+        >
+          <div
+            className="bg-white w-full max-w-md rounded-3xl border border-gray-200 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="bg-slate-950 text-white p-5 flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                  Fill Exam via Edufills
+                </p>
+                <h3 className="text-lg font-black mt-0.5 leading-snug">{exam.title}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFillOptionsOpen(false)}
+                className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs font-semibold text-gray-600">
+                Choose how you want our expert to fill this exam form (your selected exam will be pre-filled automatically):
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFillOptionsOpen(false);
+                  navigate(
+                    `/live-connect?exam=${encodeURIComponent(exam?.title || '')}&examId=${encodeURIComponent(
+                      exam?._id || exam?.id || ''
+                    )}`
+                  );
+                }}
+                className="w-full text-left p-4 rounded-2xl border-2 border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 hover:border-emerald-500 transition-all group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-black text-sm text-emerald-900">
+                    <Zap size={17} className="text-emerald-600" /> Fill Form Now (Live Expert)
+                  </span>
+                  <span className="text-xs font-black text-emerald-700 group-hover:translate-x-0.5 transition-transform">
+                    Select →
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-emerald-800/80 mt-1">
+                  Connect live with an Edufills agent right away, confirm your category fee + fillup charge, and submit.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFillOptionsOpen(false);
+                  navigate(
+                    `/book-slot?exam=${encodeURIComponent(exam?.title || '')}&examId=${encodeURIComponent(
+                      exam?._id || exam?.id || ''
+                    )}`
+                  );
+                }}
+                className="w-full text-left p-4 rounded-2xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-400 transition-all group"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 font-black text-sm text-slate-900">
+                    <Calendar size={17} className="text-slate-700" /> Book Slot for Fill Form
+                  </span>
+                  <span className="text-xs font-black text-slate-700 group-hover:translate-x-0.5 transition-transform">
+                    Select →
+                  </span>
+                </div>
+                <p className="text-xs font-semibold text-slate-600 mt-1">
+                  Pick your preferred date &amp; time slot, check category fee breakdown, and lock your appointment.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import {
   addDoc,
   collection,
@@ -17,6 +17,7 @@ import {
   onAuthStateChanged,
   signOut,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   updateProfile,
   GoogleAuthProvider,
@@ -32,7 +33,6 @@ import {
   ShieldCheck,
   Clock,
   ArrowLeft,
-  MessageCircle,
   LogOut,
   LogIn,
   History,
@@ -54,15 +54,26 @@ import {
   Home,
   Mail,
   Smartphone,
+  CreditCard,
+  Receipt,
+  Calendar,
+  AlertCircle,
 } from 'lucide-react';
 import SEO from '../components/SEO';
-import LiveChatBox from '../components/LiveChatBox';
 import DocumentUploader from '../components/DocumentUploader';
-import { liveApiFetch } from '../services/liveApi';
+import PaymentReceiptModal from '../components/PaymentReceiptModal';
+import LiveExamPicker from '../components/LiveExamPicker';
 import {
-  registerLiveStudent,
-  subscribeStudentLiveEvents,
-} from '../services/liveSocket';
+  DEFAULT_FEE_CATEGORIES,
+  IS_RAZORPAY_TEST_KEY,
+  TEST_MODE_PAYMENT_HINT,
+  fetchMyPayments,
+  fetchPublicExamPricing,
+  formatPaiseToInr,
+  resolveClientFeeBreakdown,
+  startBookingPayment,
+} from '../utils/razorpayCheckout';
+import { liveApiFetch } from '../services/liveApi';
 import {
   toBackendRequestId,
   getBackendStatus,
@@ -72,11 +83,11 @@ import {
   toPastFormDate,
 } from '../utils/liveRequestUtils';
 
-const SERVICES = [
-  { value: 'NEET UG', label: 'NEET UG Form Filling' },
-  { value: 'JEE Main', label: 'JEE Main Form Filling' },
-  { value: 'CUET UG', label: 'CUET UG Form Filling' },
-  { value: 'College Form', label: 'Other College Form' },
+const FALLBACK_SERVICES = [
+  { examId: '', title: 'NEET UG' },
+  { examId: '', title: 'JEE Main' },
+  { examId: '', title: 'CUET UG' },
+  { examId: '', title: 'College Form' },
 ];
 
 const TRUST_POINTS = [
@@ -88,7 +99,7 @@ const TRUST_POINTS = [
   {
     icon: <ShieldCheck size={22} />,
     title: 'Privacy First',
-    desc: 'Chat app ke andar, data safe.',
+    desc: 'Encrypted Vault docs aur clear receipt.',
   },
   {
     icon: <FileText size={22} />,
@@ -182,6 +193,10 @@ const isEmailPasswordUnverified = (currentUser) =>
 
 export default function LiveConnect() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const preselectedExam = searchParams.get('exam') || '';
+  const preselectedExamId = searchParams.get('examId') || '';
+  const preselectedCategory = searchParams.get('category') || 'General';
   const googleProvider = new GoogleAuthProvider();
 
   // ==========================================
@@ -201,22 +216,98 @@ export default function LiveConnect() {
   const [phone, setPhone] = useState('');
   const [qualification, setQualification] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetMessage, setResetMessage] = useState('');
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const authFlowRef = useRef('idle');
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return undefined;
+    const timer = setInterval(() => setResetCooldown((prev) => Math.max(prev - 1, 0)), 1000);
+    return () => clearInterval(timer);
+  }, [resetCooldown]);
 
   // ==========================================
   // 🚀 LIVE CONNECT & MODAL STATES
   // ==========================================
-  const [form, setForm] = useState({ name: '', exam: 'NEET UG', mobile: '' });
-  const [step, setStep] = useState('form'); // 'form', 'searching', 'matched', 'success'
+  const [form, setForm] = useState({
+    name: '',
+    exam: preselectedExam || 'NEET UG',
+    examId: preselectedExamId || '',
+    category: preselectedCategory || 'General',
+    mobile: '',
+  });
+  const [step, setStep] = useState('form'); // 'form', 'searching', 'matched', 'busy_timeout', 'success'
   const [requestId, setRequestId] = useState(null);
+  const [activeRequest, setActiveRequest] = useState(null);
   const [agentDetails, setAgentDetails] = useState(null);
-  const [showChat, setShowChat] = useState(false);
   const [pastForms, setPastForms] = useState([]);
+  const [pricingCatalog, setPricingCatalog] = useState({
+    categories: DEFAULT_FEE_CATEGORIES,
+    defaultFillupChargePaise: 5000,
+    exams: [],
+  });
+  const [receiptPayment, setReceiptPayment] = useState(null);
+  const [selectedHistoryItem, setSelectedHistoryItem] = useState(null);
+  const [pastSlots, setPastSlots] = useState([]);
+
+  useEffect(() => {
+    fetchPublicExamPricing()
+      .then((catalog) => {
+        setPricingCatalog(catalog);
+        if (preselectedExam || preselectedExamId) {
+          const matched =
+            catalog.exams.find((e) => preselectedExamId && String(e.examId) === String(preselectedExamId)) ||
+            catalog.exams.find(
+              (e) => preselectedExam && e.title.toLowerCase() === preselectedExam.toLowerCase()
+            );
+          if (matched) {
+            setForm((prev) => ({ ...prev, exam: matched.title, examId: matched.examId }));
+          }
+        } else if (catalog.exams.length > 0 && !preselectedExam) {
+          setForm((prev) => {
+            const exists = catalog.exams.some((e) => e.title.toLowerCase() === String(prev.exam || '').toLowerCase());
+            if (exists) return prev;
+            return { ...prev, exam: catalog.exams[0].title, examId: catalog.exams[0].examId };
+          });
+        }
+      })
+      .catch(() => {});
+  }, [preselectedExam, preselectedExamId]);
+
+  const examOptionsList = useMemo(() => {
+    if (pricingCatalog.exams?.length > 0) {
+      return pricingCatalog.exams.map((e) => ({
+        examId: e.examId,
+        title: e.title,
+        conductingBody: e.conductingBody || '',
+        category: e.category || '',
+        displayStatus: e.displayStatus || '',
+        fillupChargePaise: e.fillupChargePaise,
+        categoryFeesPaise: e.categoryFeesPaise,
+      }));
+    }
+    return FALLBACK_SERVICES;
+  }, [pricingCatalog.exams]);
+
+  const feeBreakdown = useMemo(
+    () =>
+      resolveClientFeeBreakdown(pricingCatalog, {
+        examId: form.examId,
+        examTitle: form.exam,
+        category: form.category,
+      }),
+    [pricingCatalog, form.examId, form.exam, form.category]
+  );
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [vaultDocuments, setVaultDocuments] = useState({});
 
   const reqIdRef = useRef(null);
   const stepRef = useRef('form');
+  const submittingRequestRef = useRef(false);
+  const justSubmittedAtRef = useRef(0);
 
   useEffect(() => {
     reqIdRef.current = requestId;
@@ -232,23 +323,48 @@ export default function LiveConnect() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
-        const userDocRef = doc(db, 'Users', currentUser.uid);
-        const userDocSnap = await getDoc(userDocRef);
+        await currentUser.reload().catch(() => {});
 
-        if (!userDocSnap.exists()) {
+        if (isEmailPasswordUnverified(currentUser)) {
+          setVerificationEmail(currentUser.email || '');
+          if (authFlowRef.current === 'signup' || authFlowRef.current === 'login') {
+            setUser(null);
+            setAuthChecking(false);
+            return;
+          }
+          await signOut(auth).catch(() => {});
+          setUser(null);
+          setUserData({});
+          setVaultDocuments({});
+          setCurrentScreen('verify_email');
+          setAuthChecking(false);
+          return;
+        }
+
+        const userDocRef = doc(db, 'Users', currentUser.uid);
+        let userDocSnap = await getDoc(userDocRef).catch(() => null);
+        if (!userDocSnap?.exists()) {
+          const lowerSnap = await getDoc(doc(db, 'users', currentUser.uid)).catch(() => null);
+          if (lowerSnap?.exists()) {
+            userDocSnap = lowerSnap;
+          }
+        }
+
+        if (!userDocSnap?.exists()) {
           setIsProfileComplete(false);
           setFullName(currentUser.displayName || '');
           setEmail(currentUser.email || '');
           setCurrentScreen('complete_profile');
         } else {
+          await currentUser.getIdToken(true).catch(() => {});
           setIsProfileComplete(true);
-          const data = userDocSnap.data();
+          const data = userDocSnap.data() || {};
           const docs = normalizeDocuments(data.documents || {});
           setUserData({ ...data, documents: docs });
           setVaultDocuments(docs);
           setForm((prev) => ({
             ...prev,
-            name: data.fullName || '',
+            name: data.fullName || currentUser.displayName || '',
             mobile: data.phone || '',
           }));
         }
@@ -286,15 +402,14 @@ export default function LiveConnect() {
   // 🧠 2. LIVE CONNECT DATA EFFECT (BACKEND + SOCKET)
   // ==========================================
   const applyBackendRequestState = (request, { keepSuccess = true } = {}) => {
+    setActiveRequest(request || null);
     if (!request) {
       if (keepSuccess && stepRef.current === 'success') {
         setStep('success');
-        setShowChat(false);
       } else {
         setRequestId(null);
         reqIdRef.current = null;
         setAgentDetails(null);
-        setShowChat(false);
         setStep('form');
       }
       return;
@@ -312,12 +427,19 @@ export default function LiveConnect() {
       ...prev,
       name: request.name || prev.name || userData.fullName || '',
       exam: request.exam || prev.exam || 'NEET UG',
+      examId: request.examId || prev.examId || '',
+      category: request.category || prev.category || 'General',
       mobile: request.mobile || prev.mobile || userData.phone || '',
     }));
 
+    if (status === 'BusyTimeout' || status === 'busytimeout') {
+      setAgentDetails(null);
+      setStep('busy_timeout');
+      return;
+    }
+
     if (isCompletedStatus(status) || isCompletedLikeStatus(request)) {
       setStep('success');
-      setShowChat(false);
       setAgentDetails(null);
       return;
     }
@@ -333,7 +455,6 @@ export default function LiveConnect() {
 
     if (isSearchingStatus(status)) {
       setAgentDetails(null);
-      setShowChat(false);
       setStep('searching');
       return;
     }
@@ -342,21 +463,31 @@ export default function LiveConnect() {
       setRequestId(null);
       reqIdRef.current = null;
       setAgentDetails(null);
-      setShowChat(false);
       setStep('form');
     }
   };
 
   const loadBackendRequests = async ({ silent = false } = {}) => {
     if (!user || !isProfileComplete || isEmailPasswordUnverified(user)) return;
+    if (submittingRequestRef.current) return;
 
     try {
-      const data = await liveApiFetch('/api/live/student/requests');
+      const [data, slotsData] = await Promise.all([
+        liveApiFetch('/api/live/student/requests'),
+        liveApiFetch('/api/live/slots/my').catch(() => ({ bookings: [] })),
+      ]);
+      if (submittingRequestRef.current) return;
+
       const requests = Array.isArray(data?.requests) ? data.requests : [];
+      const slotsList = Array.isArray(slotsData?.bookings) ? slotsData.bookings : [];
+      setPastSlots(slotsList);
 
       const historyData = requests.filter((request) => {
         const status = getBackendStatus(request);
-        return isCompletedStatus(status) || ['Cancelled', 'CANCELLED', 'Failed', 'FAILED'].includes(status);
+        return (
+          isCompletedStatus(status) ||
+          ['Cancelled', 'CANCELLED', 'Failed', 'FAILED', 'BusyTimeout'].includes(status)
+        );
       });
 
       setPastForms(historyData.sort((a, b) => {
@@ -365,10 +496,26 @@ export default function LiveConnect() {
         return (bDate?.getTime?.() || 0) - (aDate?.getTime?.() || 0);
       }));
 
-      const active = requests.find((request) => {
-        const status = getBackendStatus(request);
-        return isSearchingStatus(status) || isAcceptedStatus(status);
-      });
+      const currentById = reqIdRef.current
+        ? requests.find((r) => toBackendRequestId(r) === String(reqIdRef.current))
+        : null;
+
+      const active =
+        requests.find((request) => {
+          const status = getBackendStatus(request);
+          return isSearchingStatus(status) || isAcceptedStatus(status);
+        }) ||
+        (currentById &&
+        (isCompletedStatus(getBackendStatus(currentById)) ||
+          isCompletedLikeStatus(currentById) ||
+          getBackendStatus(currentById) === 'BusyTimeout' ||
+          getBackendStatus(currentById) === 'Cancelled')
+          ? currentById
+          : null);
+
+      if (!active && stepRef.current === 'searching' && Date.now() - justSubmittedAtRef.current < 6000) {
+        return;
+      }
 
       applyBackendRequestState(active, { keepSuccess: true });
     } catch (error) {
@@ -381,68 +528,22 @@ export default function LiveConnect() {
 
     loadBackendRequests({ silent: true });
 
-    registerLiveStudent(user.uid);
-
-    const handleSearching = (payload = {}) => {
-      const id = payload.requestId || payload.firebaseRequestId || reqIdRef.current;
-      if (id) {
-        setRequestId(id);
-        reqIdRef.current = id;
+    const intervalMs = step === 'searching' || step === 'matched' ? 1500 : 12000;
+    const poller = window.setInterval(() => loadBackendRequests({ silent: true }), intervalMs);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadBackendRequests({ silent: true });
       }
-      setAgentDetails(null);
-      setShowChat(false);
-      setStep('searching');
     };
-
-    const handleAccepted = (payload = {}) => {
-      const id = payload.requestId || payload.firebaseRequestId || reqIdRef.current;
-      if (id) {
-        setRequestId(id);
-        reqIdRef.current = id;
-      }
-      setAgentDetails({
-        name: payload.agentName || 'Edufills Expert',
-        phone: payload.agentPhone || '',
-      });
-      setShowChat(false);
-      setStep('matched');
-      loadBackendRequests({ silent: true });
-    };
-
-    const handleCompleted = (payload = {}) => {
-      const id = payload.requestId || payload.firebaseRequestId || reqIdRef.current;
-      if (id) {
-        setRequestId(id);
-        reqIdRef.current = id;
-      }
-      setShowChat(false);
-      setStep('success');
-      loadBackendRequests({ silent: true });
-    };
-
-    const handleCancelled = () => {
-      setRequestId(null);
-      reqIdRef.current = null;
-      setAgentDetails(null);
-      setShowChat(false);
-      setStep('form');
-      loadBackendRequests({ silent: true });
-    };
-
-    const cleanupSocket = subscribeStudentLiveEvents({
-      onSearching: handleSearching,
-      onAccepted: handleAccepted,
-      onCompleted: handleCompleted,
-      onCancelled: handleCancelled,
-    });
-
-    const poller = window.setInterval(() => loadBackendRequests({ silent: true }), 15000);
+    window.addEventListener('focus', handleVisibility);
+    document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       window.clearInterval(poller);
-      cleanupSocket();
+      window.removeEventListener('focus', handleVisibility);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [user?.uid, isProfileComplete]);
+  }, [user?.uid, isProfileComplete, step]);
 
   // Rare case recovery:
   // Sometimes the agent/admin completes the student record in Other_Students,
@@ -467,7 +568,6 @@ export default function LiveConnect() {
       if (!completedStudent) return;
 
       setStep('success');
-      setShowChat(false);
 
       try {
         await updateDoc(doc(db, 'Live_Form_Requests', requestId), {
@@ -502,11 +602,27 @@ export default function LiveConnect() {
     e.preventDefault();
     if (!loginEmail || !password) return alert('Enter Email and Password!');
     setLoading(true);
+    authFlowRef.current = 'login';
     try {
-      await signInWithEmailAndPassword(auth, loginEmail.trim().toLowerCase(), password);
+      const normalizedEmail = loginEmail.trim().toLowerCase();
+      const userCred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
+      await userCred.user.reload();
+
+      if (isEmailPasswordUnverified(userCred.user)) {
+        await sendEmailVerification(userCred.user, {
+          url: `${window.location.origin}/live-connect`,
+          handleCodeInApp: false,
+        }).catch(() => {});
+        await signOut(auth);
+        setUser(null);
+        setVerificationEmail(normalizedEmail);
+        setCurrentScreen('verify_email');
+        alert('Please verify your email first. Verification link has been sent to your inbox/spam.');
+      }
     } catch (error) {
       alert('Login Error: Invalid credentials.');
     } finally {
+      authFlowRef.current = 'idle';
       setLoading(false);
     }
   };
@@ -517,26 +633,64 @@ export default function LiveConnect() {
     if (phone.length !== 10) return alert('Enter a valid 10-digit mobile number!');
 
     setLoading(true);
+    authFlowRef.current = 'signup';
+    const normalizedEmail = email.trim().toLowerCase();
     try {
-      const userCred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+      const userCred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
       await updateProfile(userCred.user, { displayName: fullName });
       await setDoc(doc(db, 'Users', userCred.user.uid), {
         uid: userCred.user.uid,
         fullName,
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         phone,
         qualification,
         signupMethod: 'email',
         role: 'student',
         documents: {},
+        emailVerified: false,
         createdAt: serverTimestamp(),
       });
-      await sendEmailVerification(userCred.user);
+      await sendEmailVerification(userCred.user, {
+        url: `${window.location.origin}/live-connect`,
+        handleCodeInApp: false,
+      });
+      await signOut(auth);
+      setUser(null);
+      setVerificationEmail(normalizedEmail);
       setIsProfileComplete(true);
-      setCurrentScreen('login');
-      alert('Account created successfully! Please verify your email.');
+      setCurrentScreen('verify_email');
+      alert('Account created! Please verify your email link before logging in.');
     } catch (error) {
       alert(error.message.replace('Firebase: ', ''));
+    } finally {
+      authFlowRef.current = 'idle';
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async (e) => {
+    e.preventDefault();
+    const targetEmail = (resetEmail || loginEmail).trim().toLowerCase();
+    if (!targetEmail) return alert('Please enter your email address.');
+    if (resetCooldown > 0) return;
+
+    setLoading(true);
+    setResetMessage('');
+    try {
+      auth.languageCode = 'en';
+      await sendPasswordResetEmail(auth, targetEmail, {
+        url: `${window.location.origin}/live-connect`,
+        handleCodeInApp: false,
+      });
+      setResetCooldown(45);
+      setResetMessage(`If an account exists for ${targetEmail}, a password reset link has been sent. Please check Inbox & Spam.`);
+    } catch (error) {
+      if (error?.code === 'auth/user-not-found') {
+        setResetCooldown(45);
+        setResetMessage(`If an account exists for ${targetEmail}, a password reset link has been sent. Please check Inbox & Spam.`);
+      } else {
+        alert(error?.message?.replace('Firebase: ', '') || 'Could not send reset email.');
+      }
     } finally {
       setLoading(false);
     }
@@ -549,19 +703,22 @@ export default function LiveConnect() {
 
     setLoading(true);
     try {
-      await setDoc(doc(db, 'Users', auth.currentUser.uid), {
+      const newProfile = {
         uid: auth.currentUser.uid,
-        fullName: auth.currentUser.displayName,
-        email: auth.currentUser.email,
+        fullName: auth.currentUser.displayName || fullName || 'Student',
+        email: auth.currentUser.email || '',
         phone,
         qualification,
         signupMethod: 'google',
         role: 'student',
         documents: {},
         createdAt: serverTimestamp(),
-      });
+      };
+      await setDoc(doc(db, 'Users', auth.currentUser.uid), newProfile, { merge: true });
+      setUserData(newProfile);
       setIsProfileComplete(true);
-      window.location.reload();
+      setForm((prev) => ({ ...prev, name: newProfile.fullName, mobile: phone }));
+      setCurrentScreen('login');
     } catch (error) {
       alert(error.message);
     } finally {
@@ -571,7 +728,9 @@ export default function LiveConnect() {
 
   const checkEmailVerified = async () => {
     if (!auth.currentUser) {
-      alert('Please login again to check verification.');
+      if (verificationEmail) setLoginEmail(verificationEmail);
+      setCurrentScreen('login');
+      alert('Email verify karne ke baad apna Email & Password daal kar Login karein.');
       return;
     }
 
@@ -579,11 +738,10 @@ export default function LiveConnect() {
     try {
       await auth.currentUser.reload();
       if (auth.currentUser.emailVerified) {
-        alert('Verified!');
+        await auth.currentUser.getIdToken(true).catch(() => {});
         setUser(auth.currentUser);
-        window.location.reload();
       } else {
-        alert('Not verified yet. Check your inbox.');
+        alert('Not verified yet. Check your inbox or spam folder.');
       }
     } catch (error) {
       alert('Unable to check verification. Please try again.');
@@ -618,6 +776,8 @@ export default function LiveConnect() {
       return;
     }
 
+    submittingRequestRef.current = true;
+    justSubmittedAtRef.current = Date.now();
     setStep('searching');
 
     try {
@@ -628,6 +788,8 @@ export default function LiveConnect() {
           name: form.name,
           mobile: form.mobile,
           exam: form.exam,
+          examId: form.examId || feeBreakdown.examId || '',
+          category: form.category || 'General',
           userId: user.uid,
           userEmail: user.email,
           userPhone: userData.phone || form.mobile,
@@ -644,13 +806,13 @@ export default function LiveConnect() {
       }
 
       applyBackendRequestState(request, { keepSuccess: false });
-
-      registerLiveStudent(user.uid);
-      await loadBackendRequests({ silent: true });
     } catch (error) {
       console.error(error);
       setStep('form');
       alert(error.message || 'Network error! Please try again.');
+    } finally {
+      submittingRequestRef.current = false;
+      loadBackendRequests({ silent: true });
     }
   };
 
@@ -665,36 +827,11 @@ export default function LiveConnect() {
       setRequestId(null);
       reqIdRef.current = null;
       setAgentDetails(null);
-      setShowChat(false);
       setStep('form');
       await loadBackendRequests({ silent: true });
     } catch (error) {
       console.error(error);
       alert(error.message || 'Unable to cancel request.');
-    }
-  };
-
-  const handleChatCompletion = async () => {
-    // Closing chat must NOT mark the form completed.
-    // Success should come only after the expert/agent clicks Mark Done.
-    setShowChat(false);
-
-    if (!reqIdRef.current) {
-      setStep('matched');
-      return;
-    }
-
-    try {
-      const requestSnap = await getDoc(doc(db, 'Live_Form_Requests', reqIdRef.current));
-
-      if (requestSnap.exists() && isCompletedLikeStatus(requestSnap.data())) {
-        setStep('success');
-      } else {
-        setStep('matched');
-      }
-    } catch (error) {
-      console.error('Unable to verify completion status:', error);
-      setStep('matched');
     }
   };
 
@@ -830,8 +967,8 @@ export default function LiveConnect() {
           </h1>
 
           <p className="text-xs min-[380px]:text-sm sm:text-lg text-gray-600 font-semibold leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-4 sm:mb-7">
-            Expert aapka form fill karega, aap secure in-app chat se details/OTP share kar sakte ho.
-            Mobile number expert ko visible nahi hota.
+            Expert aapka form aapke Document Vault ke saath bina line me lage error-free fill karega.
+            Live status aur confirmation aapko yahin aur Vault me milenge.
           </p>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-3xl mx-auto lg:mx-0 mb-2 sm:mb-7">
@@ -883,6 +1020,13 @@ export default function LiveConnect() {
               setQualification={setQualification}
               showPassword={showPassword}
               setShowPassword={setShowPassword}
+              verificationEmail={verificationEmail}
+              resetEmail={resetEmail}
+              setResetEmail={setResetEmail}
+              resetMessage={resetMessage}
+              setResetMessage={setResetMessage}
+              resetCooldown={resetCooldown}
+              handlePasswordReset={handlePasswordReset}
             />
           ) : (
             <div className="bg-white rounded-[1.5rem] sm:rounded-[2rem] shadow-xl sm:shadow-2xl border border-gray-100 overflow-hidden relative">
@@ -891,37 +1035,104 @@ export default function LiveConnect() {
                   <RequestForm
                     form={form}
                     setForm={setForm}
+                    examOptions={examOptionsList}
+                    categories={pricingCatalog.categories}
+                    feeBreakdown={feeBreakdown}
                     handleRequest={handleRequest}
                     setIsUploadModalOpen={setIsUploadModalOpen}
                     pastForms={pastForms}
+                    pastSlots={pastSlots}
+                    onSelectHistoryItem={setSelectedHistoryItem}
                     navigate={navigate}
                     vaultDocuments={vaultDocuments}
                   />
                 )}
 
                 {step === 'searching' && (
-                  <SearchingState cancelRequest={cancelRequest} />
+                  <SearchingState
+                    cancelRequest={cancelRequest}
+                    requestId={requestId}
+                    activeRequest={activeRequest}
+                    form={form}
+                    user={user}
+                    feeBreakdown={feeBreakdown}
+                    onPaymentSuccess={(payment) => {
+                      setReceiptPayment(payment);
+                      loadBackendRequests({ silent: true });
+                    }}
+                    onOpenReceipt={async () => {
+                      const list = await fetchMyPayments().catch(() => []);
+                      const match = list.find((p) => String(p.bookingId) === String(requestId) && p.status === 'paid');
+                      if (match) setReceiptPayment(match);
+                    }}
+                  />
+                )}
+
+                {step === 'busy_timeout' && (
+                  <BusyTimeoutState
+                    form={form}
+                    onBookSlot={() =>
+                      navigate(
+                        `/book-slot?exam=${encodeURIComponent(form.exam || '')}&examId=${encodeURIComponent(
+                          form.examId || ''
+                        )}&category=${encodeURIComponent(form.category || 'General')}`
+                      )
+                    }
+                    onRetry={() => {
+                      setRequestId(null);
+                      reqIdRef.current = null;
+                      setActiveRequest(null);
+                      setStep('form');
+                    }}
+                  />
                 )}
 
                 {step === 'matched' && agentDetails && (
                   <MatchedState
                     agentDetails={agentDetails}
-                    showChat={showChat}
-                    setShowChat={setShowChat}
                     setIsUploadModalOpen={setIsUploadModalOpen}
                     navigate={navigate}
                     requestId={requestId}
+                    activeRequest={activeRequest}
+                    feeBreakdown={feeBreakdown}
                     user={user}
-                    handleChatCompletion={handleChatCompletion}
+                    form={form}
                     vaultDocuments={vaultDocuments}
+                    onPaymentSuccess={(payment) => {
+                      setReceiptPayment(payment);
+                      loadBackendRequests({ silent: true });
+                    }}
+                    onOpenReceipt={async () => {
+                      const list = await fetchMyPayments().catch(() => []);
+                      const match = list.find((p) => String(p.bookingId) === String(requestId) && p.status === 'paid');
+                      if (match) setReceiptPayment(match);
+                    }}
                   />
                 )}
 
                 {step === 'success' && (
                   <SuccessState
                     setStep={setStep}
-                    setRequestId={setRequestId}
+                    setRequestId={(val) => {
+                      reqIdRef.current = val || null;
+                      setRequestId(val);
+                    }}
+                    setActiveRequest={setActiveRequest}
                     navigate={navigate}
+                    requestId={requestId}
+                    activeRequest={activeRequest}
+                    feeBreakdown={feeBreakdown}
+                    user={user}
+                    form={form}
+                    onPaymentSuccess={(payment) => {
+                      setReceiptPayment(payment);
+                      loadBackendRequests({ silent: true });
+                    }}
+                    onOpenReceipt={async () => {
+                      const list = await fetchMyPayments().catch(() => []);
+                      const match = list.find((p) => String(p.bookingId) === String(requestId) && p.status === 'paid');
+                      if (match) setReceiptPayment(match);
+                    }}
                   />
                 )}
               </div>
@@ -933,30 +1144,116 @@ export default function LiveConnect() {
       {/* Mobile quick bar */}
       {canAccessLiveConnect && (
         <div className="fixed bottom-0 left-0 right-0 z-40 lg:hidden bg-white/95 backdrop-blur-xl border-t border-gray-100 px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_25px_rgba(15,23,42,0.08)]">
-          <div className="grid grid-cols-3 gap-2 max-w-md mx-auto">
+          <div className="grid grid-cols-2 gap-2 max-w-md mx-auto">
             <button
               onClick={() => setIsUploadModalOpen(true)}
               className="rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-100 py-2 flex flex-col items-center justify-center gap-1 text-[10px] font-black"
             >
               <Upload size={17} />
-              {getUploadedDocuments(vaultDocuments).length ? 'Docs ✓' : 'Docs'}
+              {getUploadedDocuments(vaultDocuments).length ? 'Docs ✓' : 'Upload Docs'}
             </button>
             <button
               onClick={() => navigate('/vault')}
               className="rounded-2xl bg-gray-50 text-gray-700 border border-gray-100 py-2 flex flex-col items-center justify-center gap-1 text-[10px] font-black"
             >
               <FileText size={17} />
-              Vault
+              My Vault
             </button>
-            <button
-              onClick={() => step === 'matched' ? setShowChat(true) : null}
-              className={`rounded-2xl py-2 flex flex-col items-center justify-center gap-1 text-[10px] font-black ${
-                step === 'matched' ? 'bg-emerald-600 text-white shadow-md' : 'bg-gray-100 text-gray-400'
-              }`}
-            >
-              <MessageCircle size={17} />
-              Chat
-            </button>
+          </div>
+        </div>
+      )}
+      <PaymentReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
+
+      {selectedHistoryItem && (
+        <div
+          className="fixed inset-0 z-[120] bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedHistoryItem(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between border-b border-gray-100 pb-3">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-emerald-700">
+                  {selectedHistoryItem.bookingId ? 'Slot Booking Details' : 'Live Form Request Details'}
+                </p>
+                <h3 className="text-lg font-black text-gray-900 mt-0.5">
+                  {selectedHistoryItem.examName || selectedHistoryItem.exam}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedHistoryItem(null)}
+                className="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between font-bold text-gray-600">
+                <span>Reference / ID</span>
+                <span className="font-mono text-gray-900">
+                  {selectedHistoryItem.bookingId || selectedHistoryItem._id || selectedHistoryItem.id}
+                </span>
+              </div>
+              <div className="flex justify-between font-bold text-gray-600">
+                <span>Category</span>
+                <span className="font-black text-gray-900">{selectedHistoryItem.category || 'General'}</span>
+              </div>
+              <div className="flex justify-between font-bold text-gray-600">
+                <span>Status</span>
+                <span className="font-black text-emerald-700">{selectedHistoryItem.status || 'Pending'}</span>
+              </div>
+              {selectedHistoryItem.selectedDate && (
+                <div className="flex justify-between font-bold text-gray-600">
+                  <span>Slot Date &amp; Time</span>
+                  <span className="font-black text-gray-900">
+                    {selectedHistoryItem.selectedDate} • {selectedHistoryItem.selectedSlot}
+                  </span>
+                </div>
+              )}
+              {selectedHistoryItem.applicationNumber && (
+                <div className="flex justify-between font-bold text-gray-600">
+                  <span>Application No.</span>
+                  <span className="font-mono font-black text-gray-900">{selectedHistoryItem.applicationNumber}</span>
+                </div>
+              )}
+              {(selectedHistoryItem.completedByAgentName || selectedHistoryItem.acceptedAgentName) && (
+                <div className="flex justify-between font-bold text-gray-600">
+                  <span>Expert</span>
+                  <span className="font-black text-gray-900">
+                    {selectedHistoryItem.completedByAgentName || selectedHistoryItem.acceptedAgentName}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between font-bold text-gray-600">
+                <span>Payment</span>
+                <span className="font-black text-gray-900">
+                  {selectedHistoryItem.paymentStatus || 'Pending'}
+                  {selectedHistoryItem.paymentAmount ? ` (₹${selectedHistoryItem.paymentAmount})` : ''}
+                </span>
+              </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedHistoryItem(null);
+                  navigate('/vault');
+                }}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-3 rounded-xl"
+              >
+                Open Full History &amp; Receipt in Vault
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedHistoryItem(null)}
+                className="px-4 bg-gray-100 hover:bg-gray-200 text-gray-700 font-black text-xs py-3 rounded-xl"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -1106,31 +1403,93 @@ function AuthCard({
   setQualification,
   showPassword,
   setShowPassword,
+  verificationEmail,
+  resetEmail,
+  setResetEmail,
+  resetMessage,
+  setResetMessage,
+  resetCooldown,
+  handlePasswordReset,
 }) {
   return (
     <div className="bg-white rounded-[1.5rem] sm:rounded-[2rem] shadow-xl sm:shadow-2xl border border-gray-100 p-4 sm:p-7 animate-in fade-in zoom-in-95">
-      {isEmailPasswordUnverified(user) ? (
+      {(isEmailPasswordUnverified(user) || currentScreen === 'verify_email') ? (
         <div className="text-center py-6">
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
             <Mail size={32} />
           </div>
           <h3 className="text-2xl font-black text-gray-900 mb-2">Verify your Email</h3>
-          <p className="text-sm text-gray-500 font-medium mb-8">
-            Please check your inbox and click the verification link.
+          <p className="text-sm text-gray-500 font-medium mb-3">
+            Please check your inbox/spam and click the verification link before signing in.
           </p>
+          {verificationEmail && (
+            <p className="text-xs font-black text-emerald-600 mb-6 break-all">{verificationEmail}</p>
+          )}
           <button
-            onClick={checkEmailVerified}
+            onClick={() => {
+              if (user) {
+                checkEmailVerified();
+              } else {
+                setCurrentScreen('login');
+              }
+            }}
             disabled={loading}
             className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-xl shadow-lg mb-3"
           >
-            {loading ? 'Checking...' : 'Refresh Status'}
+            {loading ? 'Checking...' : user ? 'Refresh Status' : 'I Verified — Login Now'}
           </button>
           <button
-            onClick={handleLogout}
+            onClick={() => {
+              if (user) {
+                handleLogout();
+              } else {
+                setCurrentScreen('login');
+              }
+            }}
             className="w-full bg-red-50 text-red-600 hover:bg-red-100 font-bold py-3.5 rounded-xl"
           >
-            Logout
+            {user ? 'Logout' : 'Back to Login'}
           </button>
+        </div>
+      ) : currentScreen === 'forgot_password' ? (
+        <div>
+          <button
+            type="button"
+            onClick={() => setCurrentScreen('login')}
+            className="text-gray-400 hover:text-gray-800 font-bold text-xs flex items-center gap-1 mb-4"
+          >
+            <ArrowLeft size={14} /> Back to Login
+          </button>
+
+          <CardHeader
+            icon={<Mail size={28} />}
+            title="Reset Password"
+            text="Enter your registered email to receive a Firebase password reset link."
+          />
+
+          <form onSubmit={handlePasswordReset} className="space-y-4 text-left">
+            <div>
+              <FieldLabel label="Email" />
+              <input
+                type="email"
+                required
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                className="input-ui"
+                placeholder="student@email.com"
+              />
+            </div>
+
+            {resetMessage && (
+              <p className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3.5 py-2.5 leading-relaxed">
+                {resetMessage}
+              </p>
+            )}
+
+            <button type="submit" disabled={loading || resetCooldown > 0} className="btn-primary">
+              {loading ? <Loader2 className="animate-spin mx-auto" /> : resetCooldown > 0 ? `Resend in ${resetCooldown}s` : 'Send Reset Link'}
+            </button>
+          </form>
         </div>
       ) : currentScreen === 'complete_profile' ? (
         <div>
@@ -1262,7 +1621,20 @@ function AuthCard({
             </div>
 
             <div>
-              <FieldLabel label="Password" />
+              <div className="flex items-center justify-between">
+                <FieldLabel label="Password" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetEmail(loginEmail);
+                    setResetMessage('');
+                    setCurrentScreen('forgot_password');
+                  }}
+                  className="text-xs font-black text-emerald-600 hover:underline mb-1"
+                >
+                  Forgot Password?
+                </button>
+              </div>
               <PasswordInput
                 password={password}
                 setPassword={setPassword}
@@ -1324,7 +1696,45 @@ function AuthCard({
   );
 }
 
-function RequestForm({ form, setForm, handleRequest, setIsUploadModalOpen, pastForms, navigate, vaultDocuments }) {
+function FeeBreakdownBox({ feeBreakdown }) {
+  return (
+    <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-4 text-left space-y-2 text-xs">
+      <div className="flex items-center justify-between font-black uppercase tracking-wider text-emerald-800 text-[10px]">
+        <span>Transparent Fee Breakdown</span>
+        <span className="bg-white px-2 py-0.5 rounded-md border border-emerald-200">
+          {feeBreakdown.category}
+        </span>
+      </div>
+      <div className="flex justify-between font-bold text-gray-700">
+        <span>Exam Form Fee ({feeBreakdown.category})</span>
+        <span className="font-black text-gray-900">{formatPaiseToInr(feeBreakdown.formFeePaise)}</span>
+      </div>
+      <div className="flex justify-between font-bold text-gray-700">
+        <span>Edufills Fillup Charge</span>
+        <span className="font-black text-gray-900">{formatPaiseToInr(feeBreakdown.fillupChargePaise)}</span>
+      </div>
+      <div className="border-t border-emerald-200 pt-2 flex justify-between text-sm font-black text-gray-950">
+        <span>Total Payable</span>
+        <span className="text-emerald-700">{formatPaiseToInr(feeBreakdown.totalPaise)}</span>
+      </div>
+    </div>
+  );
+}
+
+function RequestForm({
+  form,
+  setForm,
+  examOptions = FALLBACK_SERVICES,
+  categories = DEFAULT_FEE_CATEGORIES,
+  feeBreakdown,
+  handleRequest,
+  setIsUploadModalOpen,
+  pastForms,
+  pastSlots = [],
+  onSelectHistoryItem,
+  navigate,
+  vaultDocuments,
+}) {
   const uploadedDocsCount = getUploadedDocuments(vaultDocuments).length;
 
   return (
@@ -1333,10 +1743,10 @@ function RequestForm({ form, setForm, handleRequest, setIsUploadModalOpen, pastF
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-100 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-700 mb-3">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Connect in 60s
+            Connect in Seconds
           </div>
           <h3 className="text-xl sm:text-3xl font-black text-gray-950 leading-tight">Start Live Request</h3>
-          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1">Expert ko details milte hi process start hogi.</p>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1">Exam &amp; category select karein, fees confirm karein aur expert se connect hon.</p>
         </div>
 
         <button
@@ -1368,65 +1778,88 @@ function RequestForm({ form, setForm, handleRequest, setIsUploadModalOpen, pastF
             placeholder="10-digit number"
           />
 
-          <div>
-            <FieldLabel label="Exam / Service" />
-            <select
-              value={form.exam}
-              onChange={(e) => setForm({ ...form, exam: e.target.value })}
-              className="input-ui"
-            >
-              {SERVICES.map((service) => (
-                <option key={service.value} value={service.value}>
-                  {service.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <LiveExamPicker
+            examOptions={examOptions}
+            selectedExamTitle={form.exam}
+            selectedExamId={form.examId}
+            onSelectExam={({ title, examId }) =>
+              setForm((prev) => ({
+                ...prev,
+                exam: title,
+                examId: examId || '',
+              }))
+            }
+            categories={categories}
+            selectedCategory={form.category}
+            onSelectCategory={(cat) => setForm((prev) => ({ ...prev, category: cat }))}
+            feeBreakdown={feeBreakdown}
+            compact
+          />
         </div>
 
         <button
           type="submit"
           className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-black text-base sm:text-lg py-4 rounded-2xl shadow-[0_12px_30px_rgba(5,150,105,0.22)] active:scale-95 flex justify-center items-center gap-2"
         >
-          <Zap size={22} className="text-yellow-300" fill="currentColor" /> Find Expert Live
+          <Zap size={22} className="text-yellow-300" fill="currentColor" /> Find Expert Live ({formatPaiseToInr(feeBreakdown.totalPaise)})
         </button>
       </form>
 
-      {pastForms.length > 0 && (
-        <div className="mt-8 border-t border-gray-200 pt-5">
-          <div className="flex justify-between items-center mb-4">
-            <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest flex items-center gap-1">
-              <History size={14} /> Your Past Forms
+      {(pastForms.length > 0 || pastSlots.length > 0) && (
+        <div className="mt-8 border-t border-gray-200 pt-5 space-y-3">
+          <div className="flex justify-between items-center">
+            <h4 className="text-xs font-black text-gray-500 uppercase tracking-widest flex items-center gap-1">
+              <History size={14} /> Your Past Forms &amp; Booked Slots
             </h4>
             <button onClick={() => navigate('/vault')} className="text-xs font-black text-emerald-600 hover:underline">
-              Go to My Vault ↗
+              Full History &amp; Receipts ↗
             </button>
           </div>
 
-          <div className="space-y-3 max-h-40 overflow-y-auto pr-1">
-            {pastForms.slice(0, 5).map((pf) => (
-              <div
-                key={pf.id}
-                className="bg-white border border-gray-100 p-3 rounded-xl flex justify-between items-center shadow-sm hover:border-emerald-200 transition-colors"
-              >
-                <div>
-                  <p className="font-black text-sm text-gray-800">{pf.exam}</p>
-                  <p className="text-[10px] text-gray-500 font-medium">
-                    {toPastFormDate(pf.completedAt || pf.updatedAt || pf.createdAt || pf.timestamp)?.toLocaleDateString() || 'Just now'}
-                  </p>
-                </div>
-                <span className={`text-[10px] font-black tracking-wide px-2.5 py-1.5 rounded-lg ${
-                  pf.status === 'Completed'
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : pf.status === 'Cancelled'
-                      ? 'bg-red-50 text-red-600'
-                      : 'bg-gray-100 text-gray-600'
-                }`}
+          <div className="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+            {[
+              ...pastSlots.map((s) => ({ ...s, _isSlot: true })),
+              ...pastForms.filter((pf) => String(pf.status || '').toLowerCase() !== 'busytimeout'),
+            ].map((pf) => {
+              const stLow = String(pf.status || '').toLowerCase();
+              const isFilled = stLow.includes('complet') || stLow.includes('success') || stLow === 'filled';
+              const isCancelled = stLow.includes('cancel') || stLow.includes('fail') || stLow.includes('reject');
+              return (
+                <button
+                  type="button"
+                  key={pf.docId || pf.id || pf._id}
+                  onClick={() => onSelectHistoryItem?.(pf)}
+                  className="w-full text-left bg-white border border-gray-100 p-3 rounded-xl flex justify-between items-center shadow-sm hover:border-emerald-300 transition-colors"
                 >
-                  {pf.status === 'Completed' ? 'SUCCESS' : pf.status}
-                </span>
-              </div>
-            ))}
+                  <div className="min-w-0 pr-2">
+                    <p className="font-black text-sm text-gray-800 truncate">
+                      {pf.examName || pf.exam}
+                      {pf._isSlot && (
+                        <span className="ml-1.5 text-[10px] font-black text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded">
+                          Slot: {pf.selectedDate}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[10px] text-gray-500 font-semibold mt-0.5">
+                      {pf.category || 'General'}
+                      {pf.applicationNumber && pf.applicationNumber !== 'N/A' ? ` • App: ${pf.applicationNumber}` : ''}
+                      {pf.paymentStatus ? ` • ${pf.paymentStatus}` : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[10px] font-black tracking-wide px-2.5 py-1.5 rounded-lg shrink-0 ${
+                      isFilled
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : isCancelled
+                          ? 'bg-red-50 text-red-600'
+                          : 'bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    {isFilled ? 'FILLED' : isCancelled ? 'CANCELLED' : 'PROCESSING'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       )}
@@ -1434,19 +1867,132 @@ function RequestForm({ form, setForm, handleRequest, setIsUploadModalOpen, pastF
   );
 }
 
-function SearchingState({ cancelRequest }) {
+function BusyTimeoutState({ form, onBookSlot, onRetry }) {
   return (
-    <div className="text-center py-10 animate-in fade-in flex flex-col items-center">
-      <div className="relative w-32 h-32 mx-auto mb-8">
+    <div className="text-center py-8 animate-in fade-in space-y-5">
+      <div className="inline-flex w-20 h-20 rounded-full bg-amber-100 text-amber-600 border-4 border-white shadow-md items-center justify-center">
+        <AlertCircle size={38} />
+      </div>
+      <div>
+        <h3 className="text-2xl font-black text-gray-900 mb-2">All Agents Are Busy Right Now</h3>
+        <p className="text-sm font-semibold text-gray-600 max-w-sm mx-auto leading-relaxed">
+          Our all agents are currently busy helping other students. Book your preferred time slot and an expert will handle your{' '}
+          <strong>{form.exam}</strong> ({form.category}) form at your scheduled time!
+        </p>
+      </div>
+      <div className="space-y-3 pt-2">
+        <button
+          type="button"
+          onClick={onBookSlot}
+          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-base"
+        >
+          <Calendar size={20} /> Book Your Slot Now
+        </button>
+        <button
+          type="button"
+          onClick={onRetry}
+          className="w-full bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 font-black py-3 rounded-2xl text-xs"
+        >
+          Try Searching Live Expert Again
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SearchingState({
+  cancelRequest,
+  requestId,
+  activeRequest,
+  form,
+  user,
+  feeBreakdown,
+  onPaymentSuccess,
+  onOpenReceipt,
+}) {
+  const [payBusy, setPayBusy] = useState(false);
+  const [payErr, setPayErr] = useState('');
+  const isPaid = String(activeRequest?.paymentStatus || '').toLowerCase() === 'paid';
+
+  const handlePayNow = async () => {
+    if (!requestId) return;
+    setPayBusy(true);
+    setPayErr('');
+    try {
+      await startBookingPayment({
+        bookingId: requestId,
+        bookingCollection: 'LiveRequest',
+        serviceType: form?.exam || 'Live Form',
+        examId: form?.examId || feeBreakdown.examId || '',
+        category: form?.category || 'General',
+        examLabel: form?.exam || 'Live Form Filling',
+        studentName: form?.name || user?.displayName || '',
+        studentEmail: user?.email || '',
+        studentPhone: form?.mobile || '',
+        onSuccess: (payment) => onPaymentSuccess?.(payment),
+        onFailure: (reason) => setPayErr(reason),
+      });
+    } catch (err) {
+      setPayErr(err?.message || 'Payment failed.');
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
+  return (
+    <div className="text-center py-6 animate-in fade-in flex flex-col items-center space-y-5">
+      <div className="relative w-28 h-28 mx-auto">
         <div className="absolute inset-0 border-4 border-emerald-300 rounded-full animate-ping opacity-20" />
         <div className="absolute inset-4 border-4 border-emerald-400 rounded-full animate-ping opacity-30" />
-        <div className="absolute inset-8 bg-gradient-to-tr from-emerald-100 to-blue-50 rounded-full flex items-center justify-center z-10 border-2 border-white shadow-lg">
-          <Search className="text-emerald-600 animate-pulse" size={32} />
+        <div className="absolute inset-7 bg-gradient-to-tr from-emerald-100 to-blue-50 rounded-full flex items-center justify-center z-10 border-2 border-white shadow-lg">
+          <Search className="text-emerald-600 animate-pulse" size={28} />
         </div>
       </div>
-      <h3 className="text-2xl font-black text-gray-900 mb-2">Finding your Expert...</h3>
-      <p className="text-sm text-gray-500 mb-8 font-semibold">Please don’t refresh. We are connecting you instantly.</p>
-      <button onClick={cancelRequest} className="text-gray-400 hover:text-red-500 font-bold text-xs flex items-center gap-1">
+
+      <div>
+        <h3 className="text-2xl font-black text-gray-900 mb-1">Finding your Expert...</h3>
+        <p className="text-xs sm:text-sm text-gray-500 font-semibold">
+          Connecting your <strong>{form?.exam}</strong> ({form?.category}) request. Complete fee payment below for instant processing!
+        </p>
+      </div>
+
+      <div className="w-full">
+        <FeeBreakdownBox feeBreakdown={feeBreakdown} />
+      </div>
+
+      {isPaid ? (
+        <div className="w-full space-y-2">
+          <div className="bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-2xl px-4 py-3 font-black text-sm flex items-center justify-center gap-2">
+            <CheckCircle size={18} /> Payment Verified ({formatPaiseToInr(feeBreakdown.totalPaise)})
+          </div>
+          <button
+            type="button"
+            onClick={onOpenReceipt}
+            className="w-full bg-white hover:bg-gray-50 text-emerald-700 border border-emerald-200 font-black py-3 rounded-xl text-xs flex items-center justify-center gap-1.5"
+          >
+            <Receipt size={15} /> View / Print Receipt
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={payBusy}
+          onClick={handlePayNow}
+          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-sm"
+        >
+          <CreditCard size={18} />
+          {payBusy ? 'Opening Razorpay Checkout...' : `Pay ${formatPaiseToInr(feeBreakdown.totalPaise)} (Form + Fillup Fee)`}
+        </button>
+      )}
+      {!isPaid && IS_RAZORPAY_TEST_KEY && (
+        <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          {TEST_MODE_PAYMENT_HINT}
+        </p>
+      )}
+
+      {payErr && <p className="text-xs font-bold text-red-600">{payErr}</p>}
+
+      <button onClick={cancelRequest} className="text-gray-400 hover:text-red-500 font-bold text-xs flex items-center gap-1 pt-2">
         <XCircle size={14} /> Cancel Search
       </button>
     </div>
@@ -1455,91 +2001,209 @@ function SearchingState({ cancelRequest }) {
 
 function MatchedState({
   agentDetails,
-  showChat,
-  setShowChat,
   setIsUploadModalOpen,
   navigate,
   requestId,
+  activeRequest,
+  feeBreakdown,
   user,
-  handleChatCompletion,
+  form,
   vaultDocuments,
+  onPaymentSuccess,
+  onOpenReceipt,
 }) {
   const uploadedDocsCount = getUploadedDocuments(vaultDocuments).length;
-  if (!showChat) {
-    return (
-      <div className="w-full animate-in zoom-in-95 text-center">
-        <div className="flex justify-between items-center gap-2 mb-5 sm:mb-6">
-          <button
-            onClick={() => navigate('/')}
-            className="text-xs font-bold text-gray-600 bg-white hover:bg-gray-100 border border-gray-200 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
-          >
-            <Home size={16} /> Home
-          </button>
-          <button
-            onClick={() => setIsUploadModalOpen(true)}
-            className="text-xs font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
-          >
-            <Upload size={16} /> {uploadedDocsCount ? `${uploadedDocsCount} Docs` : 'Upload Docs'}
-          </button>
-        </div>
+  const [payBusy, setPayBusy] = useState(false);
+  const [payNotice, setPayNotice] = useState(null);
+  const cleanAgentPhone = String(agentDetails?.phone || '').replace(/\D/g, '').slice(-10);
+  const alreadyPaid = String(activeRequest?.paymentStatus || '').toLowerCase() === 'paid' || payNotice?.type === 'success';
 
-        <div className="inline-flex w-20 h-20 bg-emerald-100 text-emerald-600 border-4 border-white rounded-full mb-4 items-center justify-center shadow-md p-4">
-          <CheckCircle size={36} />
-        </div>
-        <h3 className="text-2xl sm:text-3xl font-black text-gray-900 mb-1">Expert Connected!</h3>
-        <p className="text-sm text-gray-500 font-medium mb-6">Your dedicated expert is ready.</p>
-
-        <div className="bg-white border border-emerald-100 rounded-2xl p-5 text-left mb-6 flex items-center gap-4 shadow-sm">
-          <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-full flex items-center justify-center shrink-0 shadow-md">
-            <span className="font-black text-xl">{agentDetails.name.charAt(0).toUpperCase()}</span>
-          </div>
-          <div>
-            <h4 className="font-black text-xl text-gray-900">{agentDetails.name}</h4>
-            <p className="text-xs text-emerald-600 font-bold flex items-center gap-1.5 mt-1 bg-emerald-50 px-2 py-0.5 rounded-md w-fit">
-              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> Online Now
-            </p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => setShowChat(true)}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-lg"
-        >
-          <MessageCircle size={22} /> Enter Secure Chat
-        </button>
-      </div>
-    );
-  }
+  const handlePayNow = async () => {
+    if (!requestId) return;
+    setPayBusy(true);
+    setPayNotice(null);
+    try {
+      await startBookingPayment({
+        bookingId: requestId,
+        bookingCollection: 'LiveRequest',
+        serviceType: form?.exam || 'Live Form',
+        examId: form?.examId || feeBreakdown?.examId || '',
+        category: form?.category || 'General',
+        examLabel: form?.exam || 'Live Form Filling',
+        studentName: form?.name || user?.displayName || '',
+        studentEmail: user?.email || '',
+        studentPhone: form?.mobile || '',
+        onSuccess: (payment) => {
+          setPayNotice({
+            type: 'success',
+            text: `Paid ${formatPaiseToInr(payment?.amount)} (${payment?.paymentId || 'Verified'})`,
+          });
+          onPaymentSuccess?.(payment);
+        },
+        onFailure: (reason) => {
+          setPayNotice({ type: 'error', text: reason });
+        },
+      });
+    } catch (err) {
+      setPayNotice({ type: 'error', text: err?.message || 'Payment could not be completed.' });
+    } finally {
+      setPayBusy(false);
+    }
+  };
 
   return (
-    <div className="w-full animate-in slide-in-from-bottom-4 flex flex-col min-h-[520px] sm:min-h-[580px]">
-      <div className="flex w-full justify-between items-center mb-5 gap-3">
+    <div className="w-full animate-in zoom-in-95 text-center">
+      <div className="flex justify-between items-center gap-2 mb-5 sm:mb-6">
         <button
-          onClick={() => setShowChat(false)}
-          className="text-sm font-bold text-gray-600 bg-white hover:bg-gray-100 border border-gray-200 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
+          onClick={() => navigate('/')}
+          className="text-xs font-bold text-gray-600 bg-white hover:bg-gray-100 border border-gray-200 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
         >
-          <ArrowLeft size={16} /> Hide Chat
+          <Home size={16} /> Home
         </button>
         <button
           onClick={() => setIsUploadModalOpen(true)}
-          className="text-sm font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
+          className="text-xs font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
         >
-          <Upload size={16} /> {uploadedDocsCount ? `${uploadedDocsCount} Docs` : 'Upload Docs'}
+          <Upload size={16} /> {uploadedDocsCount ? `${uploadedDocsCount} Docs Uploaded` : 'Upload Docs'}
         </button>
       </div>
 
-      <LiveChatBox
-        roomId={requestId}
-        currentUserType="student"
-        currentUserId={user.uid}
-        otherPersonName={agentDetails.name}
-        onChatClose={handleChatCompletion}
-      />
+      <div className="inline-flex w-20 h-20 bg-emerald-100 text-emerald-600 border-4 border-white rounded-full mb-4 items-center justify-center shadow-md p-4">
+        <CheckCircle size={36} />
+      </div>
+      <h3 className="text-2xl sm:text-3xl font-black text-gray-900 mb-1">Expert Assigned!</h3>
+      <p className="text-sm text-gray-500 font-medium mb-6">
+        {agentDetails.name} has accepted your {form?.exam || 'exam form'} request.
+      </p>
+
+      <div className="bg-white border border-emerald-100 rounded-2xl p-5 text-left mb-5 flex items-center justify-between gap-4 shadow-sm">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="w-14 h-14 bg-gradient-to-br from-emerald-500 to-teal-600 text-white rounded-full flex items-center justify-center shrink-0 shadow-md">
+            <span className="font-black text-xl">{agentDetails.name.charAt(0).toUpperCase()}</span>
+          </div>
+          <div className="min-w-0">
+            <h4 className="font-black text-xl text-gray-900 truncate">{agentDetails.name}</h4>
+            <p className="text-xs text-emerald-600 font-bold flex items-center gap-1.5 mt-1 bg-emerald-50 px-2 py-0.5 rounded-md w-fit">
+              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> Working on your form
+            </p>
+          </div>
+        </div>
+        {cleanAgentPhone.length === 10 && (
+          <a
+            href={`https://wa.me/91${cleanAgentPhone}?text=${encodeURIComponent(
+              `Hello ${agentDetails.name}, my Edufills Live Request for ${form?.exam || 'Exam Form'} has been assigned to you (Ref: ${requestId}).`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-black text-xs px-3.5 py-2.5 rounded-xl flex items-center gap-1.5"
+          >
+            <Phone size={14} /> WhatsApp
+          </a>
+        )}
+      </div>
+
+      {feeBreakdown && (
+        <div className="mb-4">
+          <FeeBreakdownBox feeBreakdown={feeBreakdown} />
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {alreadyPaid ? (
+          <button
+            type="button"
+            onClick={onOpenReceipt}
+            className="w-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 font-black py-4 rounded-2xl flex items-center justify-center gap-2 text-base"
+          >
+            <Receipt size={18} /> Payment Confirmed ✓ (View Receipt)
+          </button>
+        ) : (
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={payBusy}
+              onClick={handlePayNow}
+              className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-base disabled:opacity-60"
+            >
+              <CreditCard size={18} />
+              {payBusy ? 'Opening Razorpay Checkout...' : `Pay ${formatPaiseToInr(feeBreakdown?.totalPaise)} (Form + Fillup Fee)`}
+            </button>
+            {IS_RAZORPAY_TEST_KEY && (
+              <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-center">
+                {TEST_MODE_PAYMENT_HINT}
+              </p>
+            )}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => navigate('/vault')}
+          className="w-full bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 font-black py-3.5 rounded-2xl flex items-center justify-center gap-2 text-sm"
+        >
+          <FileText size={16} /> View Documents &amp; Form History in Vault
+        </button>
+
+        {payNotice && (
+          <p className={`text-xs font-bold ${payNotice.type === 'success' ? 'text-emerald-700' : 'text-red-600'}`}>
+            {payNotice.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
-function SuccessState({ setStep, setRequestId, navigate }) {
+function SuccessState({
+  setStep,
+  setRequestId,
+  setActiveRequest,
+  navigate,
+  requestId,
+  activeRequest,
+  feeBreakdown,
+  user,
+  form,
+  onPaymentSuccess,
+  onOpenReceipt,
+}) {
+  const [payBusy, setPayBusy] = useState(false);
+  const [payNotice, setPayNotice] = useState(null);
+  const isPaid = String(activeRequest?.paymentStatus || '').toLowerCase() === 'paid';
+
+  const handlePayNow = async () => {
+    if (!requestId) return;
+    setPayBusy(true);
+    setPayNotice(null);
+    try {
+      await startBookingPayment({
+        bookingId: requestId,
+        bookingCollection: 'LiveRequest',
+        serviceType: form?.exam || 'Live Form',
+        examId: form?.examId || feeBreakdown?.examId || '',
+        category: form?.category || 'General',
+        examLabel: form?.exam || 'Live Form Filling',
+        studentName: form?.name || user?.displayName || '',
+        studentEmail: user?.email || '',
+        studentPhone: form?.mobile || '',
+        onSuccess: (payment) => {
+          setPayNotice({
+            type: 'success',
+            text: `Paid ${formatPaiseToInr(payment?.amount)}! Receipt: ${payment?.paymentId || ''}`,
+          });
+          onPaymentSuccess?.(payment);
+        },
+        onFailure: (reason) => {
+          setPayNotice({ type: 'error', text: reason });
+        },
+      });
+    } catch (err) {
+      setPayNotice({ type: 'error', text: err?.message || 'Payment could not be completed.' });
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
   return (
     <div className="text-center animate-in zoom-in-95 duration-500 py-5">
       <div className="inline-flex w-20 h-20 bg-emerald-100 text-emerald-600 border-4 border-emerald-50 rounded-full mb-5 items-center justify-center shadow-lg">
@@ -1547,22 +2211,59 @@ function SuccessState({ setStep, setRequestId, navigate }) {
       </div>
 
       <h3 className="text-2xl sm:text-3xl font-black text-gray-900 mb-2">Form Completed!</h3>
-      <p className="text-gray-500 font-medium mb-6">
-        Your application form has been successfully filled by our expert.
+      <p className="text-gray-500 font-medium mb-4">
+        Your <strong>{activeRequest?.exam || form?.exam}</strong> application form has been successfully filled
+        {activeRequest?.completedByAgentName ? ` by ${activeRequest.completedByAgentName}` : ' by our expert'}.
       </p>
+
+      {activeRequest?.applicationNumber && activeRequest.applicationNumber !== 'N/A' && (
+        <div className="bg-slate-900 text-white rounded-2xl px-4 py-3 mb-4 text-xs font-black tracking-wide">
+          Application No: <span className="text-emerald-400 font-mono text-sm ml-1">{activeRequest.applicationNumber}</span>
+        </div>
+      )}
 
       <div className="bg-emerald-50 border border-emerald-100 text-emerald-700 px-5 py-4 rounded-2xl flex items-center justify-center gap-3 font-bold text-sm shadow-sm mx-auto mb-6 w-full">
         <CheckCircle size={24} className="shrink-0" />
         <span className="text-left leading-tight">
-          Confirmation PDF/status will be available in your Vault.
+          Confirmation &amp; full form history are saved in your Edufills Vault.
         </span>
       </div>
+
+      {requestId && (
+        <div className="mb-4">
+          {isPaid || payNotice?.type === 'success' ? (
+            <button
+              type="button"
+              onClick={onOpenReceipt}
+              className="w-full bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 font-black py-3.5 rounded-2xl flex items-center justify-center gap-2 text-sm"
+            >
+              <Receipt size={18} /> Payment Verified ✓ (View / Print Receipt)
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={payBusy}
+              onClick={handlePayNow}
+              className="w-full bg-gray-900 hover:bg-gray-800 text-white font-black py-3.5 rounded-2xl shadow-md flex items-center justify-center gap-2 text-sm disabled:opacity-60"
+            >
+              <CreditCard size={18} />
+              {payBusy ? 'Opening Checkout...' : `Pay Form Fee (${formatPaiseToInr(feeBreakdown?.totalPaise)})`}
+            </button>
+          )}
+          {payNotice && (
+            <p className={`mt-2 text-xs font-bold ${payNotice.type === 'success' ? 'text-emerald-700' : 'text-red-600'}`}>
+              {payNotice.text}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           onClick={() => {
             setStep('form');
             setRequestId(null);
+            setActiveRequest?.(null);
           }}
           className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 transition-transform active:scale-95"
         >

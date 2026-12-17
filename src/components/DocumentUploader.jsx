@@ -5,6 +5,7 @@ import imageCompression from 'browser-image-compression';
 import { jsPDF } from 'jspdf';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { getApiBaseUrl } from '../utils/apiBase';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css'; 
 
@@ -119,19 +120,27 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
     let isBgRemoved = false; 
 
     try {
-      const apiKey = "navkJvJVi2bg4G2bTWLJDWva"; 
-      if (apiKey) {
-        setProgressText('AI is framing the perfect photo...');
-        const smallBlob = await imageCompression(croppedBlob, { maxSizeMB: 2, maxWidthOrHeight: 1000 });
-        const formData = new FormData();
-        formData.append('image_file', smallBlob, 'photo.jpg');
-        formData.append('size', 'auto');
+      setProgressText('AI is framing the perfect photo...');
+      const smallBlob = await imageCompression(croppedBlob, { maxSizeMB: 1.5, maxWidthOrHeight: 1000 });
+      const imageBase64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || ''));
+        reader.onerror = reject;
+        reader.readAsDataURL(smallBlob);
+      });
 
-        const response = await fetch('https://api.remove.bg/v1.0/removebg', { method: 'POST', headers: { 'X-Api-Key': apiKey }, body: formData });
+      const apiBaseUrl = getApiBaseUrl();
+      const response = await fetch(`${apiBaseUrl}/api/remove-bg`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64 }),
+      });
 
-        if (response.ok) { finalBlobToProcess = await response.blob(); isBgRemoved = true; }
+      if (response.ok) {
+        finalBlobToProcess = await response.blob();
+        isBgRemoved = true;
       }
-    } catch (error) { console.warn("API Error:", error); }
+    } catch (error) { console.warn('BG removal fallback:', error); }
 
     const imageBmp = await createImageBitmap(finalBlobToProcess);
     const canvas = document.createElement('canvas');

@@ -433,12 +433,26 @@ export default function Exams() {
                           <Bookmark size={16} className={exam.isSaved ? 'fill-emerald-600' : ''} />
                         </button>
 
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            navigate(
+                              `/live-connect?exam=${encodeURIComponent(exam.title || '')}&examId=${encodeURIComponent(id || '')}`
+                            );
+                          }}
+                          className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shrink-0"
+                        >
+                          Fill with Edufills
+                        </button>
+
                         <Link
                           to={detailHref}
                           onClick={(e) => e.stopPropagation()}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-black transition"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
                         >
-                          View Details <ArrowRight size={14} />
+                          Details <ArrowRight size={14} />
                         </Link>
                       </div>
                     </article>

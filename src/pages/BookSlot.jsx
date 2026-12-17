@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CalendarCheck,
   ChevronDown,
   Clock,
+  CreditCard,
   FileText,
   Lock,
   Mail,
   Phone,
+  Receipt,
   ShieldCheck,
   Sparkles,
   User,
@@ -19,17 +21,31 @@ import {
   CalendarDays,
   HelpCircle,
 } from 'lucide-react';
+import { onAuthStateChanged } from 'firebase/auth';
 import {
-  addDoc,
   collection,
+  doc,
+  getDoc,
   getDocs,
   limit,
   query,
-  serverTimestamp,
   where,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 import SEO from '../components/SEO';
+import LiveExamPicker from '../components/LiveExamPicker';
+import PaymentReceiptModal from '../components/PaymentReceiptModal';
+import { getApiBaseUrl } from '../utils/apiBase';
+import {
+  DEFAULT_FEE_CATEGORIES,
+  IS_RAZORPAY_TEST_KEY,
+  TEST_MODE_PAYMENT_HINT,
+  fetchPublicExamPricing,
+  fetchMyPayments,
+  formatPaiseToInr,
+  resolveClientFeeBreakdown,
+  startBookingPayment,
+} from '../utils/razorpayCheckout';
 
 const EXAM_OPTIONS = [
   'NEET',
@@ -49,6 +65,8 @@ const SLOT_BOOKINGS_COLLECTION = 'Slot_Bookings';
 
 const initialForm = {
   formType: '',
+  examId: '',
+  category: 'General',
   fullName: '',
   phone: '',
   email: '',
@@ -95,15 +113,123 @@ const isActiveBookingStatus = (status) => {
 
 export default function BookSlot() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const preselectedExam = searchParams.get('exam') || '';
+  const preselectedExamId = searchParams.get('examId') || '';
+  const preselectedCategory = searchParams.get('category') || 'General';
 
-  const [form, setForm] = useState(initialForm);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [authUser, setAuthUser] = useState(null);
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    formType: preselectedExam,
+    examId: preselectedExamId,
+    category: preselectedCategory,
+  }));
   const [loading, setLoading] = useState(false);
   const [tracking, setTracking] = useState(false);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [bookedSlots, setBookedSlots] = useState([]);
   const [errors, setErrors] = useState({});
   const [successData, setSuccessData] = useState(null);
+  const [payBusy, setPayBusy] = useState(false);
+  const [payErr, setPayErr] = useState('');
+  const [mySlots, setMySlots] = useState([]);
+  const [loadingMySlots, setLoadingMySlots] = useState(false);
+  const [slotPayingId, setSlotPayingId] = useState('');
+  const [receiptPayment, setReceiptPayment] = useState(null);
+  const [pricingCatalog, setPricingCatalog] = useState({
+    categories: DEFAULT_FEE_CATEGORIES,
+    defaultFillupChargePaise: 5000,
+    exams: [],
+  });
+
+  const loadMySlots = async (fbUser = auth.currentUser) => {
+    if (!fbUser) {
+      setMySlots([]);
+      return;
+    }
+    setLoadingMySlots(true);
+    try {
+      const token = await fbUser.getIdToken();
+      const res = await fetch(`${getApiBaseUrl()}/api/live/slots/my`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json?.success && Array.isArray(json.bookings)) {
+        setMySlots(json.bookings);
+      }
+    } catch (_) {
+    } finally {
+      setLoadingMySlots(false);
+    }
+  };
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      setAuthUser(fbUser || null);
+      if (fbUser?.uid) {
+        loadMySlots(fbUser);
+        try {
+          const snap = await getDoc(doc(db, 'Users', fbUser.uid));
+          if (snap.exists()) {
+            const u = snap.data() || {};
+            setForm((prev) => ({
+              ...prev,
+              fullName: prev.fullName || u.fullName || fbUser.displayName || '',
+              phone: prev.phone || normalizePhone(u.phone || ''),
+              email: prev.email || u.email || fbUser.email || '',
+            }));
+          }
+        } catch (_) {}
+      } else {
+        setMySlots([]);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    fetchPublicExamPricing()
+      .then((catalog) => {
+        setPricingCatalog(catalog);
+        if (preselectedExam || preselectedExamId) {
+          const matched =
+            catalog.exams.find((e) => preselectedExamId && String(e.examId) === String(preselectedExamId)) ||
+            catalog.exams.find(
+              (e) => preselectedExam && e.title.toLowerCase() === preselectedExam.toLowerCase()
+            );
+          if (matched) {
+            setForm((prev) => ({ ...prev, formType: matched.title, examId: matched.examId }));
+          }
+        }
+      })
+      .catch(() => {});
+  }, [preselectedExam, preselectedExamId]);
+
+  const examOptions = useMemo(() => {
+    if (pricingCatalog.exams?.length > 0) {
+      return pricingCatalog.exams.map((e) => ({
+        examId: e.examId,
+        title: e.title,
+        conductingBody: e.conductingBody || '',
+        category: e.category || '',
+        displayStatus: e.displayStatus || '',
+        fillupChargePaise: e.fillupChargePaise,
+        categoryFeesPaise: e.categoryFeesPaise,
+      }));
+    }
+    return EXAM_OPTIONS.map((label) => ({ examId: '', title: label }));
+  }, [pricingCatalog.exams]);
+
+  const feeBreakdown = useMemo(
+    () =>
+      resolveClientFeeBreakdown(pricingCatalog, {
+        examId: form.examId,
+        examTitle: form.formType,
+        category: form.category,
+      }),
+    [pricingCatalog, form.examId, form.formType, form.category]
+  );
 
   const minDate = useMemo(() => todayISO(), []);
 
@@ -124,19 +250,11 @@ export default function BookSlot() {
       setLoadingSlots(true);
 
       try {
-        // Query only by date to avoid Firestore composite-index errors.
-        const slotQuery = query(
-          collection(db, SLOT_BOOKINGS_COLLECTION),
-          where('selectedDate', '==', form.selectedDate)
+        const res = await fetch(
+          `${getApiBaseUrl()}/api/live/slots/availability?date=${encodeURIComponent(form.selectedDate)}`
         );
-
-        const snapshot = await getDocs(slotQuery);
-        const slots = snapshot.docs
-          .map((docSnap) => docSnap.data())
-          .filter((booking) => isActiveBookingStatus(booking.status))
-          .map((booking) => booking.selectedSlot)
-          .filter(Boolean);
-
+        const data = await res.json().catch(() => ({}));
+        const slots = Array.isArray(data?.bookedSlots) ? data.bookedSlots : [];
         setBookedSlots(slots);
 
         if (slots.includes(form.selectedSlot)) {
@@ -146,7 +264,6 @@ export default function BookSlot() {
         if (import.meta.env.DEV) {
           console.warn('Error loading booked slots:', error);
         }
-
         setBookedSlots([]);
       } finally {
         setLoadingSlots(false);
@@ -205,70 +322,72 @@ export default function BookSlot() {
     return Object.keys(nextErrors).length === 0;
   };
 
-  const isSlotAlreadyBooked = async () => {
-    const slotQuery = query(
-      collection(db, SLOT_BOOKINGS_COLLECTION),
-      where('selectedDate', '==', form.selectedDate)
-    );
-
-    const snapshot = await getDocs(slotQuery);
-
-    return snapshot.docs.some((docSnap) => {
-      const booking = docSnap.data();
-      return booking.selectedSlot === form.selectedSlot && isActiveBookingStatus(booking.status);
-    });
-  };
-
   const handleSubmit = async (event) => {
     event.preventDefault();
 
     if (loading) return;
+    if (!auth.currentUser) {
+      alert('Please sign in first to book your slot and complete payment.');
+      navigate('/vault');
+      return;
+    }
     if (!validateForm()) return;
 
     setLoading(true);
+    setPayErr('');
 
     try {
-      const alreadyBooked = await isSlotAlreadyBooked();
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(`${getApiBaseUrl()}/api/live/slots/book`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          formType: form.formType,
+          examId: form.examId || feeBreakdown.examId || '',
+          category: form.category || 'General',
+          fullName: form.fullName.trim(),
+          phone: normalizePhone(form.phone),
+          email: normalizeEmail(form.email) || null,
+          selectedDate: form.selectedDate,
+          selectedSlot: form.selectedSlot,
+          message: form.message.trim() || null,
+        }),
+      });
 
-      if (alreadyBooked) {
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409) {
         setErrors((prev) => ({
           ...prev,
-          selectedSlot: 'This slot has just been booked. Please select another slot.',
+          selectedSlot: data?.message || 'This slot has just been booked. Please select another slot.',
         }));
         setBookedSlots((prev) => Array.from(new Set([...prev, form.selectedSlot])));
         return;
       }
+      if (!res.ok || !data?.booking) {
+        throw new Error(data?.message || 'Unable to book slot right now.');
+      }
 
-      const bookingId = createBookingId();
-      const cleanedEmail = normalizeEmail(form.email);
-
-      const payload = {
-        bookingId,
-        formType: form.formType,
-        fullName: form.fullName.trim(),
-        phone: normalizePhone(form.phone),
-        email: cleanedEmail || null,
-        selectedDate: form.selectedDate,
-        selectedSlot: form.selectedSlot,
-        message: form.message.trim() || null,
-        status: 'Pending',
-        source: 'Book Slot Page',
-        paymentStatus: 'Not Required',
-        createdAt: serverTimestamp(),
-      };
-
-      await addDoc(collection(db, SLOT_BOOKINGS_COLLECTION), payload);
-
+      const b = data.booking;
       const finalData = {
-        bookingId,
-        formType: payload.formType,
-        fullName: payload.fullName,
-        phone: payload.phone,
-        email: payload.email,
-        selectedDate: payload.selectedDate,
-        selectedSlot: payload.selectedSlot,
-        status: payload.status,
-        displayDate: formatDate(form.selectedDate),
+        docId: b.docId,
+        bookingId: b.bookingId,
+        formType: b.formType,
+        examId: b.examId || '',
+        category: b.category || form.category || 'General',
+        fullName: b.fullName,
+        phone: b.phone,
+        email: b.email,
+        selectedDate: b.selectedDate,
+        selectedSlot: b.selectedSlot,
+        status: b.status || 'Pending',
+        paymentStatus: b.paymentStatus || 'Pending',
+        formFeePaise: Number(b.formFeePaise ?? feeBreakdown.formFeePaise),
+        fillupChargePaise: Number(b.fillupChargePaise ?? feeBreakdown.fillupChargePaise),
+        amountPaise: Number(b.amountPaise ?? feeBreakdown.totalPaise),
+        displayDate: formatDate(b.selectedDate),
       };
 
       try {
@@ -278,72 +397,93 @@ export default function BookSlot() {
       }
 
       setSuccessData(finalData);
-      setForm(initialForm);
       setBookedSlots([]);
       setErrors({});
-      setDropdownOpen(false);
+      loadMySlots(auth.currentUser);
     } catch (error) {
       if (import.meta.env.DEV) {
         console.warn('Slot booking error:', error);
       }
-
-      alert('Something went wrong while booking your slot. Please try again or contact Edufills support.');
+      alert(error?.message || 'Something went wrong while booking your slot. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
+  const handlePayForSlot = async () => {
+    if (!successData?.docId && !successData?.bookingId) return;
+    setPayBusy(true);
+    setPayErr('');
+    try {
+      await startBookingPayment({
+        bookingId: successData.docId || successData.bookingId,
+        bookingCollection: 'Slot_Bookings',
+        serviceType: successData.formType || 'Slot Booking',
+        examId: successData.examId || '',
+        category: successData.category || 'General',
+        examLabel: `${successData.formType} Slot Booking`,
+        studentName: successData.fullName || '',
+        studentEmail: successData.email || authUser?.email || '',
+        studentPhone: successData.phone || '',
+        onSuccess: (payment) => {
+          setSuccessData((prev) =>
+            prev ? { ...prev, paymentStatus: 'Paid', paymentId: payment?.paymentId || '' } : prev
+          );
+          setReceiptPayment(payment);
+          loadMySlots(auth.currentUser);
+        },
+        onFailure: (reason) => setPayErr(reason),
+      });
+    } catch (err) {
+      setPayErr(err?.message || 'Payment could not be completed.');
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
   const showBookingStatus = (booking) => {
+    const dt = booking.displayDate || formatDate(booking.selectedDate);
     alert(
-      `Booking ID: ${booking.bookingId}\nForm: ${booking.formType || 'N/A'}\nDate: ${booking.displayDate || formatDate(booking.selectedDate)}\nTime: ${booking.selectedSlot || 'N/A'}\nStatus: ${booking.status || 'Pending'}`
+      `Booking ID: ${booking.bookingId}\nForm: ${booking.examName || booking.formType || 'N/A'} (${booking.category || 'General'})\nDate: ${dt}\nTime: ${booking.selectedSlot || 'N/A'}\nStatus: ${booking.status || 'Pending'}\nPayment: ${booking.paymentStatus || 'Pending'}${booking.paymentAmount ? ` (₹${booking.paymentAmount})` : ''}`
     );
   };
 
   const handleTrackBooking = async () => {
     if (tracking) return;
-
-    try {
-      const saved = localStorage.getItem('edufill_last_slot_booking');
-
-      if (saved) {
-        const booking = JSON.parse(saved);
-        if (booking?.bookingId) {
-          showBookingStatus(booking);
-          return;
-        }
+    if (mySlots.length > 0) {
+      const el = document.getElementById('my-booked-slots-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
       }
-    } catch (error) {
-      if (import.meta.env.DEV) console.warn('Saved booking read failed:', error);
     }
 
     const bookingId = window.prompt('Enter your Booking ID to track your slot:');
     const cleanBookingId = String(bookingId || '').trim();
-
     if (!cleanBookingId) return;
 
+    if (!auth.currentUser) {
+      alert('Please sign in first to securely view your booking status.');
+      navigate('/vault');
+      return;
+    }
+
     setTracking(true);
-
     try {
-      const bookingQuery = query(
-        collection(db, SLOT_BOOKINGS_COLLECTION),
-        where('bookingId', '==', cleanBookingId),
-        limit(1)
-      );
-
-      const snapshot = await getDocs(bookingQuery);
-
-      if (snapshot.empty) {
-        alert('Booking not found. Please check your Booking ID or contact support.');
+      const token = await auth.currentUser.getIdToken();
+      const res = await fetch(`${getApiBaseUrl()}/api/live/slots/track/${encodeURIComponent(cleanBookingId)}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.booking) {
+        alert(data?.message || 'Booking not found. Please check your Booking ID.');
         return;
       }
-
-      const booking = snapshot.docs[0].data();
       showBookingStatus({
-        ...booking,
-        displayDate: formatDate(booking.selectedDate),
+        ...data.booking,
+        displayDate: formatDate(data.booking.selectedDate),
       });
     } catch (error) {
-      if (import.meta.env.DEV) console.warn('Booking tracking failed:', error);
       alert('Could not track booking right now. Please try again later.');
     } finally {
       setTracking(false);
@@ -471,36 +611,25 @@ export default function BookSlot() {
 
             <div className="space-y-6">
               <div className="grid md:grid-cols-[300px_1fr] gap-3 md:gap-6 items-start">
-                <FormLabel icon={<FileText size={22} />} number="1" label="Which form do you want to fill?" required />
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setDropdownOpen((prev) => !prev)}
-                    className={`w-full flex items-center justify-between bg-white border-2 rounded-xl px-4 py-3.5 font-bold text-left transition-all ${errors.formType ? 'border-red-300' : 'border-slate-200 focus:border-emerald-500 hover:border-emerald-400'}`}
-                  >
-                    <span className={form.formType ? 'text-slate-900' : 'text-slate-400'}>{form.formType || 'Select an exam'}</span>
-                    <ChevronDown size={18} className={`transition-transform ${dropdownOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {dropdownOpen && (
-                    <div className="absolute z-30 left-0 right-0 mt-2 bg-white rounded-xl border border-slate-200 shadow-2xl p-2 max-h-64 overflow-y-auto">
-                      {EXAM_OPTIONS.map((item) => (
-                        <button
-                          key={item}
-                          type="button"
-                          onClick={() => {
-                            updateField('formType', item);
-                            setDropdownOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2.5 rounded-lg font-bold text-sm hover:bg-emerald-50 hover:text-emerald-700 ${form.formType === item ? 'bg-emerald-50 text-emerald-700' : 'text-slate-700'}`}
-                        >
-                          {item}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <ErrorText text={errors.formType} />
-                </div>
+                <FormLabel icon={<FileText size={22} />} number="1" label="Exam Form &amp; Category Fees" required />
+                <LiveExamPicker
+                  examOptions={examOptions}
+                  selectedExamTitle={form.formType}
+                  selectedExamId={form.examId}
+                  onSelectExam={({ title, examId }) => {
+                    setForm((prev) => ({
+                      ...prev,
+                      formType: title,
+                      examId: examId || '',
+                    }));
+                    setErrors((prev) => ({ ...prev, formType: '' }));
+                  }}
+                  categories={pricingCatalog.categories}
+                  selectedCategory={form.category}
+                  onSelectCategory={(cat) => updateField('category', cat)}
+                  feeBreakdown={form.formType ? feeBreakdown : null}
+                  errorText={errors.formType}
+                />
               </div>
 
               <div className="grid md:grid-cols-[300px_1fr] gap-3 md:gap-6 items-start">
@@ -684,6 +813,145 @@ export default function BookSlot() {
           </aside>
         </div>
 
+        {/* Logged-in Student's Booked Slots History */}
+        {authUser && (
+          <section
+            id="my-booked-slots-section"
+            className="mt-8 bg-white rounded-[2rem] border border-slate-200 shadow-lg p-5 sm:p-7 space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-black text-slate-950">My Booked Slots &amp; History ({mySlots.length})</h2>
+                <p className="text-xs font-semibold text-slate-500">
+                  Track your scheduled slots, fee breakdown, live status, and download payment receipts.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/vault')}
+                className="text-xs font-black text-emerald-700 hover:underline self-start sm:self-auto"
+              >
+                All Form History in Vault →
+              </button>
+            </div>
+
+            {loadingMySlots ? (
+              <p className="text-xs font-bold text-slate-400 py-4">Loading your booked slots...</p>
+            ) : mySlots.length === 0 ? (
+              <p className="text-xs font-semibold text-slate-500 py-3">
+                No slots booked yet from this account.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {mySlots.map((slot) => {
+                  const isPaid = String(slot.paymentStatus || '').toLowerCase() === 'paid';
+                  const totalPaise =
+                    Number(slot.formFeePaise || 0) + Number(slot.fillupChargePaise || 0) ||
+                    Number(slot.paymentAmount || 0) * 100;
+
+                  return (
+                    <div
+                      key={slot.docId || slot.bookingId}
+                      className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-[10px] font-black text-slate-500">{slot.bookingId}</span>
+                          <h3 className="font-black text-sm text-slate-900">
+                            {slot.examName}
+                            <span className="ml-1.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                              {slot.category || 'General'}
+                            </span>
+                          </h3>
+                        </div>
+                        <span
+                          className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-lg border ${
+                            slot.status === 'Completed'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : slot.status === 'Cancelled'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {slot.status || 'Pending'}
+                        </span>
+                      </div>
+
+                      <div className="text-xs font-bold text-slate-600 flex flex-wrap gap-x-4 gap-y-1">
+                        <span>📅 {formatDate(slot.selectedDate)}</span>
+                        <span>⏰ {slot.selectedSlot}</span>
+                        {totalPaise > 0 && <span>💰 {formatPaiseToInr(totalPaise)}</span>}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-1">
+                        <span
+                          className={`text-[11px] font-black ${
+                            isPaid ? 'text-emerald-700' : 'text-amber-700'
+                          }`}
+                        >
+                          {isPaid ? 'Payment Verified ✓' : 'Payment Pending'}
+                        </span>
+
+                        {isPaid ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const list = await fetchMyPayments().catch(() => []);
+                              const found = list.find(
+                                (p) =>
+                                  String(p.bookingId) === String(slot.docId) ||
+                                  String(p.bookingId) === String(slot.bookingId)
+                              );
+                              if (found) setReceiptPayment(found);
+                              else alert('Receipt recorded in Vault Payments.');
+                            }}
+                            className="inline-flex items-center gap-1 bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-black text-xs px-3 py-1.5 rounded-xl"
+                          >
+                            <Receipt size={13} /> Receipt
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={slotPayingId === (slot.docId || slot.bookingId)}
+                            onClick={async () => {
+                              const key = slot.docId || slot.bookingId;
+                              setSlotPayingId(key);
+                              try {
+                                await startBookingPayment({
+                                  bookingId: slot.docId || slot.bookingId,
+                                  bookingCollection: 'Slot_Bookings',
+                                  serviceType: slot.examName || 'Slot Booking',
+                                  examId: slot.examId || '',
+                                  category: slot.category || 'General',
+                                  examLabel: `${slot.examName} Slot Booking`,
+                                  studentName: slot.fullName || authUser?.displayName || '',
+                                  studentEmail: slot.email || authUser?.email || '',
+                                  studentPhone: slot.phone || '',
+                                  onSuccess: (payment) => {
+                                    setReceiptPayment(payment);
+                                    loadMySlots(authUser);
+                                  },
+                                });
+                              } catch (err) {
+                                alert(err?.message || 'Payment failed.');
+                              } finally {
+                                setSlotPayingId('');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3 py-1.5 rounded-xl disabled:opacity-60"
+                          >
+                            <CreditCard size={13} /> {slotPayingId === (slot.docId || slot.bookingId) ? 'Opening...' : 'Pay Now'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
         <div className="mt-8 flex items-center justify-center gap-2 text-sm font-bold text-slate-500">
           <ShieldCheck size={20} className="text-emerald-600" /> Edufills is committed to transparency, accuracy & student success.
         </div>
@@ -700,13 +968,65 @@ export default function BookSlot() {
               Your booking request has been received. Edufills team will confirm your slot soon.
             </p>
 
-            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 text-left space-y-3 mb-6">
+            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-4 text-left space-y-2.5 mb-5">
               <InfoRow label="Booking ID" value={successData.bookingId} />
               <InfoRow label="Form" value={successData.formType} />
+              <InfoRow label="Category" value={successData.category || 'General'} />
               <InfoRow label="Date" value={successData.displayDate} />
               <InfoRow label="Time" value={successData.selectedSlot} />
-              <InfoRow label="Status" value={successData.status} />
+              <div className="border-t border-slate-200 pt-2.5 space-y-1.5 text-xs">
+                <div className="flex justify-between font-bold text-slate-600">
+                  <span>Exam Form Fee ({successData.category || 'General'})</span>
+                  <span className="font-black text-slate-900">{formatPaiseToInr(successData.formFeePaise)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-slate-600">
+                  <span>Edufills Fillup Charge</span>
+                  <span className="font-black text-slate-900">{formatPaiseToInr(successData.fillupChargePaise)}</span>
+                </div>
+                <div className="flex justify-between font-black text-sm text-slate-950">
+                  <span>Total Payable</span>
+                  <span className="text-emerald-700">{formatPaiseToInr(successData.amountPaise)}</span>
+                </div>
+              </div>
+              <InfoRow label="Payment Status" value={successData.paymentStatus || 'Pending'} />
             </div>
+
+            {successData.paymentStatus === 'Paid' ? (
+              <div className="mb-4 space-y-2">
+                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl p-3 text-xs font-black">
+                  Payment Verified &amp; Confirmed ✓
+                </div>
+                {receiptPayment && (
+                  <button
+                    type="button"
+                    onClick={() => setReceiptPayment(receiptPayment)}
+                    className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm flex items-center justify-center gap-2"
+                  >
+                    <Receipt size={16} /> View / Print Official Receipt
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mb-4 space-y-2">
+                <button
+                  type="button"
+                  disabled={payBusy}
+                  onClick={handlePayForSlot}
+                  className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg"
+                >
+                  <CreditCard size={18} />
+                  {payBusy
+                    ? 'Opening Razorpay Checkout...'
+                    : `Pay ${formatPaiseToInr(successData.amountPaise)} Now (Form + Fillup Fee)`}
+                </button>
+                {IS_RAZORPAY_TEST_KEY && (
+                  <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-left">
+                    {TEST_MODE_PAYMENT_HINT}
+                  </p>
+                )}
+                {payErr && <p className="text-xs font-bold text-red-600">{payErr}</p>}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <button
@@ -720,16 +1040,18 @@ export default function BookSlot() {
                 type="button"
                 onClick={() => {
                   setSuccessData(null);
-                  handleTrackBooking();
+                  navigate('/vault');
                 }}
-                className="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black"
+                className="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black"
               >
-                Track
+                My History
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <PaymentReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
 
       <style>{`
         .InputStyle {

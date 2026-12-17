@@ -50,6 +50,7 @@ const ImageToPdfMaker = lazy(() => import('./pages/ImageToPdfMaker'));
 const PdfCompressor = lazy(() => import('./pages/PdfCompressor'));
 
 const LiveConnect = lazy(() => import('./pages/LiveConnect'));
+const PayRequestPage = lazy(() => import('./pages/PayRequestPage'));
 const AuthVaultWeb = lazy(() => import('./pages/AuthVaultWeb'));
 
 const Feedback = lazy(() => import('./pages/Feedback'));
@@ -247,6 +248,7 @@ const AppRoutes = () => {
             <Route path="/tools/pdf-compressor" element={<PdfCompressor />} />
 
             <Route path="/live-connect" element={<LiveConnect />} />
+            <Route path="/pay/:requestId" element={<PayRequestPage />} />
             <Route path="/vault" element={<AuthVaultWeb />} />
             <Route path="/feedback" element={<Feedback />} />
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
+import { Award, CreditCard, LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
 import imageCompression from 'browser-image-compression';
 import { jsPDF } from 'jspdf';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
@@ -18,6 +18,7 @@ import DocumentUploader from '../components/DocumentUploader';
 
 // 🌟 ALL TAB COMPONENTS 🌟
 import DashboardTab from './admin/tabs/DashboardTab';
+import PaymentsTab from './admin/tabs/PaymentsTab';
 import ExamResultsTab from './admin/tabs/ExamResultsTab';
 import TeamTab from './admin/tabs/TeamTab';
 import MissingTab from './admin/tabs/MissingTab';
@@ -811,6 +812,10 @@ export default function AdminPanel() {
             <button onClick={() => { setActiveTab('dashboard'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'dashboard' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[inset_4px_0_0_0_#10B981]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
               <LayoutDashboard size={20}/> Dashboard
             </button>
+
+            <button onClick={() => { setActiveTab('payments'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'payments' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[inset_4px_0_0_0_#10B981]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
+              <CreditCard size={20}/> Payments & Payouts
+            </button>
             
             <button onClick={() => { setActiveTab('counselling'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'counselling' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-[inset_4px_0_0_0_#10B981]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
               <Headphones size={20}/> Counselling Leads
@@ -941,6 +946,8 @@ export default function AdminPanel() {
               togglePhotoDeliveryStatus={togglePhotoDeliveryStatus} toggleConfirmationStatus={toggleConfirmationStatus} formatTime={formatTime}
             />
           )}
+
+          {activeTab === 'payments' && <PaymentsTab />}
 
           {activeTab === 'examResults' && <ExamResultsTab />}
 
