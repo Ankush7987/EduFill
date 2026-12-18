@@ -1,171 +1,442 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { Radio, PlusCircle, Download, Filter, Search, Calendar, UserCircle, X, Users, Clock, CheckCircle, IndianRupee, Edit, Camera, Printer, FileText, Upload, MessageCircle, Trash2, Loader2, ArrowUpRight, ArrowDownRight, ArrowRight, Maximize2, ArrowLeft } from 'lucide-react';
-import { 
-  LineChart, Line, AreaChart, Area, PieChart, Pie, Cell, 
-  XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer 
+import {
+  Radio,
+  PlusCircle,
+  Download,
+  Filter,
+  Search,
+  Calendar,
+  UserCircle,
+  X,
+  Users,
+  Clock,
+  CheckCircle,
+  IndianRupee,
+  Edit,
+  FileText,
+  Upload,
+  MessageCircle,
+  Trash2,
+  Loader2,
+  ArrowUpRight,
+  Maximize2,
+  ArrowLeft,
+  Zap,
+  Building,
+  FileWarning,
+  Sparkles,
+  UserCheck,
+  TrendingUp,
+  Check,
+  CreditCard,
+  Shield,
+  CalendarDays,
+  ChevronRight,
+} from 'lucide-react';
+import {
+  AreaChart,
+  Area,
+  PieChart,
+  Pie,
+  Cell,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
 } from 'recharts';
+import {
+  formatCurrency,
+  formatDateLabel,
+  formatPhoneDisplay,
+  formatSlotDisplay,
+  formatStatusMeta,
+  getStudentAppNumberClean,
+  getStudentTokenClean,
+} from '../../agent/agentFormatters';
+
+const toMillisSafe = (ts) => {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === 'function') return ts.toMillis();
+  if (ts.seconds) return ts.seconds * 1000;
+  if (typeof ts === 'string' || typeof ts === 'number') {
+    const p = Date.parse(ts);
+    return Number.isNaN(p) ? 0 : p;
+  }
+  return 0;
+};
+
+const formatRelativeTime = (ts) => {
+  const ms = toMillisSafe(ts);
+  if (!ms) return 'Recent';
+  const diffMin = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ms).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};
+
+const getBookingSourceLabel = (b = {}) => {
+  if (b.collectionName === 'Slot_Bookings') return 'Booked Slots';
+  if (b.collectionName === 'Ribosome_Students') return 'Ribosome';
+  if (b.collectionName === 'Unacademy_Students') return 'Unacademy';
+  if (b.liveRequestId) return 'Live Connect';
+  const inst = String(b.institute || '').trim();
+  return inst && !/^online/i.test(inst) ? inst : 'Online Portal';
+};
 
 export default function DashboardTab({
-  bookings, loading, filteredBookings, activeFilter, setActiveFilter, searchQuery, setSearchQuery,
-  dateFilter, setDateFilter, agentFilter, setAgentFilter, allAgentsList, clearFilters, exportToExcel,
-  pendingCount, completedCount, totalPaidAmount, setIsWalkInModalOpen, setSelectedStudent,
-  setDocsModalOpen, setUploadTarget, setIsUploadModalOpen, markAsCompleted, deleteBooking,
-  openPaymentModal, openFormDetailsModal, togglePhotoDeliveryStatus, toggleConfirmationStatus
+  bookings,
+  loading,
+  filteredBookings,
+  activeFilter,
+  setActiveFilter,
+  searchQuery,
+  setSearchQuery,
+  dateFilter,
+  setDateFilter,
+  agentFilter,
+  setAgentFilter,
+  allAgentsList,
+  clearFilters,
+  exportToExcel,
+  pendingCount,
+  completedCount,
+  totalPaidAmount,
+  setIsWalkInModalOpen,
+  setSelectedStudent,
+  setDocsModalOpen,
+  setUploadTarget,
+  setIsUploadModalOpen,
+  markAsCompleted,
+  deleteBooking,
+  openPaymentModal,
+  openFormDetailsModal,
+  employees = [],
+  campRequests = [],
+  missingRequests = [],
+  registeredUsers = [],
+  predictorLeads = [],
+  setActiveTab,
 }) {
-  
-  // --- STATE FOR VIEW ALL INFINITE SCROLL ---
   const [isViewAllOpen, setIsViewAllOpen] = useState(false);
-  const [scrollLimit, setScrollLimit] = useState(20);
+  const [scrollLimit, setScrollLimit] = useState(25);
+  const [statusQuickFilter, setStatusQuickFilter] = useState('All'); // All | Pending | Completed
 
-  // Handle infinite scroll in View All mode
-  const handleScroll = useCallback((e) => {
-    const { scrollTop, scrollHeight, clientHeight } = e.target;
-    if (scrollHeight - scrollTop <= clientHeight + 100) {
-      if (scrollLimit < filteredBookings.length) {
-        setScrollLimit(prev => prev + 20); 
-      }
+  const displayBookings = useMemo(() => {
+    if (statusQuickFilter === 'Pending') {
+      return filteredBookings.filter((b) => !['Completed', 'Cancelled', 'Absent'].includes(b.status));
     }
-  }, [scrollLimit, filteredBookings.length]);
+    if (statusQuickFilter === 'Completed') {
+      return filteredBookings.filter((b) => b.status === 'Completed');
+    }
+    return filteredBookings;
+  }, [filteredBookings, statusQuickFilter]);
 
-  const openViewAll = () => {
-    setScrollLimit(20);
-    setIsViewAllOpen(true);
-  };
+  const handleScroll = useCallback(
+    (e) => {
+      const { scrollTop, scrollHeight, clientHeight } = e.target;
+      if (scrollHeight - scrollTop <= clientHeight + 120 && scrollLimit < displayBookings.length) {
+        setScrollLimit((prev) => prev + 25);
+      }
+    },
+    [displayBookings.length, scrollLimit]
+  );
 
-  // --- REAL-TIME DYNAMIC CHART DATA CALCULATION ---
-  
-  // 1. Calculate Real-time Pie Chart Data
+  // Operational pulse counts across entire platform
+  const onlineExperts = useMemo(
+    () => employees.filter((e) => e.active !== false && e.isLiveOnline && e.liveStatus === 'online'),
+    [employees]
+  );
+  const activeAgents = useMemo(
+    () => employees.filter((e) => e.active !== false),
+    [employees]
+  );
+  const newCampCount = useMemo(
+    () => campRequests.filter((c) => c.status === 'New Request').length,
+    [campRequests]
+  );
+  const pendingMissingCount = useMemo(
+    () => missingRequests.filter((m) => m.status !== 'Resolved').length,
+    [missingRequests]
+  );
+  const newPredictorCount = useMemo(
+    () => predictorLeads.filter((p) => p.status !== 'Contacted' && p.status !== 'Resolved').length,
+    [predictorLeads]
+  );
+  const paidCount = useMemo(
+    () => filteredBookings.filter((b) => String(b.paymentStatus || '').toLowerCase() === 'paid').length,
+    [filteredBookings]
+  );
+  const completionRate = useMemo(() => {
+    if (!filteredBookings.length) return 0;
+    return Math.round((completedCount / filteredBookings.length) * 100);
+  }, [completedCount, filteredBookings.length]);
+
+  // 1. Source Distribution Donut Data
   const pieChartData = useMemo(() => {
-    if (!filteredBookings || filteredBookings.length === 0) return [];
-    
+    if (!filteredBookings.length) return [];
     const counts = {};
-    filteredBookings.forEach(b => {
-      const source = b.category || b.source || 'Website';
-      counts[source] = (counts[source] || 0) + 1;
+    filteredBookings.forEach((b) => {
+      const label = getBookingSourceLabel(b);
+      counts[label] = (counts[label] || 0) + 1;
     });
-
-    const colors = ['#34d399', '#3b82f6', '#8b5cf6', '#fbbf24', '#f87171', '#2dd4bf'];
-    return Object.entries(counts).map(([name, value], index) => ({
-      name,
-      value,
-      color: colors[index % colors.length]
-    })).sort((a, b) => b.value - a.value); 
+    const palette = ['#10B981', '#3B82F6', '#6366F1', '#F59E0B', '#EC4899', '#14B8A6'];
+    return Object.entries(counts)
+      .map(([name, value], index) => ({
+        name,
+        value,
+        color: palette[index % palette.length],
+      }))
+      .sort((a, b) => b.value - a.value);
   }, [filteredBookings]);
 
-  const totalPieValue = pieChartData.reduce((acc, curr) => acc + curr.value, 0);
+  const totalPieValue = pieChartData.reduce((acc, c) => acc + c.value, 0);
 
-  // 2. Calculate Real-time Area Chart Data
-  const lineChartData = useMemo(() => {
-    if (!filteredBookings || filteredBookings.length === 0) return [];
-
-    const dateMap = {};
-    filteredBookings.forEach(b => {
-      const dateStr = b.slotDate || 'Unknown';
-      const shortDate = dateStr.length > 5 ? dateStr.substring(0, 6) : dateStr; 
-
-      if (!dateMap[shortDate]) {
-        dateMap[shortDate] = { date: shortDate, all: 0, ribosome: 0, unacademy: 0 };
+  // 2. Real Date-Wise Applications & Revenue Trend
+  const trendChartData = useMemo(() => {
+    if (!filteredBookings.length) return [];
+    const map = {};
+    filteredBookings.forEach((b) => {
+      const dateStr = String(b.slotDate || b.selectedDate || '').slice(0, 10);
+      if (!dateStr) return;
+      if (!map[dateStr]) {
+        map[dateStr] = {
+          rawDate: dateStr,
+          date: formatDateLabel(dateStr).replace(/,\s*\d{4}$/, '') || dateStr,
+          total: 0,
+          completed: 0,
+          slots: 0,
+        };
       }
-      
-      dateMap[shortDate].all += 1;
-      
-      const cat = (b.category || '').toLowerCase();
-      if (cat.includes('ribosome')) dateMap[shortDate].ribosome += 1;
-      if (cat.includes('unacademy')) dateMap[shortDate].unacademy += 1;
+      map[dateStr].total += 1;
+      if (b.status === 'Completed') map[dateStr].completed += 1;
+      if (b.collectionName === 'Slot_Bookings') map[dateStr].slots += 1;
     });
 
-    return Object.values(dateMap).slice(-7);
+    return Object.values(map)
+      .sort((a, b) => a.rawDate.localeCompare(b.rawDate))
+      .slice(-7);
   }, [filteredBookings]);
 
-  // Custom Tooltip for Recharts
-  const CustomTooltip = ({ active, payload, label }) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-white p-3 border border-gray-100 shadow-xl rounded-xl text-sm font-bold min-w-[150px] z-50 relative">
-          <p className="text-gray-500 mb-2 pb-2 border-b border-gray-100">{label}</p>
-          {payload.map((entry, index) => (
-            <div key={index} className="flex justify-between items-center py-1 gap-4">
-              <span className="flex items-center gap-2" style={{ color: entry.color }}>
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }}></span>
-                {entry.name.charAt(0).toUpperCase() + entry.name.slice(1)}
-              </span>
-              <span className="text-gray-800">{entry.value}</span>
-            </div>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
+  // 3. Real Live Activity Stream (Zero hardcoded fake logs)
+  const liveActivityFeed = useMemo(() => {
+    const events = [];
+    bookings.slice(0, 6).forEach((b) => {
+      const ts = b.updatedAt || b.timestamp || b.createdAt;
+      const isPaid = String(b.paymentStatus || '').toLowerCase() === 'paid';
+      events.push({
+        id: `bk-${b.collectionName}-${b.id}`,
+        title:
+          b.status === 'Completed'
+            ? `Form submitted • ${b.fullName}`
+            : isPaid
+              ? `Payment verified (${formatCurrency(b.paymentAmount)}) • ${b.fullName}`
+              : b.collectionName === 'Slot_Bookings'
+                ? `New slot booked • ${b.fullName}`
+                : `New application • ${b.fullName}`,
+        subtitle: `${b.exam || 'Exam Form'} • ${getBookingSourceLabel(b)}`,
+        timeLabel: formatRelativeTime(ts),
+        sortMs: toMillisSafe(ts),
+        tone:
+          b.status === 'Completed'
+            ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+            : isPaid
+              ? 'bg-indigo-50 text-indigo-600 border-indigo-200'
+              : 'bg-blue-50 text-blue-600 border-blue-200',
+        icon: b.status === 'Completed' ? CheckCircle : isPaid ? IndianRupee : CalendarDays,
+        onClick: () => openFormDetailsModal?.(b),
+      });
+    });
 
-  // --- REUSABLE TABLE ROW COMPONENT ---
+    campRequests.slice(0, 3).forEach((c) => {
+      events.push({
+        id: `camp-${c.id}`,
+        title: `Camp request • ${c.instituteName || 'Institute'}`,
+        subtitle: c.status || 'New Request',
+        timeLabel: formatRelativeTime(c.timestamp),
+        sortMs: toMillisSafe(c.timestamp),
+        tone: 'bg-violet-50 text-violet-600 border-violet-200',
+        icon: Building,
+        onClick: () => setActiveTab?.('camps'),
+      });
+    });
+
+    missingRequests.slice(0, 3).forEach((m) => {
+      events.push({
+        id: `miss-${m.id}`,
+        title: `Missing alert • ${m.studentName || m.examName || 'Student'}`,
+        subtitle: m.status || 'Open Alert',
+        timeLabel: formatRelativeTime(m.timestamp),
+        sortMs: toMillisSafe(m.timestamp),
+        tone: 'bg-amber-50 text-amber-600 border-amber-200',
+        icon: FileWarning,
+        onClick: () => setActiveTab?.('missing'),
+      });
+    });
+
+    return events.sort((a, b) => b.sortMs - a.sortMs).slice(0, 6);
+  }, [bookings, campRequests, missingRequests, openFormDetailsModal, setActiveTab]);
+
+  // --- Clean Scannable Table Row ---
   const renderTableRow = (booking) => {
-    // 🚀 FIXED: Check if documents object exists AND actually has files inside it
-    const hasDocs = booking.documents && Object.keys(booking.documents).length > 0;
+    const hasDocs = Boolean(booking.documents && Object.values(booking.documents).some(Boolean));
+    const st = formatStatusMeta(booking.status);
+    const token = getStudentTokenClean(booking);
+    const appNo = getStudentAppNumberClean(booking);
+    const isPaid = String(booking.paymentStatus || '').toLowerCase() === 'paid';
+    const feeVal = Number(booking.paymentAmount || 0);
+    const isPending = !['Completed', 'Cancelled', 'Absent'].includes(booking.status);
 
     return (
-      <tr key={booking.id} className="hover:bg-blue-50/40 transition-colors group">
-        <td className="p-4 align-top border-b border-gray-50">
-          <p className="font-bold text-gray-900 text-sm mb-1">{booking.fullName}</p>
-          <p className="text-[11px] text-gray-500 mb-2 font-medium">{booking.mobile}</p>
-          <div className="flex flex-wrap gap-2">
-            <span className="text-[9px] bg-gray-100 text-gray-600 px-2 py-1 rounded font-black uppercase tracking-wider">{booking.category}</span>
-            {booking.assignedTo && booking.assignedTo !== 'Unassigned' && (
-              <span className="text-[9px] bg-indigo-50 text-indigo-600 px-2 py-1 rounded font-black uppercase tracking-wider border border-indigo-100">Agent: {booking.assignedTo}</span>
+      <tr
+        key={`${booking.collectionName || 'col'}_${booking.id}`}
+        className="hover:bg-slate-50/90 transition-colors border-b border-slate-100 last:border-b-0"
+      >
+        {/* 1. Candidate */}
+        <td className="py-3.5 px-4 align-middle">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-black text-sm flex items-center justify-center shrink-0">
+              {(booking.fullName || 'S').charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-slate-900 text-sm truncate max-w-[175px]">
+                {booking.fullName || 'Student'}
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] font-medium text-slate-500">
+                <span>{formatPhoneDisplay(booking.mobile)}</span>
+                <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-bold text-[10px]">
+                  {booking.category || 'General'}
+                </span>
+              </div>
+              {booking.assignedTo && booking.assignedTo !== 'Unassigned' && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.5 rounded mt-1">
+                  <UserCheck size={10} /> {booking.assignedTo}
+                </span>
+              )}
+            </div>
+          </div>
+        </td>
+
+        {/* 2. Exam & Source */}
+        <td className="py-3.5 px-3.5 align-middle">
+          <p className="font-bold text-slate-900 text-sm truncate max-w-[190px]" title={booking.exam}>
+            {booking.exam || 'Exam Form'}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px]">
+            <span className="font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded">
+              {getBookingSourceLabel(booking)}
+            </span>
+            {token && (
+              <span className="font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">
+                {token}
+              </span>
             )}
           </div>
         </td>
-        <td className="p-4 align-top border-b border-gray-50">
-          <p className="font-black text-blue-900 text-sm mb-1">{booking.exam}</p>
-          <p className="text-[11px] text-gray-600 mb-1 font-bold">{booking.institute}</p>
-          {booking.batchName && <p className="text-[10px] text-emerald-600 font-bold mt-1 bg-emerald-50 w-max px-2 py-0.5 rounded">Batch: {booking.batchName}</p>}
+
+        {/* 3. Schedule */}
+        <td className="py-3.5 px-3.5 align-middle">
+          <p className="font-bold text-slate-800 text-xs">
+            {formatDateLabel(booking.slotDate || booking.selectedDate) || 'Instant'}
+          </p>
+          <p className="text-[11px] font-medium text-slate-500 flex items-center gap-1 mt-1">
+            <Clock size={11} className="text-slate-400" /> {formatSlotDisplay(booking)}
+          </p>
         </td>
-        <td className="p-4 align-top border-b border-gray-50">
-          <p className="font-bold text-gray-800 text-xs mb-1">{booking.slotDate}</p>
-          <p className="text-[11px] text-gray-500 flex items-center gap-1 mb-1.5 font-medium"><Clock size={10} className="text-blue-500"/> {booking.slotTime}</p>
-          <p className="text-[9px] font-black text-amber-600 mt-1 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded w-max uppercase tracking-wider">Report: {booking.reportingTime || '11:20 AM'}</p>
-        </td>
-        <td className="p-4 align-top border-b border-gray-50">
-          <p className="font-black text-indigo-600 text-xs mb-2 bg-indigo-50 w-max px-2 py-0.5 rounded border border-indigo-100">{booking.applicationNumber || booking.tokenNumber || booking.id?.slice(0, 8)}</p>
-          <span className={`px-2.5 py-1 rounded-md text-[10px] font-black uppercase tracking-wider w-max block mb-2 shadow-sm border ${booking.status === 'Completed' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : booking.status === 'Arrived' ? 'bg-cyan-50 text-cyan-700 border-cyan-200' : booking.status === 'Absent' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-            {booking.status || 'Pending'}
-          </span>
-          {booking.officialRemarks && (
-            <p className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded mb-1.5 max-w-[170px] truncate" title={booking.officialRemarks}>
-              Note: {booking.officialRemarks}
-            </p>
-          )}
-          {booking.paymentStatus === 'Paid' ? (
-            <button onClick={() => openPaymentModal(booking)} className="text-[10px] font-black text-emerald-700 flex items-center gap-1 hover:bg-emerald-100 transition-colors bg-emerald-50 px-2 py-1 rounded border border-emerald-200 shadow-sm w-max">
-              Paid ₹{booking.paymentAmount} <Edit size={10}/>
+
+        {/* 4. Status & Payment */}
+        <td className="py-3.5 px-3.5 align-middle">
+          <div className="flex flex-col items-start gap-1.5">
+            <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.badgeClass}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${st.dotClass}`} />
+              {st.label}
+            </span>
+            <button
+              type="button"
+              onClick={() => openPaymentModal(booking)}
+              className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-lg border transition-colors ${
+                isPaid
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+              }`}
+            >
+              {isPaid ? `Paid ${feeVal > 0 ? formatCurrency(feeVal) : ''}` : feeVal > 0 ? `Due ${formatCurrency(feeVal)}` : 'Mark Paid'}
+              <Edit size={10} />
             </button>
-          ) : (
-            <button onClick={() => openPaymentModal(booking)} className="text-[10px] font-black text-red-600 hover:bg-red-100 transition-colors bg-red-50 px-2 py-1 rounded border border-red-200 shadow-sm w-max">Payment Due</button>
-          )}
+            {appNo && <span className="text-[10px] font-bold text-indigo-700">ID: {appNo}</span>}
+          </div>
         </td>
-        <td className="p-4 align-middle text-right border-b border-gray-50">
-          <div className="flex items-center justify-end gap-1.5 opacity-40 group-hover:opacity-100 transition-opacity">
-            {/* 🚀 FIXED: Render correct button based on hasDocs logic */}
+
+        {/* 5. Always-Visible Clean Actions */}
+        <td className="py-3.5 px-4 align-middle text-right">
+          <div className="inline-flex items-center justify-end gap-1.5">
             {hasDocs ? (
-              <button onClick={() => { setSelectedStudent(booking); setDocsModalOpen(true); }} className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all shadow-sm border border-blue-200 hover:shadow-md" title="View Docs">
-                <FileText size={14}/>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedStudent(booking);
+                  setDocsModalOpen(true);
+                }}
+                className="p-2 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white border border-indigo-100 transition-colors"
+                title="View Documents"
+              >
+                <FileText size={14} />
               </button>
             ) : (
-              <button onClick={() => { setUploadTarget(booking); setIsUploadModalOpen(true); }} className="p-2 bg-gray-50 text-gray-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all shadow-sm border border-gray-200 hover:border-blue-500 hover:shadow-md" title="Upload Docs">
-                <Upload size={14}/>
+              <button
+                type="button"
+                onClick={() => {
+                  setUploadTarget(booking);
+                  setIsUploadModalOpen(true);
+                }}
+                className="p-2 rounded-lg bg-slate-50 text-slate-600 hover:bg-slate-900 hover:text-white border border-slate-200 transition-colors"
+                title="Upload Documents"
+              >
+                <Upload size={14} />
               </button>
             )}
-            
+
             {typeof openFormDetailsModal === 'function' && (
-              <button onClick={() => openFormDetailsModal(booking)} className="p-2 bg-indigo-50 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-lg transition-all shadow-sm border border-indigo-200 hover:shadow-md" title="Ref ID, Status & Remarks">
-                <Edit size={14}/>
+              <button
+                type="button"
+                onClick={() => openFormDetailsModal(booking)}
+                className="p-2 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-100 transition-colors"
+                title="Application No, Status & Remarks"
+              >
+                <Edit size={14} />
               </button>
             )}
-            <a href={`https://wa.me/91${booking.mobile}?text=Hello ${booking.fullName}...`} target="_blank" rel="noreferrer" className="p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white rounded-lg transition-all shadow-sm border border-emerald-200 hover:shadow-md" title="WhatsApp">
-              <MessageCircle size={14}/>
+
+            {isPending && (
+              <button
+                type="button"
+                onClick={() => markAsCompleted(booking.id, booking.collectionName)}
+                className="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200 transition-colors"
+                title="Mark Filled & Complete"
+              >
+                <Check size={14} />
+              </button>
+            )}
+
+            <a
+              href={`https://wa.me/91${String(booking.mobile || '').replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Hello ${booking.fullName || 'Student'}, regarding your ${booking.exam || 'exam'} form on Edufills:`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="p-2 rounded-lg bg-green-50 text-green-700 hover:bg-green-600 hover:text-white border border-green-200 transition-colors"
+              title="WhatsApp Candidate"
+            >
+              <MessageCircle size={14} />
             </a>
-            <button onClick={() => deleteBooking(booking.id, booking.collectionName)} className="p-2 bg-red-50 text-red-600 hover:bg-red-600 hover:text-white rounded-lg transition-all shadow-sm border border-red-200 hover:shadow-md" title="Delete">
-              <Trash2 size={14}/>
+
+            <button
+              type="button"
+              onClick={() => deleteBooking(booking.id, booking.collectionName)}
+              className="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white border border-rose-200 transition-colors"
+              title="Delete Record"
+            >
+              <Trash2 size={14} />
             </button>
           </div>
         </td>
@@ -173,47 +444,62 @@ export default function DashboardTab({
     );
   };
 
-  // --- 🚀 INLINE VIEW ALL (FIXES SIDEBAR OVERLAP) 🚀 ---
+  // --- Fullscreen Ledger View ---
   if (isViewAllOpen) {
     return (
-      <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 h-[calc(100vh-80px)] flex flex-col bg-white rounded-2xl shadow-md border border-gray-200 overflow-hidden">
-        <div className="bg-gray-50 border-b border-gray-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between shadow-sm shrink-0 gap-4">
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={() => setIsViewAllOpen(false)} 
-              className="p-2 bg-white text-gray-600 hover:bg-blue-50 hover:text-blue-600 border border-gray-200 rounded-xl transition-all shadow-sm font-bold flex items-center gap-2"
+      <div className="h-[calc(100vh-110px)] flex flex-col bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden animate-in fade-in">
+        <div className="bg-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setIsViewAllOpen(false)}
+              className="px-3 py-2 bg-white text-slate-700 hover:bg-slate-100 border border-slate-200 rounded-xl font-bold text-xs flex items-center gap-1.5"
             >
-              <ArrowLeft size={18} /> Back
+              <ArrowLeft size={15} /> Back to Command Center
             </button>
             <div>
-              <h2 className="text-xl font-black text-gray-900">All Application Records</h2>
-              <p className="text-xs font-bold text-gray-500 mt-1">Showing {Math.min(scrollLimit, filteredBookings.length)} of {filteredBookings.length} records</p>
+              <h2 className="text-lg font-black text-slate-900">Full Applications Ledger</h2>
+              <p className="text-xs font-semibold text-slate-500">
+                Showing {Math.min(scrollLimit, displayBookings.length)} of {displayBookings.length} records
+              </p>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={exportToExcel}
+            className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl"
+          >
+            <Download size={14} /> Export Filtered CSV
+          </button>
         </div>
-        
-        <div className="flex-1 overflow-y-auto p-0" onScroll={handleScroll}>
-          <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead className="bg-white border-b border-gray-200 sticky top-0 z-10 shadow-sm">
-              <tr className="text-gray-500 text-[10px] uppercase tracking-widest font-black">
-                <th className="p-4 whitespace-nowrap">Student Info</th>
-                <th className="p-4 whitespace-nowrap">Exam details</th>
-                <th className="p-4 whitespace-nowrap">Appointment</th>
-                <th className="p-4 whitespace-nowrap w-40">Status Tracker</th>
-                <th className="p-4 whitespace-nowrap text-right">Actions</th>
+
+        <div className="flex-1 overflow-y-auto" onScroll={handleScroll}>
+          <table className="w-full text-left border-collapse min-w-[850px]">
+            <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 text-[11px] font-black uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="py-3.5 px-4">Candidate</th>
+                <th className="py-3.5 px-3.5">Exam &amp; Source</th>
+                <th className="py-3.5 px-3.5">Schedule</th>
+                <th className="py-3.5 px-3.5">Stage &amp; Fee</th>
+                <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50 bg-white">
-              {filteredBookings.length === 0 ? (
-                <tr><td colSpan="5" className="p-12 text-center text-gray-500 font-bold text-lg">No records match your filters.</td></tr>
+            <tbody>
+              {displayBookings.length === 0 ? (
+                <tr>
+                  <td colSpan="5" className="p-12 text-center text-slate-500 font-bold">
+                    No records match current filters.
+                  </td>
+                </tr>
               ) : (
-                filteredBookings.slice(0, scrollLimit).map(renderTableRow)
+                displayBookings.slice(0, scrollLimit).map(renderTableRow)
               )}
             </tbody>
           </table>
-          {scrollLimit < filteredBookings.length && (
-            <div className="p-6 flex justify-center items-center text-blue-600 font-bold gap-2">
-              <Loader2 className="animate-spin" size={18} /> Loading more records...
+          {scrollLimit < displayBookings.length && (
+            <div className="p-5 flex justify-center items-center text-blue-600 font-bold text-xs gap-2">
+              <Loader2 className="animate-spin" size={16} /> Loading more records...
             </div>
           )}
         </div>
@@ -221,179 +507,272 @@ export default function DashboardTab({
     );
   }
 
-  // --- STANDARD DASHBOARD UI ---
   return (
-    <div className="animate-in fade-in duration-500 font-sans">
-      
-      {/* HEADER */}
-      <header className="flex flex-col xl:flex-row justify-between xl:items-center gap-4 mb-6 md:mb-8">
+    <div className="space-y-6 animate-in fade-in duration-300 font-sans">
+      {/* 1. Executive Header + Quick Commands */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900">Database Overview</h1>
-          <p className="text-sm md:text-base text-gray-500 mt-1 font-medium">Real-time student booking records</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 bg-emerald-50 px-3 py-1.5 md:px-4 md:py-2 rounded-full border border-emerald-100 shadow-sm">
-            <Radio size={14} className="text-emerald-500 animate-pulse" />
-            <span className="text-xs md:text-sm font-black text-emerald-700 tracking-wide uppercase">Live Sync</span>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              Executive Command Center
+            </h1>
+            <span className="inline-flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-full text-[11px] font-bold">
+              <Radio size={12} className="text-emerald-500 animate-pulse" /> Real-Time Sync
+            </span>
           </div>
-          <button onClick={() => setIsWalkInModalOpen(true)} className="flex flex-1 sm:flex-none justify-center items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 md:px-5 md:py-2 rounded-full shadow-md hover:shadow-lg transition-all font-black text-xs md:text-sm active:scale-95">
-            <PlusCircle size={16} /> Add Walk-in
+          <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1">
+            Monitor applications, booked slots, expert capacity, revenue, and operational alerts in one workspace.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab?.('payments')}
+            className="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2.5 rounded-xl text-xs font-bold shadow-xs transition-all"
+          >
+            <CreditCard size={14} className="text-indigo-600" /> Payments &amp; Payouts
           </button>
-          <button onClick={exportToExcel} className="flex flex-1 sm:flex-none justify-center items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-white px-3 py-2 md:px-5 md:py-2 rounded-full shadow-md hover:shadow-lg transition-all font-black text-xs md:text-sm active:scale-95">
-            <Download size={16} /> Export
+          <button
+            type="button"
+            onClick={() => setIsWalkInModalOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-black shadow-sm transition-all active:scale-95"
+          >
+            <PlusCircle size={15} /> Add Walk-in
+          </button>
+          <button
+            type="button"
+            onClick={exportToExcel}
+            className="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-xs font-black shadow-sm transition-all active:scale-95"
+          >
+            <Download size={14} /> Export CSV
           </button>
         </div>
-      </header>
+      </div>
 
-      {/* PROFESSIONAL FILTER CONTROLS BAR */}
-      <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-gray-200 mb-8">
-        <div className="flex items-center justify-between mb-4 border-b border-gray-100 pb-3">
-          <h3 className="text-sm font-black text-gray-800 flex items-center gap-2">
-            <Filter size={16} className="text-blue-600"/> Advanced Filters & Search
-          </h3>
-          {(searchQuery || dateFilter || activeFilter !== 'All' || agentFilter !== 'All') && (
-            <button onClick={clearFilters} className="text-[10px] font-black tracking-widest text-red-500 hover:text-white hover:bg-red-500 border border-red-100 px-3 py-1.5 rounded-lg transition-all flex items-center gap-1">
-              <X size={12} strokeWidth={3} /> CLEAR ALL
+      {/* 2. Platform Operational Pulse Strip (Clickable Drilldowns) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {[
+          {
+            label: 'Online Experts Live',
+            val: `${onlineExperts.length} / ${activeAgents.length}`,
+            icon: Zap,
+            color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+            tab: 'agentTracker',
+          },
+          {
+            label: 'Camp Requests',
+            val: newCampCount > 0 ? `${newCampCount} New` : `${campRequests.length} Total`,
+            icon: Building,
+            color: newCampCount > 0 ? 'text-indigo-600 bg-indigo-50 border-indigo-200' : 'text-slate-600 bg-slate-50 border-slate-200',
+            tab: 'camps',
+          },
+          {
+            label: 'Missing Doc Alerts',
+            val: `${pendingMissingCount} Open`,
+            icon: FileWarning,
+            color: pendingMissingCount > 0 ? 'text-rose-600 bg-rose-50 border-rose-200' : 'text-slate-600 bg-slate-50 border-slate-200',
+            tab: 'missing',
+          },
+          {
+            label: 'AI Predictor Leads',
+            val: newPredictorCount > 0 ? `${newPredictorCount} New` : `${predictorLeads.length} Total`,
+            icon: Sparkles,
+            color: 'text-amber-600 bg-amber-50 border-amber-200',
+            tab: 'predictor',
+          },
+          {
+            label: 'Registered Students',
+            val: registeredUsers.length.toLocaleString('en-IN'),
+            icon: Users,
+            color: 'text-blue-600 bg-blue-50 border-blue-200',
+            tab: 'registeredUsers',
+          },
+        ].map((pill) => {
+          const Icon = pill.icon;
+          return (
+            <button
+              key={pill.label}
+              type="button"
+              onClick={() => setActiveTab?.(pill.tab)}
+              className="text-left bg-white hover:bg-slate-50/80 border border-slate-200/80 hover:border-slate-300 rounded-xl p-3.5 shadow-xs transition-all flex items-center justify-between gap-2.5 group"
+            >
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 truncate">
+                  {pill.label}
+                </p>
+                <p className="text-sm font-black text-slate-900 mt-0.5 truncate">{pill.val}</p>
+              </div>
+              <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${pill.color}`}>
+                <Icon size={15} />
+              </div>
             </button>
-          )}
-        </div>
-        
-        <div className="flex flex-col xl:flex-row gap-4 justify-between items-center">
-          {/* Category Pills */}
-          <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto bg-gray-50/50 p-1.5 rounded-xl border border-gray-100">
-            {['All', 'Ribosome', 'Unacademy', 'Others'].map(category => (
-              <button key={category} onClick={() => setActiveFilter(category)} className={`px-4 py-2 rounded-lg text-xs font-black tracking-wide transition-all flex-1 sm:flex-none text-center ${activeFilter === category ? 'bg-white text-blue-700 shadow-sm border border-gray-200' : 'text-gray-500 hover:text-gray-900'}`}>
-                {category} {category === 'All' && <span className="ml-1 opacity-60">({bookings.length})</span>}
-              </button>
-            ))}
+          );
+        })}
+      </div>
+
+      {/* 3. Executive KPI Bento Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                Total Applications
+              </p>
+              <p className="text-3xl font-black text-slate-900 mt-1.5 tracking-tight">
+                {filteredBookings.length}
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center">
+              <Users size={20} />
+            </div>
           </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Booked Slots: {bookings.filter((b) => b.collectionName === 'Slot_Bookings').length}</span>
+            <span className="text-emerald-600 font-bold inline-flex items-center gap-0.5">
+              <ArrowUpRight size={13} /> Synced
+            </span>
+          </div>
+        </div>
 
-          {/* Search & Select Inputs */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 w-full xl:w-auto flex-1 xl:justify-end">
-            <div className="relative w-full sm:max-w-[220px]">
-              <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-              <input type="text" placeholder="Search Name/App No..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full bg-white border border-gray-200 rounded-xl pl-9 pr-4 py-2.5 text-sm font-bold text-gray-700 placeholder:text-gray-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all shadow-sm"/>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                Active In-Queue
+              </p>
+              <p className="text-3xl font-black text-slate-900 mt-1.5 tracking-tight">{pendingCount}</p>
             </div>
-            
-            <div className="relative w-full sm:max-w-[180px]">
-              <Calendar size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <input type={dateFilter ? "date" : "text"} placeholder="Filter Date..." onFocus={(e) => e.target.type = 'date'} onBlur={(e) => { if (!e.target.value) e.target.type = 'text'; }} value={dateFilter} onChange={(e) => setDateFilter(e.target.value)} className="w-full bg-white border border-gray-200 text-gray-700 font-bold rounded-xl pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer shadow-sm" />
+            <div className="w-11 h-11 rounded-xl bg-amber-50 border border-amber-100 text-amber-600 flex items-center justify-center">
+              <Clock size={20} />
             </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Awaiting expert completion</span>
+            <button
+              type="button"
+              onClick={() => setStatusQuickFilter('Pending')}
+              className="text-amber-700 font-bold hover:underline"
+            >
+              Filter Pending
+            </button>
+          </div>
+        </div>
 
-            <div className="relative w-full sm:max-w-[180px]">
-              <UserCircle size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none" />
-              <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="w-full bg-white border border-gray-200 text-gray-700 font-bold rounded-xl pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all cursor-pointer appearance-none shadow-sm">
-                <option value="All">All Agents</option>
-                {allAgentsList.map((agentName, idx) => <option key={idx} value={agentName}>{agentName}</option>)}
-                <option value="Unassigned">Unassigned</option>
-              </select>
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                Forms Completed
+              </p>
+              <p className="text-3xl font-black text-slate-900 mt-1.5 tracking-tight">{completedCount}</p>
             </div>
+            <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center">
+              <CheckCircle size={20} />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500">
+            <span>Completion Rate</span>
+            <span className="text-emerald-700 font-black">{completionRate}%</span>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-[#0B1220] to-[#172947] rounded-2xl border border-slate-800 p-5 shadow-md text-white flex flex-col justify-between">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-widest text-slate-400">
+                Verified Revenue
+              </p>
+              <p className="text-3xl font-black text-white mt-1.5 tracking-tight">
+                {formatCurrency(totalPaidAmount)}
+              </p>
+            </div>
+            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 text-emerald-300 flex items-center justify-center">
+              <IndianRupee size={20} />
+            </div>
+          </div>
+          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs font-semibold text-slate-300">
+            <span>{paidCount} paid applications</span>
+            <button
+              type="button"
+              onClick={() => setActiveTab?.('payments')}
+              className="text-emerald-300 font-bold hover:text-emerald-200 inline-flex items-center gap-0.5"
+            >
+              Ledger <ChevronRight size={13} />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* TOP STATS CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6">
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32 relative overflow-hidden group hover:shadow-md transition-shadow hover:border-blue-200">
-           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 group-hover:opacity-10 transition-all"><Users size={64} className="text-blue-900"/></div>
-           <div className="flex items-center gap-2 text-gray-500 font-black text-[10px] md:text-[11px] uppercase tracking-widest z-10">
-             <div className="p-1.5 bg-blue-50 text-blue-600 rounded-lg shadow-sm border border-blue-100"><Users size={14}/></div> Total Leads
-           </div>
-           <div className="z-10">
-             <div className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{filteredBookings?.length || 0}</div>
-             <div className="text-[10px] md:text-[11px] font-black text-emerald-600 flex items-center gap-1 mt-1 uppercase tracking-wider"><ArrowUpRight size={12}/> Live Data</div>
-           </div>
-        </div>
-        
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32 relative overflow-hidden group hover:shadow-md transition-shadow hover:border-amber-200">
-           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 group-hover:opacity-10 transition-all"><Clock size={64} className="text-amber-900"/></div>
-           <div className="flex items-center gap-2 text-gray-500 font-black text-[10px] md:text-[11px] uppercase tracking-widest z-10">
-             <div className="p-1.5 bg-amber-50 text-amber-600 rounded-lg shadow-sm border border-amber-100"><Clock size={14}/></div> Queue Pending
-           </div>
-           <div className="z-10">
-             <div className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{pendingCount}</div>
-             <div className="text-[10px] md:text-[11px] font-black text-amber-600 flex items-center gap-1 mt-1 uppercase tracking-wider"><ArrowDownRight size={12}/> Waiting</div>
-           </div>
-        </div>
-
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32 relative overflow-hidden group hover:shadow-md transition-shadow hover:border-emerald-200">
-           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 group-hover:opacity-10 transition-all"><CheckCircle size={64} className="text-emerald-900"/></div>
-           <div className="flex items-center gap-2 text-gray-500 font-black text-[10px] md:text-[11px] uppercase tracking-widest z-10">
-             <div className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg shadow-sm border border-emerald-100"><CheckCircle size={14}/></div> Completed
-           </div>
-           <div className="z-10">
-             <div className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{completedCount}</div>
-             <div className="text-[10px] md:text-[11px] font-black text-emerald-600 flex items-center gap-1 mt-1 uppercase tracking-wider"><ArrowUpRight size={12}/> Done</div>
-           </div>
-        </div>
-
-        <div className="bg-white p-4 md:p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-32 relative overflow-hidden group hover:shadow-md transition-shadow hover:border-purple-200">
-           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 group-hover:opacity-10 transition-all"><IndianRupee size={64} className="text-purple-900"/></div>
-           <div className="flex items-center gap-2 text-gray-500 font-black text-[10px] md:text-[11px] uppercase tracking-widest z-10">
-             <div className="p-1.5 bg-purple-50 text-purple-600 rounded-lg shadow-sm border border-purple-100"><IndianRupee size={14}/></div> Revenue
-           </div>
-           <div className="z-10">
-             <div className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">₹{totalPaidAmount}</div>
-             <div className="text-[10px] md:text-[11px] font-black text-purple-600 flex items-center gap-1 mt-1 uppercase tracking-wider"><ArrowUpRight size={12}/> Collected</div>
-           </div>
-        </div>
-      </div>
-
-      {/* CHARTS SECTION */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
-        {/* Area Chart - Fixed Graph Display */}
-        <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 lg:col-span-2 hover:shadow-md transition-shadow">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-black text-gray-900 tracking-tight">Leads Overview</h2>
-            <div className="flex items-center gap-4 text-[10px] md:text-xs font-black text-gray-500 uppercase tracking-wider">
-               <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm border border-white"></div> All</span>
-               <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-blue-500 shadow-sm border border-white"></div> Ribosome</span>
-               <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-violet-500 shadow-sm border border-white"></div> Unacademy</span>
+      {/* 4. Analytics Row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div>
+              <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <TrendingUp size={18} className="text-emerald-600" />
+                Applications Volume &amp; Fulfillment
+              </h2>
+              <p className="text-xs font-medium text-slate-500 mt-0.5">
+                Daily submissions vs completed forms across all centers
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-[11px] font-bold text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Total
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Completed
+              </span>
             </div>
           </div>
-          
-          <div className="w-full min-h-[300px] h-72">
-            {lineChartData.length > 0 ? (
+
+          <div className="h-64 w-full">
+            {trendChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={lineChartData} margin={{ top: 20, right: 10, left: -20, bottom: 0 }}>
+                <AreaChart data={trendChartData} margin={{ top: 10, right: 8, left: -24, bottom: 0 }}>
                   <defs>
-                    <linearGradient id="colorAll" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#34d399" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#34d399" stopOpacity={0}/>
+                    <linearGradient id="adminTotalGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
                     </linearGradient>
-                    <linearGradient id="colorRibosome" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2}/>
-                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
-                    </linearGradient>
-                    <linearGradient id="colorUnacademy" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.15}/>
-                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
+                    <linearGradient id="adminDoneGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10B981" stopOpacity={0.26} />
+                      <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b', fontWeight: 'bold' }} dy={10} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b', fontWeight: 'bold' }} />
-                  <Tooltip content={<CustomTooltip />} cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }} />
-                  <Area type="monotone" dataKey="all" stroke="#34d399" strokeWidth={4} fillOpacity={1} fill="url(#colorAll)" activeDot={{ r: 6, strokeWidth: 0, fill: '#34d399' }} />
-                  <Area type="monotone" dataKey="ribosome" stroke="#3b82f6" strokeWidth={3} fillOpacity={1} fill="url(#colorRibosome)" activeDot={{ r: 5, strokeWidth: 0, fill: '#3b82f6' }}/>
-                  <Area type="monotone" dataKey="unacademy" stroke="#8b5cf6" strokeWidth={3} fillOpacity={1} fill="url(#colorUnacademy)" activeDot={{ r: 5, strokeWidth: 0, fill: '#8b5cf6' }}/>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748B', fontWeight: 600 }} />
+                  <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748B', fontWeight: 600 }} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0F172A',
+                      border: 'none',
+                      borderRadius: '12px',
+                      color: '#FFFFFF',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Area type="monotone" dataKey="total" name="Total Bookings" stroke="#3B82F6" strokeWidth={2.5} fill="url(#adminTotalGrad)" />
+                  <Area type="monotone" dataKey="completed" name="Completed" stroke="#10B981" strokeWidth={2.5} fill="url(#adminDoneGrad)" />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-gray-400 font-bold text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                Not enough data for chart
+              <div className="h-full rounded-xl bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-xs font-bold text-slate-400">
+                Waiting for date-indexed bookings
               </div>
             )}
           </div>
         </div>
 
-        {/* Pie Chart */}
-        <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col hover:shadow-md transition-shadow">
-          <div className="flex justify-between items-center mb-2">
-            <h2 className="text-lg font-black text-gray-900 tracking-tight">Leads by Source</h2>
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <h2 className="text-base font-black text-slate-900">Source Breakdown</h2>
+            <p className="text-xs font-medium text-slate-500 mt-0.5">Distribution across channels &amp; institutes</p>
           </div>
-          
-          <div className="flex-1 flex flex-col justify-center relative min-h-[220px]">
+
+          <div className="relative h-48 my-2">
             {pieChartData.length > 0 ? (
               <>
                 <ResponsiveContainer width="100%" height="100%">
@@ -402,144 +781,294 @@ export default function DashboardTab({
                       data={pieChartData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={70}
-                      outerRadius={95}
+                      innerRadius={56}
+                      outerRadius={78}
                       paddingAngle={3}
                       dataKey="value"
                       stroke="none"
-                      animationDuration={1500}
                     >
-                      {pieChartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      {pieChartData.map((entry, idx) => (
+                        <Cell key={`cell-${idx}`} fill={entry.color} />
                       ))}
                     </Pie>
-                    <Tooltip 
-                      formatter={(value, name) => [`${value} leads`, name]}
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)', fontWeight: 'bold' }}
+                    <Tooltip
+                      formatter={(value, name) => [`${value} applications`, name]}
+                      contentStyle={{ borderRadius: '10px', border: 'none', boxShadow: '0 8px 24px rgba(0,0,0,0.12)', fontWeight: 700, fontSize: '12px' }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
-                
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-4xl font-black text-gray-900 tracking-tighter">{totalPieValue}</span>
-                  <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Total</span>
+                  <span className="text-2xl font-black text-slate-900">{totalPieValue}</span>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Forms</span>
                 </div>
               </>
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-gray-400 font-bold text-sm bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                No data available
+              <div className="h-full rounded-xl bg-slate-50 border border-dashed border-slate-200 flex items-center justify-center text-xs font-bold text-slate-400">
+                No source data yet
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 mt-4">
-            {pieChartData.map((item, index) => (
-              <div key={index} className="flex items-center justify-between text-xs font-bold">
-                <div className="flex items-center gap-2 text-gray-600">
-                  <div className="w-3 h-3 rounded-full shadow-sm border border-white" style={{ backgroundColor: item.color }}></div>
-                  {item.name}
-                </div>
-                <div className="text-gray-900 flex items-center gap-2 font-black">
-                  {item.value} <span className="text-gray-400 font-medium">({((item.value / totalPieValue) * 100).toFixed(1)}%)</span>
-                </div>
+          <div className="space-y-2">
+            {pieChartData.slice(0, 4).map((item) => (
+              <div key={item.name} className="flex items-center justify-between text-xs font-bold">
+                <span className="flex items-center gap-2 text-slate-600 truncate">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: item.color }} />
+                  <span className="truncate">{item.name}</span>
+                </span>
+                <span className="text-slate-900 font-black">
+                  {item.value}{' '}
+                  <span className="text-slate-400 font-medium">
+                    ({totalPieValue ? Math.round((item.value / totalPieValue) * 100) : 0}%)
+                  </span>
+                </span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* BOTTOM LAYOUT: Main Table & Activity Feed */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-        
-        {/* Main Records Table */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden lg:col-span-2 flex flex-col relative">
-          <div className="p-5 md:p-6 flex justify-between items-center border-b border-gray-100 bg-gray-50/50">
-            <div>
-              <h2 className="text-lg font-black text-gray-900 tracking-tight">Recent Applications</h2>
-              <p className="text-[11px] font-bold text-gray-500 mt-1 uppercase tracking-widest">Showing top 7 latest entries</p>
+      {/* 5. Operational Split: Filterable Ledger + Live Activity & Experts On Duty */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* Left: Recent Applications Ledger */}
+        <div className="xl:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col">
+          {/* Filters Toolbar */}
+          <div className="p-5 border-b border-slate-200/80 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <Filter size={16} className="text-blue-600" /> Applications Control Table
+                </h2>
+                <p className="text-xs font-medium text-slate-500 mt-0.5">
+                  Showing {Math.min(10, displayBookings.length)} of {displayBookings.length} filtered applications
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {(searchQuery || dateFilter || activeFilter !== 'All' || agentFilter !== 'All' || statusQuickFilter !== 'All') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearFilters();
+                      setStatusQuickFilter('All');
+                    }}
+                    className="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 border border-rose-100 hover:bg-rose-100 flex items-center gap-1"
+                  >
+                    <X size={12} /> Reset Filters
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScrollLimit(25);
+                    setIsViewAllOpen(true);
+                  }}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white inline-flex items-center gap-1.5"
+                >
+                  <Maximize2 size={13} /> Full Ledger
+                </button>
+              </div>
             </div>
-            <button onClick={openViewAll} className="text-xs font-black tracking-wide text-blue-600 bg-blue-50 border border-blue-200 px-4 py-2 rounded-xl hover:bg-blue-600 hover:text-white transition-all flex items-center gap-2 shadow-sm active:scale-95">
-              <Maximize2 size={14} /> VIEW ALL
-            </button>
+
+            <div className="flex flex-col lg:flex-row gap-3 lg:items-center justify-between">
+              <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                {['All', 'Slot Bookings', 'Ribosome', 'Unacademy', 'Others'].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveFilter(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      activeFilter === cat
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {['All', 'Pending', 'Completed'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusQuickFilter(st)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                      statusQuickFilter === st
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="relative">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search name, phone, token, exam..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-blue-500"
+                />
+              </div>
+
+              <div className="relative">
+                <Calendar size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type={dateFilter ? 'date' : 'text'}
+                  placeholder="Filter by date..."
+                  onFocus={(e) => { e.target.type = 'date'; }}
+                  onBlur={(e) => { if (!e.target.value) e.target.type = 'text'; }}
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-blue-500 cursor-pointer"
+                />
+              </div>
+
+              <div className="relative">
+                <UserCircle size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <select
+                  value={agentFilter}
+                  onChange={(e) => setAgentFilter(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-blue-500 cursor-pointer appearance-none"
+                >
+                  <option value="All">All Experts</option>
+                  {allAgentsList.map((name, i) => (
+                    <option key={i} value={name}>{name}</option>
+                  ))}
+                  <option value="Unassigned">Unassigned</option>
+                </select>
+              </div>
+            </div>
           </div>
-          
-          <div className="overflow-x-auto w-full flex-1">
-            <table className="w-full text-left border-collapse min-w-[700px]">
+
+          <div className="overflow-x-auto flex-1">
+            <table className="w-full text-left border-collapse min-w-[740px]">
               <thead>
-                <tr className="text-gray-400 text-[10px] uppercase tracking-widest border-b border-gray-100 bg-white">
-                  <th className="p-4 font-black whitespace-nowrap">Student Info</th>
-                  <th className="p-4 font-black whitespace-nowrap">Exam details</th>
-                  <th className="p-4 font-black whitespace-nowrap">Appointment</th>
-                  <th className="p-4 font-black whitespace-nowrap w-32">Status Tracker</th>
-                  <th className="p-4 font-black whitespace-nowrap text-right">Actions</th>
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  <th className="py-3 px-4">Candidate</th>
+                  <th className="py-3 px-3.5">Exam &amp; Source</th>
+                  <th className="py-3 px-3.5">Schedule</th>
+                  <th className="py-3 px-3.5">Stage &amp; Fee</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-50">
+              <tbody>
                 {loading ? (
-                  <tr><td colSpan="5" className="p-12 text-center text-gray-500 font-bold text-lg"><Loader2 className="animate-spin inline mr-2"/> Fetching secure records...</td></tr>
-                ) : filteredBookings.length === 0 ? (
-                  <tr><td colSpan="5" className="p-12 text-center text-gray-500 font-bold text-lg">No records found.</td></tr>
+                  <tr>
+                    <td colSpan="5" className="p-10 text-center text-slate-500 font-bold text-sm">
+                      <Loader2 className="animate-spin inline mr-2" size={16} /> Syncing live applications...
+                    </td>
+                  </tr>
+                ) : displayBookings.length === 0 ? (
+                  <tr>
+                    <td colSpan="5" className="p-10 text-center text-slate-500 font-bold text-sm">
+                      No matching records found.
+                    </td>
+                  </tr>
                 ) : (
-                  filteredBookings.slice(0, 7).map(renderTableRow)
+                  displayBookings.slice(0, 10).map(renderTableRow)
                 )}
               </tbody>
             </table>
           </div>
         </div>
 
-        {/* Today's Activity Feed */}
-        <div className="flex flex-col gap-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 md:p-6 flex-1 hover:shadow-md transition-shadow">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-lg font-black text-gray-900 tracking-tight">System Activity</h2>
-              <button className="text-[10px] font-black uppercase tracking-widest text-gray-400 hover:text-blue-600 transition-colors">See Logs</button>
+        {/* Right: Real-Time Activity Stream + Experts On Duty */}
+        <div className="xl:col-span-4 space-y-5">
+          {/* Live Activity Feed */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900">Real-Time Activity</h3>
+              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                Live Feed
+              </span>
             </div>
-            
-            <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
-              <div className="relative flex items-center justify-between group">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 z-10 shrink-0 shadow-sm group-hover:scale-110 transition-transform"><UserCircle size={18}/></div>
-                  <div>
-                    <p className="text-sm font-black text-gray-900">New lead captured</p>
-                    <p className="text-[11px] text-gray-500 font-bold mt-0.5">From Edufills Platform</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black text-gray-400 whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md border border-gray-100">JUST NOW</span>
-              </div>
-              
-              <div className="relative flex items-center justify-between group">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 z-10 shrink-0 shadow-sm group-hover:scale-110 transition-transform"><CheckCircle size={18}/></div>
-                  <div>
-                    <p className="text-sm font-black text-gray-900">Form submitted</p>
-                    <p className="text-[11px] text-gray-500 font-bold mt-0.5">Application Complete</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black text-gray-400 whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md border border-gray-100">10m AGO</span>
-              </div>
 
-              <div className="relative flex items-center justify-between group">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 z-10 shrink-0 shadow-sm group-hover:scale-110 transition-transform"><IndianRupee size={18}/></div>
-                  <div>
-                    <p className="text-sm font-black text-gray-900">Payment received</p>
-                    <p className="text-[11px] text-gray-500 font-bold mt-0.5">Gateway Auto-Sync</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black text-gray-400 whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md border border-gray-100">1h AGO</span>
+            {liveActivityFeed.length === 0 ? (
+              <p className="text-xs text-slate-400 font-semibold py-6 text-center">No recent events recorded yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {liveActivityFeed.map((ev) => {
+                  const Icon = ev.icon;
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={ev.onClick}
+                      className="w-full text-left flex items-start gap-3 p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-all"
+                    >
+                      <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${ev.tone}`}>
+                        <Icon size={14} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-slate-900 truncate">{ev.title}</p>
+                        <p className="text-[11px] font-medium text-slate-500 truncate mt-0.5">{ev.subtitle}</p>
+                      </div>
+                      <span className="text-[10px] font-bold text-slate-400 shrink-0 mt-0.5">{ev.timeLabel}</span>
+                    </button>
+                  );
+                })}
               </div>
+            )}
+          </div>
 
-              <div className="relative flex items-center justify-between group">
-                <div className="flex items-center gap-4">
-                  <div className="w-10 h-10 rounded-2xl bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600 z-10 shrink-0 shadow-sm group-hover:scale-110 transition-transform"><FileText size={18}/></div>
-                  <div>
-                    <p className="text-sm font-black text-gray-900">Docs uploaded</p>
-                    <p className="text-[11px] text-gray-500 font-bold mt-0.5">Student Dashboard</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-black text-gray-400 whitespace-nowrap bg-gray-50 px-2 py-1 rounded-md border border-gray-100">2h AGO</span>
-              </div>
+          {/* Experts On Duty */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                <Shield size={16} className="text-indigo-600" /> Experts Capacity
+              </h3>
+              <button
+                type="button"
+                onClick={() => setActiveTab?.('agentTracker')}
+                className="text-xs font-bold text-blue-600 hover:underline"
+              >
+                Tracker →
+              </button>
             </div>
+
+            {activeAgents.length === 0 ? (
+              <p className="text-xs text-slate-400 font-semibold py-4 text-center">No active agents configured.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {activeAgents.slice(0, 5).map((emp) => {
+                  const isOnline = Boolean(emp.isLiveOnline && emp.liveStatus === 'online');
+                  const isBusy = Boolean(emp.isBusy || emp.busy);
+                  return (
+                    <div
+                      key={emp.id}
+                      className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/70"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{emp.name}</p>
+                        <p className="text-[11px] font-medium text-slate-500 truncate">
+                          {emp.institute || 'Online Expert'}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full border shrink-0 ${
+                          emp.onBreak
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : isBusy
+                              ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                              : isOnline
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-slate-100 text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        {emp.onBreak ? 'On Break' : isBusy ? 'In Form' : isOnline ? 'Live Free' : 'Offline'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>

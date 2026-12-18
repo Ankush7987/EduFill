@@ -55,6 +55,12 @@ import 'react-image-crop/dist/ReactCrop.css';
 import SEO from '../components/SEO';
 import { liveApiFetch } from '../services/liveApi';
 import { toLiveRequestId } from '../utils/liveRequestUtils';
+import AgentShell from '../components/agent/AgentShell';
+import AgentOverviewTab from '../components/agent/AgentOverviewTab';
+import LiveDeskTab from '../components/agent/LiveDeskTab';
+import SlotPoolTab from '../components/agent/SlotPoolTab';
+import QueueWorkspaceTab from '../components/agent/QueueWorkspaceTab';
+import StudentWorkbenchDrawer from '../components/agent/StudentWorkbenchDrawer';
 
 // ==========================================
 // 🔧 CONSTANTS & HELPERS
@@ -565,629 +571,6 @@ const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, logging
   </div>
 );
 
-const AgentHeader = ({
-  agentData,
-  toggleBreakStatus,
-  setIsWalkInModalOpen,
-  handleLogout,
-  isLiveOnline,
-  setIsLiveOnline,
-  isOnlineAgent,
-}) => (
-  <header className="bg-white/85 backdrop-blur-xl border-b border-emerald-100 sticky top-0 z-30 shadow-sm">
-    <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-3 lg:py-4 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-      <div className="flex items-center gap-3 w-full lg:w-auto">
-        <div className="w-12 h-12 rounded-2xl bg-white border border-emerald-100 shadow-md flex items-center justify-center overflow-hidden shrink-0">
-          <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-8 w-auto object-contain" />
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <h1 className="text-lg sm:text-xl font-black text-slate-950 tracking-tight leading-none">
-              Edu<span className="text-emerald-600">Fill</span> Agent Panel
-            </h1>
-            <span className="text-[10px] font-black uppercase tracking-[0.22em] text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-full">
-              {isOnlineAgent ? 'Online Agent' : 'Camp Agent'}
-            </span>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] sm:text-xs font-bold text-slate-500">
-            <span className="flex items-center gap-1">
-              <UserCheck size={12} /> {agentData?.name || 'Agent'}
-            </span>
-            {isOnlineAgent ? (
-              <span className="flex items-center gap-1 text-blue-600">
-                <Globe size={12} /> Online Expert Terminal
-              </span>
-            ) : (
-              <span className="flex items-center gap-1">
-                <MapPin size={12} /> Camp: {agentData?.institute || 'N/A'}
-              </span>
-            )}
-            {isLiveOnline && isOnlineAgent && (
-              <span className="flex items-center gap-1 text-emerald-600">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                </span>{' '}
-                Live Now
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="w-full lg:w-auto flex flex-wrap items-center gap-2 sm:gap-3 justify-end">
-        {isOnlineAgent && (
-          <button
-            onClick={() => setIsLiveOnline(!isLiveOnline)}
-            className={`flex-1 sm:flex-none flex justify-center items-center gap-1.5 px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all ${
-              isLiveOnline
-                ? 'bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 shadow-sm'
-                : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-md active:scale-95'
-            }`}
-          >
-            {isLiveOnline ? (
-              <>
-                <Radio size={14} className="animate-pulse" /> <span>Go Offline</span>
-              </>
-            ) : (
-              <>
-                <Zap size={14} /> <span>Go Live</span>
-              </>
-            )}
-          </button>
-        )}
-        {!isOnlineAgent && (
-          <button
-            onClick={toggleBreakStatus}
-            className={`flex-1 sm:flex-none flex justify-center items-center gap-1.5 px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all border ${
-              !agentData?.onBreak
-                ? 'bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-100 shadow-sm'
-                : 'bg-emerald-500 text-white border-emerald-600 hover:bg-emerald-600 shadow-md'
-            }`}
-          >
-            {!agentData?.onBreak ? <Coffee size={14} /> : <CheckCircle size={14} />}
-            <span>{!agentData?.onBreak ? 'Take Break' : 'Resume'}</span>
-          </button>
-        )}
-        {!isOnlineAgent && (
-          <button
-            onClick={() => setIsWalkInModalOpen(true)}
-            className="flex-1 sm:flex-none flex justify-center items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white px-3 py-2.5 sm:px-4 rounded-xl text-xs sm:text-sm font-black transition-all shadow-md active:scale-95"
-          >
-            <PlusCircle size={14} /> <span>Walk-in</span>
-          </button>
-        )}
-        <div className="w-px h-8 bg-gray-200 mx-1 hidden sm:block"></div>
-        <button
-          onClick={handleLogout}
-          className="text-gray-400 hover:text-red-500 p-2.5 rounded-xl hover:bg-red-50 transition-colors shrink-0 border border-transparent hover:border-red-100"
-          title="Logout"
-        >
-          <LogOut size={18} />
-        </button>
-      </div>
-    </div>
-  </header>
-);
-
-const AgentStats = ({ totalCount, pendingCount, completedCount, totalCollection, scopeLabel }) => (
-  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-    <div className="bg-white p-4 sm:p-5 rounded-[1.35rem] shadow-sm border border-emerald-100/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-        <Users size={20} className="sm:w-6 sm:h-6" />
-      </div>
-      <div className="min-w-0">
-        <p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5 truncate">
-          Queue ({scopeLabel})
-        </p>
-        <p className="text-xl sm:text-2xl font-black text-slate-900">{totalCount || 0}</p>
-      </div>
-    </div>
-    <div className="bg-white p-4 sm:p-5 rounded-[1.35rem] shadow-sm border border-amber-100/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-amber-50 text-amber-500 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-        <Clock size={20} className="sm:w-6 sm:h-6" />
-      </div>
-      <div>
-        <p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Pending</p>
-        <p className="text-xl sm:text-2xl font-black text-slate-900">{pendingCount || 0}</p>
-      </div>
-    </div>
-    <div className="bg-white p-4 sm:p-5 rounded-[1.35rem] shadow-sm border border-blue-100/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-        <CheckCircle size={20} className="sm:w-6 sm:h-6" />
-      </div>
-      <div>
-        <p className="text-[9px] sm:text-[10px] text-slate-400 font-black uppercase tracking-widest mb-0.5">Completed</p>
-        <p className="text-xl sm:text-2xl font-black text-slate-900">{completedCount || 0}</p>
-      </div>
-    </div>
-    <div className="bg-gradient-to-br from-[#081527] to-[#0f2b4f] p-4 sm:p-5 rounded-[1.35rem] shadow-md border border-slate-700/70 flex items-center gap-3 sm:gap-4 relative overflow-hidden group">
-      <div className="absolute right-[-20px] top-[-20px] w-24 h-24 bg-white/10 rounded-full blur-xl"></div>
-      <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/10 text-white rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform border border-white/20">
-        <IndianRupee size={20} className="sm:w-6 sm:h-6" />
-      </div>
-      <div className="relative z-10">
-        <p className="text-[9px] sm:text-[10px] text-slate-300 font-black uppercase tracking-widest mb-0.5">Collection</p>
-        <p className="text-xl sm:text-2xl font-black text-white">₹{totalCollection || 0}</p>
-      </div>
-    </div>
-  </div>
-);
-
-const QueueTable = ({
-  loading,
-  allCount,
-  filteredCount,
-  groupedStudents,
-  dateCounts,
-  todayStr,
-  yesterdayStr,
-  searchTerm,
-  setSearchTerm,
-  dateFilter,
-  setDateFilter,
-  customDate,
-  setCustomDate,
-  statusFilter,
-  setStatusFilter,
-  openPaymentModal,
-  setSelectedStudent,
-  setDocsModalOpen,
-  setUploadTarget,
-  setIsUploadModalOpen,
-  sendTokenOnWhatsApp,
-  sendReminder,
-  markAsArrived,
-  markAsAbsent,
-  markAsCompleted,
-  editApplicationNumber,
-  isOnlineAgent,
-}) => {
-  const isFiltering = Boolean(searchTerm.trim()) || dateFilter !== 'all' || statusFilter !== 'all';
-
-  const clearFilters = () => {
-    setSearchTerm('');
-    setDateFilter('all');
-    setCustomDate('');
-    setStatusFilter('all');
-  };
-
-  const chipClass = (active) =>
-    `px-3.5 py-2 rounded-xl text-xs font-black border transition-all flex items-center gap-1.5 ${
-      active
-        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md'
-        : 'bg-white text-slate-600 border-gray-200 hover:border-emerald-300 hover:text-emerald-700'
-    }`;
-
-  return (
-    <div className="bg-white rounded-[2rem] shadow-sm border border-emerald-100 overflow-hidden flex flex-col">
-      <div className="p-5 sm:p-6 border-b border-emerald-100 flex justify-between items-center bg-gradient-to-r from-emerald-50 to-white shrink-0 gap-3">
-        <div>
-          <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-            <LayoutDashboard size={20} className="text-emerald-600" /> Agent Queue Hub
-          </h2>
-          <p className="text-xs font-bold text-slate-500 mt-1">
-            Search students, send digital tokens on WhatsApp, manage documents & view forms date-wise.
-          </p>
-        </div>
-        <div className="text-xs font-bold text-slate-500 bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm shrink-0">
-          {isFiltering ? `${filteredCount} / ${allCount}` : allCount} Records
-        </div>
-      </div>
-
-      {/* 🔍 SEARCH + DATE-WISE + STATUS FILTERS */}
-      <div className="px-4 sm:px-6 pt-4 sm:pt-5 bg-slate-50/60 space-y-3">
-        <div className="relative">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by name, mobile, digital token, exam, application no..."
-            className="w-full bg-white border border-gray-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 rounded-xl py-3 pl-11 pr-10 outline-none text-sm font-bold text-slate-800 placeholder:text-slate-400 placeholder:font-semibold transition-all"
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              onClick={() => setSearchTerm('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-gray-100 transition-colors"
-              title="Clear search"
-            >
-              <X size={16} />
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setDateFilter('today');
-                setCustomDate('');
-              }}
-              className={chipClass(dateFilter === 'today')}
-            >
-              Today{' '}
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${dateFilter === 'today' ? 'bg-white/20' : 'bg-gray-100'}`}>
-                {dateCounts.today}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDateFilter('yesterday');
-                setCustomDate('');
-              }}
-              className={chipClass(dateFilter === 'yesterday')}
-            >
-              Yesterday{' '}
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${dateFilter === 'yesterday' ? 'bg-white/20' : 'bg-gray-100'}`}>
-                {dateCounts.yesterday}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setDateFilter('all');
-                setCustomDate('');
-              }}
-              className={chipClass(dateFilter === 'all')}
-            >
-              All Dates{' '}
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-md ${dateFilter === 'all' ? 'bg-white/20' : 'bg-gray-100'}`}>
-                {dateCounts.all}
-              </span>
-            </button>
-
-            <label className={`${chipClass(dateFilter === 'custom')} cursor-pointer relative`}>
-              <CalendarDays size={14} />
-              {dateFilter === 'custom' && customDate ? formatDateLabel(customDate) : 'Pick Date'}
-              <input
-                type="date"
-                value={customDate}
-                onChange={(e) => {
-                  setCustomDate(e.target.value);
-                  setDateFilter(e.target.value ? 'custom' : 'all');
-                }}
-                className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-              />
-            </label>
-
-            {isFiltering && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="px-3 py-2 rounded-xl text-xs font-black text-red-600 bg-red-50 border border-red-100 hover:bg-red-100 transition-colors flex items-center gap-1"
-              >
-                <X size={12} /> Clear
-              </button>
-            )}
-          </div>
-
-          {/* Quick Status Filter */}
-          <div className="flex items-center gap-1.5">
-            {[
-              { id: 'all', label: 'All' },
-              { id: 'pending', label: 'Pending' },
-              { id: 'completed', label: 'Completed' },
-            ].map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setStatusFilter(st.id)}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-black border transition-all ${
-                  statusFilter === st.id
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-white text-slate-500 border-gray-200 hover:border-slate-300'
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* 📋 QUEUE BODY (Grouped Date-Wise: Today -> Yesterday -> Date-Wise) */}
-      <div className="p-4 sm:p-6 bg-slate-50/60 flex-1">
-        {loading ? (
-          <div className="py-12 text-center text-gray-400 bg-white rounded-xl border border-gray-100">
-            <Loader2 className="animate-spin inline mr-2" /> Syncing Queue Data...
-          </div>
-        ) : allCount === 0 ? (
-          <div className="py-16 text-center bg-white rounded-xl border border-gray-100 shadow-sm">
-            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Users size={24} className="text-gray-300" />
-            </div>
-            <p className="text-gray-500 font-bold">Queue is empty</p>
-            <p className="text-xs text-gray-400 mt-1">
-              {isOnlineAgent ? 'Toggle Go Live to accept requests.' : 'Waiting for walk-ins or assigned slots.'}
-            </p>
-          </div>
-        ) : groupedStudents.length === 0 ? (
-          <div className="py-14 text-center bg-white rounded-xl border border-gray-100 shadow-sm">
-            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
-              <Search size={24} className="text-gray-300" />
-            </div>
-            <p className="text-gray-500 font-bold">No students found</p>
-            <p className="text-xs text-gray-400 mt-1">Try a different search keyword, status, or date.</p>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="mt-4 px-4 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-black hover:bg-emerald-100 transition-colors"
-            >
-              Clear Filters
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-6">
-            {groupedStudents.map(([dateKey, studentsInGroup]) => {
-              const meta = getDateGroupMeta(dateKey, todayStr, yesterdayStr);
-              return (
-                <div key={dateKey} className="space-y-3">
-                  {/* Date Section Header */}
-                  <div className="flex items-center justify-between px-1">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider ${
-                          meta.tone === 'today'
-                            ? 'bg-emerald-600 text-white shadow-sm'
-                            : meta.tone === 'yesterday'
-                              ? 'bg-amber-500 text-white shadow-sm'
-                              : meta.tone === 'upcoming'
-                                ? 'bg-indigo-600 text-white shadow-sm'
-                                : 'bg-slate-800 text-white'
-                        }`}
-                      >
-                        {meta.badge}
-                      </span>
-                      <span className="text-xs sm:text-sm font-black text-slate-700">{meta.label}</span>
-                    </div>
-                    <span className="text-[11px] font-bold text-slate-500 bg-white border border-slate-200 px-2.5 py-0.5 rounded-full">
-                      {studentsInGroup.length} {studentsInGroup.length === 1 ? 'Form' : 'Forms'}
-                    </span>
-                  </div>
-
-                  {/* Student Cards */}
-                  <div className="space-y-3.5">
-                    {studentsInGroup.map((student) => {
-                      const token = getStudentToken(student);
-                      const dateStr = getStudentDateStr(student);
-                      const hasDocs = hasAnyDocuments(student?.documents, student?.vaultDocuments);
-                      const isInactive = student?.status === 'Absent' || student?.status === 'Cancelled';
-
-                      return (
-                        <div
-                          key={`${student?.collectionName || 'q'}_${student?.id}`}
-                          className={`bg-white border rounded-[1.25rem] p-4 sm:p-5 shadow-sm hover:shadow-md transition-all flex flex-col lg:flex-row gap-4 lg:items-center ${
-                            isInactive
-                              ? 'border-red-100 opacity-60 grayscale-[50%]'
-                              : student?.status === 'Completed'
-                                ? 'border-emerald-200 bg-emerald-50/15'
-                                : 'border-gray-200 hover:border-emerald-300'
-                          }`}
-                        >
-                          {/* 1. Student Details + Digital Token */}
-                          <div className="flex items-start gap-3.5 lg:w-[29%]">
-                            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-black text-lg shrink-0">
-                              {(student?.fullName || 'S').charAt(0).toUpperCase()}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="font-black text-gray-900 text-base leading-tight truncate">
-                                {student?.fullName || 'Unknown'}
-                              </p>
-                              <button
-                                type="button"
-                                onClick={() => student?.mobile && window.open(`tel:${student.mobile}`)}
-                                className="text-xs text-gray-500 font-bold flex items-center gap-1.5 mt-1 hover:text-emerald-600 transition-colors"
-                              >
-                                <Phone size={12} /> {student?.mobile || 'N/A'}
-                              </button>
-
-                              <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                                {token && (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-[10px] font-black tracking-wide text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200"
-                                    title="Digital Token"
-                                  >
-                                    <Ticket size={11} className="text-emerald-600" /> {token}
-                                  </span>
-                                )}
-                                <span className="text-[9px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-black uppercase tracking-widest">
-                                  {student?.category || 'GEN'}
-                                </span>
-                                {student?.applicationNumber && student.applicationNumber !== 'N/A' && (
-                                  <span className="text-[9px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-2 py-0.5 rounded font-black uppercase tracking-wider inline-flex items-center gap-1 max-w-[165px]">
-                                    <span className="truncate">ID: {student.applicationNumber}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => editApplicationNumber(student)}
-                                      className="text-indigo-400 hover:text-indigo-800 transition-colors shrink-0"
-                                      title="Edit Application Number"
-                                    >
-                                      <Edit size={10} />
-                                    </button>
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* 2. Exam + Slot + Date */}
-                          <div className="lg:w-[22%] flex flex-col justify-center border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5">
-                            <p className="font-black text-gray-800 text-sm truncate" title={student?.exam}>
-                              {student?.exam || 'N/A'}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                              <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-100">
-                                <Clock size={11} /> {student?.slotTime || 'N/A'}
-                              </span>
-                              {dateStr && (
-                                <span className="flex items-center gap-1 text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-1 rounded">
-                                  <CalendarDays size={11} /> {formatDateLabel(dateStr)}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* 3. Status + Payment */}
-                          <div className="lg:w-[21%] flex gap-2 border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5 items-center">
-                            <span
-                              className={`flex-1 text-center px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border ${
-                                student?.status === 'Completed'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                  : student?.status === 'Arrived'
-                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                    : isInactive
-                                      ? 'bg-red-50 text-red-700 border-red-200'
-                                      : 'bg-gray-50 text-gray-600 border-gray-200'
-                              }`}
-                            >
-                              {student?.status || 'Pending'}
-                            </span>
-
-                            {student?.paymentStatus === 'Paid' ? (
-                              <button
-                                type="button"
-                                onClick={() => openPaymentModal(student)}
-                                title={
-                                  student?.formFeePaise || student?.fillupChargePaise
-                                    ? `Form ₹${Math.round((student.formFeePaise || 0) / 100)} + Fillup ₹${Math.round((student.fillupChargePaise || 0) / 100)}`
-                                    : 'Payment verified'
-                                }
-                                className="flex-1 flex justify-center items-center gap-1 px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
-                              >
-                                <CheckCircle size={12} /> Paid
-                                {student?.paymentAmount ? ` ₹${student.paymentAmount}` : ''}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => openPaymentModal(student)}
-                                className="flex-1 flex justify-center items-center gap-1 px-2 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-50 text-red-700 border border-red-200 hover:bg-red-100 transition-colors animate-pulse"
-                              >
-                                <AlertCircle size={12} /> {student?.paymentAmount ? `Due ₹${student.paymentAmount}` : 'Due'}
-                              </button>
-                            )}
-                          </div>
-
-                          {/* 4. Actions (Docs + Mark Done + Send Token WA + Status Actions) */}
-                          <div className="lg:w-[28%] flex flex-col justify-center gap-2 border-t lg:border-t-0 lg:border-l border-gray-100 pt-3 lg:pt-0 lg:pl-5">
-                            <div className="flex gap-2 w-full">
-                              {hasDocs ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedStudent({
-                                      ...student,
-                                      documents: normalizeDocuments(student?.documents, student?.vaultDocuments),
-                                    });
-                                    setDocsModalOpen(true);
-                                  }}
-                                  className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-100 rounded-xl text-xs font-black transition-colors shadow-sm"
-                                >
-                                  <FileText size={14} /> Docs
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setUploadTarget(student);
-                                    setIsUploadModalOpen(true);
-                                  }}
-                                  className="flex-1 flex justify-center items-center gap-1.5 px-3 py-2 bg-white text-gray-700 hover:bg-gray-50 border border-gray-200 rounded-xl text-xs font-black transition-colors shadow-sm"
-                                >
-                                  <Upload size={14} /> Upload
-                                </button>
-                              )}
-
-                              {ACTIVE_STATUSES.includes(student?.status) && (
-                                <button
-                                  type="button"
-                                  onClick={() => markAsCompleted(student)}
-                                  className="flex-1 flex justify-center items-center gap-1 px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-black shadow-md transition-all active:scale-95"
-                                >
-                                  <Check size={14} /> Mark Done
-                                </button>
-                              )}
-                            </div>
-
-                            {!isInactive && (
-                              <div className="flex gap-1.5 w-full flex-wrap items-center justify-end lg:justify-start">
-                                {/* 1-Click WhatsApp Token Button + Sent Status */}
-                                <button
-                                  type="button"
-                                  onClick={() => sendTokenOnWhatsApp(student)}
-                                  className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase transition-colors border ${
-                                    student?.tokenWhatsappSent
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                                      : 'bg-green-600 text-white border-green-600 hover:bg-green-700 shadow-sm'
-                                  }`}
-                                  title="Send Digital Token & Slot Timing on WhatsApp"
-                                >
-                                  {student?.tokenWhatsappSent ? <CheckCircle size={12} /> : <Send size={11} />}
-                                  {student?.tokenWhatsappSent ? 'Token Sent ✓' : 'Send Token (WA)'}
-                                </button>
-
-                                {student?.status === 'Pending' && (
-                                  <>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        sendReminder(
-                                          student?.mobile,
-                                          student?.fullName,
-                                          student?.reportingTime || student?.slotTime
-                                        )
-                                      }
-                                      className="flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 text-gray-600 hover:bg-gray-200 rounded-lg text-[10px] font-black uppercase transition-colors"
-                                      title="Send WhatsApp Reminder"
-                                    >
-                                      <Bell size={12} /> Remind
-                                    </button>
-                                    {!isOnlineAgent && (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() => markAsArrived(student?.id, student?.collectionName)}
-                                          className="flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-100 rounded-lg text-[10px] font-black uppercase transition-colors"
-                                        >
-                                          Arrive
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => markAsAbsent(student?.id, student?.collectionName)}
-                                          className="flex items-center gap-1 px-2.5 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 border border-red-100 rounded-lg text-[10px] font-black uppercase transition-colors"
-                                        >
-                                          Skip
-                                        </button>
-                                      </>
-                                    )}
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-};
-
 // -------------------------------------------------------------
 // 🚀 MAIN AGENT PANEL CONTROLLER
 // -------------------------------------------------------------
@@ -1211,6 +594,8 @@ export default function AgentPanel() {
   const [dateFilter, setDateFilter] = useState('all'); // all | today | yesterday | custom
   const [customDate, setCustomDate] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all | pending | completed
+  const [activeTab, setActiveTab] = useState('overview');
+  const [workbenchOpen, setWorkbenchOpen] = useState(false);
   const [actionNotice, setActionNotice] = useState('');
 
   const [isLiveOnline, setIsLiveOnline] = useState(false);
@@ -2536,6 +1921,9 @@ export default function AgentPanel() {
       });
       setSlotRequests((prev) => prev.filter((item) => item.id !== slot.id));
       upsertAssignedStudent(acceptedDoc);
+      setSelectedStudent(acceptedDoc);
+      setWorkbenchOpen(true);
+      setActiveTab('active');
       setActionNotice(`Slot Accepted: ${acceptedDoc.fullName} (${acceptedDoc.tokenNumber || slot.bookingId})`);
       setTimeout(() => setActionNotice(''), 4000);
 
@@ -2702,6 +2090,9 @@ export default function AgentPanel() {
         timestamp: new Date().toISOString(),
       };
       upsertAssignedStudent(acceptedLocalStudent);
+      setSelectedStudent(acceptedLocalStudent);
+      setWorkbenchOpen(true);
+      setActiveTab('active');
       isAgentBusyRef.current = true;
       liveOfferIdsRef.current = '';
       removeLiveRequestLocally(request.id);
@@ -3240,12 +2631,46 @@ export default function AgentPanel() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] flex flex-col relative font-sans selection:bg-emerald-500/25">
-      <SEO title="Agent Terminal | Edufills" url="/agent" noindex={true} />
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.06),transparent_20%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.06),transparent_22%)]"></div>
+  const openStudentWorkbench = (student) => {
+    if (!student) return;
+    setSelectedStudent({
+      ...student,
+      documents: normalizeDocuments(student?.documents, student?.vaultDocuments),
+    });
+    setWorkbenchOpen(true);
+  };
 
-      {/* --- MODALS --- */}
+  const handleUnlockTerminal = async () => {
+    isAgentBusyRef.current = false;
+    setAgentData((prev) =>
+      prev ? { ...prev, busy: false, isBusy: false, currentLiveRequestId: null, currentStudentId: null } : prev
+    );
+    if (agentData?.id) {
+      await Promise.allSettled([
+        updateDoc(doc(db, 'Employees', agentData.id), {
+          busy: false,
+          isBusy: false,
+          currentLiveRequestId: null,
+          currentStudentId: null,
+        }),
+        liveApiFetch(`/api/live/agent/${agentData.id}/unblock`, {
+          method: 'POST',
+          body: JSON.stringify({ keepOnline: true }),
+        }),
+      ]);
+    }
+    setActionNotice('Terminal unlocked & synced for live requests!');
+    setTimeout(() => setActionNotice(''), 3500);
+  };
+
+  const activeQueueCount = visibleAssignedStudents.filter((s) => ACTIVE_STATUSES.includes(s?.status)).length;
+  const completedCount = visibleAssignedStudents.filter((s) => s?.status === 'Completed').length;
+
+  return (
+    <>
+      <SEO title="Agent Terminal | Edufills" url="/agent" noindex={true} />
+
+      {/* --- MODALS & DRAWERS --- */}
       <PaymentModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
@@ -3270,10 +2695,10 @@ export default function AgentPanel() {
       />
 
       {isUploadModalOpen && uploadTarget && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
           <div className="bg-white rounded-3xl p-6 w-full max-w-2xl relative shadow-2xl animate-in zoom-in-95">
             <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-100">
-              <h3 className="font-black text-xl text-gray-900">Upload Documents</h3>
+              <h3 className="font-black text-xl text-gray-900">Upload Candidate Documents</h3>
               <button
                 onClick={() => setIsUploadModalOpen(false)}
                 className="bg-gray-100 p-2 rounded-full hover:bg-gray-200 transition-colors"
@@ -3287,7 +2712,8 @@ export default function AgentPanel() {
               studentName={uploadTarget?.fullName}
               category={uploadTarget?.category}
               onComplete={() => {
-                alert('All Documents Uploaded Securely!');
+                setActionNotice('Documents uploaded cleanly to candidate profile.');
+                setTimeout(() => setActionNotice(''), 3500);
                 setIsUploadModalOpen(false);
                 setUploadTarget(null);
               }}
@@ -3297,11 +2723,11 @@ export default function AgentPanel() {
       )}
 
       {replaceCropModalOpen && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-gray-900/95 backdrop-blur-md">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
           <div className="bg-white rounded-[2rem] w-full max-w-2xl flex flex-col overflow-hidden max-h-[90vh] shadow-2xl animate-in zoom-in-95">
             <div className="p-5 border-b border-gray-100 flex justify-between bg-white items-center">
               <h3 className="font-black text-lg flex items-center gap-2 text-gray-900">
-                <CropIcon size={20} className="text-indigo-600" /> Precision Crop Tool
+                <CropIcon size={20} className="text-indigo-600" /> Precision Document Crop
               </h3>
               <button
                 onClick={() => setReplaceCropModalOpen(false)}
@@ -3346,493 +2772,123 @@ export default function AgentPanel() {
                 disabled={!!replacingDoc}
                 className="flex-[2] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-70 text-white font-black py-3.5 rounded-xl shadow-lg transition-transform active:scale-95 flex justify-center items-center gap-2"
               >
-                {replacingDoc ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Process & Replace
+                {replacingDoc ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Process &amp; Replace
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {docsModalOpen &&
-        selectedStudent &&
-        hasAnyDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments) && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/80 backdrop-blur-sm">
-            <div className="bg-white rounded-[2rem] p-6 w-full max-w-xl shadow-2xl animate-in zoom-in-95">
-              <div className="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
-                <div>
-                  <h3 className="text-xl font-black text-gray-900 flex items-center gap-2">
-                    <FileText size={24} className="text-indigo-600" /> Digital Locker
-                  </h3>
-                  <p className="text-xs font-bold text-gray-500 mt-1">
-                    {selectedStudent?.fullName}&apos;s Documents{' '}
-                    {selectedStudent?.documentSource === 'vault' ? '• Synced from Vault' : ''}
-                  </p>
-                  {getStudentToken(selectedStudent) && (
-                    <p className="text-[11px] font-black text-emerald-700 mt-1.5 flex items-center gap-1">
-                      <Ticket size={12} /> Token: {getStudentToken(selectedStudent)}
-                    </p>
-                  )}
-                </div>
-                <button
-                  onClick={() => setDocsModalOpen(false)}
-                  className="bg-gray-100 p-2 rounded-full hover:bg-gray-200 transition-colors"
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              <div className="space-y-3 max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
-                {DOCUMENT_ITEMS.map((item) => {
-                  const url = extractDocumentUrl(
-                    normalizeDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments)?.[item.key]
-                  );
-                  if (!url) return null;
-                  return (
-                    <div
-                      key={item.key}
-                      className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-gray-50 hover:bg-white border border-gray-100 hover:border-emerald-100 rounded-2xl transition-all shadow-sm group gap-3"
-                    >
-                      <span className="font-black text-gray-800 text-sm group-hover:text-emerald-700 transition-colors">
-                        {item.label}
-                      </span>
-                      <div className="flex gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex-1 sm:flex-none px-3 py-2 bg-white border border-gray-200 text-gray-700 hover:bg-gray-50 rounded-xl text-xs font-black shadow-sm transition-colors flex items-center justify-center gap-1.5"
-                        >
-                          <Eye size={14} /> View
-                        </a>
-
-                        <button
-                          onClick={() => handleDownloadDoc(url, item.label, selectedStudent?.fullName)}
-                          className="flex-1 sm:flex-none px-3 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 rounded-xl text-xs font-black shadow-sm transition-colors flex items-center justify-center gap-1.5"
-                        >
-                          <Download size={14} /> Download
-                        </button>
-
-                        <label className="flex-1 sm:flex-none px-3 py-2 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors rounded-xl font-black text-xs cursor-pointer shadow-sm flex items-center justify-center gap-1.5">
-                          <Upload size={14} /> Replace
-                          <input
-                            type="file"
-                            className="hidden"
-                            accept="image/*,application/pdf"
-                            onChange={(e) => handleReplaceFileChange(e, item.key)}
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        )}
-
-      {/* --- MAIN UI --- */}
-      <AgentHeader
-        agentData={agentData}
-        toggleBreakStatus={toggleBreakStatus}
-        setIsWalkInModalOpen={setIsWalkInModalOpen}
-        handleLogout={handleLogout}
-        isLiveOnline={isLiveOnline}
-        setIsLiveOnline={handleLiveStatusChange}
-        isOnlineAgent={isOnlineAgent}
-      />
-
-      <main className="flex-1 max-w-[1400px] mx-auto w-full p-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        {actionNotice && (
-          <div className="bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-lg font-black text-xs sm:text-sm flex items-center justify-between gap-3 animate-in fade-in">
-            <span className="flex items-center gap-2">
-              <CheckCircle size={18} /> {actionNotice}
-            </span>
-            <button type="button" onClick={() => setActionNotice('')} className="text-white/80 hover:text-white">
-              <X size={16} />
-            </button>
-          </div>
-        )}
-        <section className="relative overflow-hidden rounded-[2rem] border border-emerald-100 bg-gradient-to-r from-[#081527] via-[#0c1d34] to-[#123458] text-white shadow-xl">
-          <div className="absolute inset-y-0 right-0 w-72 bg-emerald-500/10 blur-3xl"></div>
-          <div className="relative p-6 sm:p-8 lg:p-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="max-w-3xl">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-14 h-14 rounded-2xl bg-white border border-emerald-100 flex items-center justify-center overflow-hidden shadow-lg shrink-0">
-                  <img src="/edufill-brand-logo.svg?v=2" alt="Edufills" className="h-9 w-auto object-contain" />
-                </div>
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.25em] text-emerald-300">Edufills Operations</p>
-                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight">
-                    Smart Agent Control Panel
-                  </h2>
-                </div>
-              </div>
-              <p className="text-sm sm:text-base text-slate-200 font-medium leading-relaxed max-w-2xl">
-                Handle bookings, walk-ins, digital tokens, WhatsApp confirmations, documents, payments, and date-wise form records from a single secure workspace built for Edufills agents.
-              </p>
-              <div className="mt-5 flex flex-wrap gap-2">
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">
-                  Fast Queue Handling
-                </span>
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">
-                  1-Click WhatsApp Token
-                </span>
-                <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/10 text-[11px] font-black tracking-wide">
-                  Secure Document Access
-                </span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 w-full lg:w-[360px]">
-              <div className="rounded-2xl bg-white/10 border border-white/10 p-4 backdrop-blur-sm">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-slate-300 font-black">Mode</p>
-                <p className="mt-2 text-lg font-black text-white">
-                  {isOnlineAgent ? 'Online Agent' : 'Camp Agent'}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-white/10 border border-white/10 p-4 backdrop-blur-sm">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-slate-300 font-black">Agent Name</p>
-                <p className="mt-2 text-lg font-black text-white truncate">{agentData?.name || 'Agent'}</p>
-              </div>
-              <div className="rounded-2xl bg-white/10 border border-white/10 p-4 backdrop-blur-sm col-span-2">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-slate-300 font-black">Workspace</p>
-                <p className="mt-2 text-sm font-bold text-slate-100 leading-relaxed">
-                  {isOnlineAgent
-                    ? 'Handling online student requests and real-time form submissions.'
-                    : `Assigned center: ${agentData?.institute || 'N/A'} • Manage walk-ins and on-site queue.`}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* LIVE REQUESTS WIDGET (For Online Agents) */}
-        {isOnlineAgent && isLiveOnline && (
-          <div className="bg-gradient-to-r from-indigo-900 to-blue-900 rounded-[2rem] p-6 sm:p-8 shadow-2xl relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none"></div>
-
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 relative z-10 gap-4">
-              <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-3">
-                <div className="p-2 bg-white/10 rounded-xl">
-                  <Zap size={20} className="sm:w-6 sm:h-6 text-amber-400 animate-pulse" />
-                </div>
-                Live Form Requests
-              </h2>
-              {!isAgentBusy && (
-                <span className="bg-white text-indigo-900 text-xs font-black px-4 py-1.5 rounded-full shadow-md flex items-center gap-2">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                  </span>
-                  {liveRequests?.length ? '1 Offered' : '0 Waiting'}
-                </span>
-              )}
-            </div>
-
-            {isAgentBusy ? (
-              <div className="text-center py-10 text-white relative z-10 bg-black/20 rounded-[1.5rem] border border-white/10 backdrop-blur-sm px-4 space-y-4">
-                <AlertCircle className="mx-auto text-amber-400" size={36} />
-                <div>
-                  <p className="font-black text-lg sm:text-xl">Terminal is Currently Busy</p>
-                  <p className="text-xs sm:text-sm font-medium text-gray-300 mt-1.5 max-w-md mx-auto">
-                    Please finish your current student&apos;s application and mark it as &apos;Done&apos; to unlock the live queue.
-                  </p>
-                </div>
-                {!visibleAssignedStudents.some((s) => s?.liveRequestId && ACTIVE_STATUSES.includes(s?.status)) && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      isAgentBusyRef.current = false;
-                      setAgentData((prev) =>
-                        prev ? { ...prev, busy: false, isBusy: false, currentLiveRequestId: null, currentStudentId: null } : prev
-                      );
-                      if (agentData?.id) {
-                        await Promise.allSettled([
-                          updateDoc(doc(db, 'Employees', agentData.id), {
-                            busy: false,
-                            isBusy: false,
-                            currentLiveRequestId: null,
-                            currentStudentId: null,
-                          }),
-                          liveApiFetch(`/api/live/agent/${agentData.id}/unblock`, {
-                            method: 'POST',
-                            body: JSON.stringify({ keepOnline: true }),
-                          }),
-                        ]);
-                      }
-                      setActionNotice('Terminal unlocked & synced for live requests!');
-                      setTimeout(() => setActionNotice(''), 3500);
-                    }}
-                    className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black px-4 py-2.5 rounded-xl shadow-md"
-                  >
-                    <RotateCw size={14} /> Reset &amp; Unlock Terminal
-                  </button>
-                )}
-              </div>
-            ) : liveRequests?.length === 0 ? (
-              <div className="text-center py-12 text-indigo-200 relative z-10 border-2 border-dashed border-white/20 rounded-[1.5rem] bg-white/5 px-4">
-                <Loader2 className="animate-spin mx-auto mb-3 text-white" size={32} />
-                <p className="font-black text-base sm:text-lg text-white">Scanning Network...</p>
-                <p className="text-xs sm:text-sm font-medium mt-1">
-                  Waiting for your turn to receive the next student request.
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 relative z-10">
-                {liveRequests.map((req) => (
-                  <div
-                    key={req?.id}
-                    className="bg-white p-5 rounded-[1.5rem] shadow-xl hover:shadow-2xl transition-all border border-indigo-100 animate-in slide-in-from-bottom-4 group flex flex-col justify-between"
-                  >
-                    <div className="flex justify-between items-start mb-4 gap-3">
-                      <div>
-                        <p className="font-black text-gray-900 text-base sm:text-lg leading-tight">
-                          {req?.name || 'Student'}
-                        </p>
-                        <p className="text-xs font-bold text-gray-500 flex items-center gap-1.5 mt-1.5">
-                          <Phone size={13} /> {req?.mobile || 'N/A'}
-                        </p>
-                        {getStudentToken(req) && (
-                          <p className="text-[11px] font-black text-emerald-700 flex items-center gap-1 mt-1.5">
-                            <Ticket size={12} /> {getStudentToken(req)}
-                          </p>
-                        )}
-                      </div>
-                      <span className="bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-widest px-2 sm:px-3 py-1.5 rounded-lg border border-indigo-100 text-right shrink-0">
-                        {req?.exam?.split(' ')?.[0] || 'Form'}
-                      </span>
-                    </div>
-                    <div className="mb-4 space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-gray-600 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2">
-                        <span>Category: <strong className="text-gray-900">{req?.category || 'General'}</strong></span>
-                        {(req?.formFeePaise || req?.fillupChargePaise) ? (
-                          <span className="text-[10px] font-bold text-gray-500">
-                            Form ₹{Math.round((req.formFeePaise || 0) / 100)} + Fillup ₹{Math.round((req.fillupChargePaise || 0) / 100)}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {String(req?.paymentStatus || '').toLowerCase() === 'paid' ? (
-                        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 text-emerald-800">
-                          <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                            <CheckCircle size={14} /> Payment Confirmed
-                          </span>
-                          <span className="text-sm font-black">₹{req?.paymentAmount || ''} ✓</span>
-                        </div>
-                      ) : (
-                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between gap-2 text-amber-800">
-                          <span className="text-[11px] font-black uppercase tracking-wider">
-                            Payment Pending
-                          </span>
-                          <span className="text-xs font-black">
-                            {req?.paymentAmount ? `₹${req.paymentAmount}` : 'Pending'}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 mt-2">
-                      <button
-                        onClick={() => handleCancelLiveRequest(req)}
-                        disabled={acceptingId === req?.id || cancelingLiveId === req?.id}
-                        className="w-full bg-amber-50 hover:bg-amber-100 disabled:opacity-60 text-amber-700 border border-amber-100 font-black py-3 sm:py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 active:scale-95 shadow-sm text-sm sm:text-base"
-                      >
-                        {cancelingLiveId === req?.id ? (
-                          <Loader2 size={18} className="animate-spin" />
-                        ) : (
-                          <X size={18} />
-                        )}
-                        {cancelingLiveId === req?.id ? 'Skipping...' : 'Skip'}
-                      </button>
-
-                      <button
-                        onClick={() => handleAcceptLiveRequest(req)}
-                        disabled={acceptingId === req?.id || cancelingLiveId === req?.id}
-                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white font-black py-3 sm:py-3.5 rounded-xl transition-all flex justify-center items-center gap-2 active:scale-95 shadow-md text-sm sm:text-base"
-                      >
-                        {acceptingId === req?.id ? (
-                          <Loader2 size={18} className="animate-spin" />
-                        ) : (
-                          <CheckCircle size={18} />
-                        )}
-                        {acceptingId === req?.id ? 'Connecting...' : 'Accept'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* 📅 OPEN SLOT BOOKINGS SECTION (Visible to All Matching Experts) 📅 */}
-        <section className="bg-white rounded-[2rem] border border-gray-200/80 shadow-sm p-6 sm:p-8">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-3">
-                <span className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
-                  <CalendarDays size={22} />
-                </span>
-                Slot Booking Requests
-              </h2>
-              <p className="text-xs sm:text-sm font-semibold text-gray-500 mt-1">
-                Accept a booked student slot to assign it exclusively to yourself and complete their form.
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <span className="bg-blue-50 text-blue-800 border border-blue-100 text-xs font-black px-3.5 py-1.5 rounded-full">
-                {slotRequests.length} Open
-              </span>
-              <button
-                type="button"
-                onClick={() => fetchAvailableSlots(false)}
-                disabled={loadingSlotRequests}
-                className="inline-flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-black px-3.5 py-2 rounded-xl transition-colors"
-              >
-                <RotateCw size={14} className={loadingSlotRequests ? 'animate-spin' : ''} /> Refresh
-              </button>
-            </div>
-          </div>
-
-          {loadingSlotRequests && slotRequests.length === 0 ? (
-            <div className="py-10 text-center text-gray-400 font-bold text-sm flex flex-col items-center gap-2">
-              <Loader2 className="animate-spin text-blue-600" size={26} />
-              Loading open slot bookings...
-            </div>
-          ) : slotRequests.length === 0 ? (
-            <div className="py-10 px-4 text-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50/70">
-              <CalendarDays className="mx-auto text-gray-400 mb-2" size={28} />
-              <p className="font-black text-gray-700 text-sm sm:text-base">No open slot bookings right now</p>
-              <p className="text-xs font-medium text-gray-500 mt-1">
-                New student slot bookings appear here automatically for experts to accept.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-              {slotRequests.map((slot) => (
-                <div
-                  key={slot.id}
-                  className="bg-slate-50/80 hover:bg-white rounded-[1.5rem] p-5 border border-gray-200 hover:border-blue-300 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex justify-between items-start gap-3">
-                      <div className="min-w-0">
-                        <p className="font-black text-gray-900 text-base truncate">{slot.fullName}</p>
-                        <p className="text-xs font-bold text-gray-500 flex items-center gap-1.5 mt-1">
-                          <Phone size={12} /> {slot.mobile || 'N/A'}
-                        </p>
-                      </div>
-                      <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg shrink-0">
-                        {slot.category || 'General'}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 pt-3 border-t border-gray-200/80 space-y-1.5 text-xs font-bold text-gray-700">
-                      <p className="text-gray-900 font-black truncate">{slot.exam}</p>
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
-                        <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
-                          <CalendarDays size={12} className="text-blue-600" /> {slot.selectedDate || slot.slotDate}
-                        </span>
-                        <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
-                          <Clock size={12} className="text-indigo-600" /> {slot.selectedSlot || slot.slotTime}
-                        </span>
-                      </div>
-                      {slot.institute && slot.institute !== 'Online' && (
-                        <div className="inline-flex items-center gap-1.5 text-[11px] font-black text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-lg mt-1">
-                          <MapPin size={12} />
-                          <span>{slot.institute}</span>
-                          {slot.instituteMatch && (
-                            <span className="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded uppercase">
-                              Your Institute
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      {slot.message ? (
-                        <p className="text-[11px] font-medium text-gray-500 italic line-clamp-2 pt-1">
-                          “{slot.message}”
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {String(slot.paymentStatus || '').toLowerCase() === 'paid' ? (
-                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between text-emerald-800">
-                        <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                          <CheckCircle size={13} /> Payment Confirmed
-                        </span>
-                        <span className="text-xs font-black">₹{slot.paymentAmount || ''} ✓</span>
-                      </div>
-                    ) : (
-                      <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between text-amber-800">
-                        <span className="text-[11px] font-black uppercase tracking-wider">Payment Pending</span>
-                        <span className="text-xs font-black">
-                          {slot.paymentAmount ? `₹${slot.paymentAmount}` : 'Pending'}
-                        </span>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => handleAcceptSlotBooking(slot)}
-                      disabled={acceptingSlotId === slot.id}
-                      className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white font-black py-3 rounded-xl transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 text-sm"
-                    >
-                      {acceptingSlotId === slot.id ? (
-                        <Loader2 size={17} className="animate-spin" />
-                      ) : (
-                        <CheckCircle size={17} />
-                      )}
-                      {acceptingSlotId === slot.id ? 'Assigning...' : 'Accept Slot'}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* 🌟 METRICS DASHBOARD (Synced with Date Filter) 🌟 */}
-        <AgentStats
-          totalCount={dateFilteredStudents.length}
-          pendingCount={dateFilteredStudents.filter((s) => ACTIVE_STATUSES.includes(s?.status)).length}
-          completedCount={dateFilteredStudents.filter((s) => s?.status === 'Completed').length}
-          totalCollection={dateFilteredStudents.reduce(
-            (sum, s) => (s?.paymentStatus === 'Paid' ? sum + Number(s.paymentAmount || 0) : sum),
-            0
-          )}
-          scopeLabel={statsScopeLabel}
-        />
-
-        {/* 🌟 QUEUE TABLE (Search + Date-Wise Grouping + Digital Token + WA Sender) 🌟 */}
-        <QueueTable
-          loading={loading && visibleAssignedStudents.length === 0}
-          allCount={visibleAssignedStudents.length}
-          filteredCount={filteredStudents.length}
-          groupedStudents={groupedStudents}
-          dateCounts={dateCounts}
-          todayStr={todayStr}
-          yesterdayStr={yesterdayStr}
-          searchTerm={searchTerm}
-          setSearchTerm={setSearchTerm}
-          dateFilter={dateFilter}
-          setDateFilter={setDateFilter}
-          customDate={customDate}
-          setCustomDate={setCustomDate}
-          statusFilter={statusFilter}
-          setStatusFilter={setStatusFilter}
-          openPaymentModal={openPaymentModal}
-          setSelectedStudent={setSelectedStudent}
-          setDocsModalOpen={setDocsModalOpen}
-          setUploadTarget={setUploadTarget}
-          setIsUploadModalOpen={setIsUploadModalOpen}
-          sendTokenOnWhatsApp={sendTokenOnWhatsApp}
-          sendReminder={sendReminder}
-          markAsArrived={markAsArrived}
-          markAsAbsent={markAsAbsent}
-          markAsCompleted={markAsCompleted}
-          editApplicationNumber={editApplicationNumber}
+      {workbenchOpen && selectedStudent && (
+        <StudentWorkbenchDrawer
+          student={selectedStudent}
           isOnlineAgent={isOnlineAgent}
+          normalizeDocuments={normalizeDocuments}
+          extractDocumentUrl={extractDocumentUrl}
+          replacingDoc={replacingDoc}
+          onClose={() => setWorkbenchOpen(false)}
+          onOpenPaymentModal={openPaymentModal}
+          onSendWhatsappToken={sendTokenOnWhatsApp}
+          onSendReminder={sendReminder}
+          onDownloadDoc={handleDownloadDoc}
+          onReplaceFileChange={handleReplaceFileChange}
+          onOpenUploadModal={(st) => {
+            setUploadTarget(st);
+            setIsUploadModalOpen(true);
+          }}
+          onEditAppNumber={editApplicationNumber}
+          onMarkArrived={markAsArrived}
+          onMarkAbsent={markAsAbsent}
+          onMarkDone={markAsCompleted}
         />
-      </main>
-    </div>
+      )}
+
+      {/* --- 2027 COMMAND WORKSPACE SHELL --- */}
+      <AgentShell
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        agentData={agentData}
+        isOnlineAgent={isOnlineAgent}
+        isLiveOnline={isLiveOnline}
+        onToggleLive={handleLiveStatusChange}
+        onToggleBreak={toggleBreakStatus}
+        onOpenWalkIn={() => setIsWalkInModalOpen(true)}
+        onLogout={handleLogout}
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        badges={{
+          liveOffers: liveRequests?.length || 0,
+          openSlots: slotRequests?.length || 0,
+          activeQueue: activeQueueCount,
+          completed: completedCount,
+        }}
+        actionNotice={actionNotice}
+        clearNotice={() => setActionNotice('')}
+      >
+        {activeTab === 'overview' && (
+          <AgentOverviewTab
+            assignedStudents={visibleAssignedStudents}
+            liveRequests={liveRequests}
+            slotRequests={slotRequests}
+            isOnlineAgent={isOnlineAgent}
+            isLiveOnline={isLiveOnline}
+            setActiveTab={setActiveTab}
+            onOpenStudent={openStudentWorkbench}
+            onAcceptLiveRequest={handleAcceptLiveRequest}
+            acceptingId={acceptingId}
+          />
+        )}
+
+        {activeTab === 'live' && isOnlineAgent && (
+          <LiveDeskTab
+            isLiveOnline={isLiveOnline}
+            onToggleLive={handleLiveStatusChange}
+            isAgentBusy={isAgentBusy}
+            liveRequests={liveRequests}
+            acceptingId={acceptingId}
+            cancelingLiveId={cancelingLiveId}
+            onAcceptLiveRequest={handleAcceptLiveRequest}
+            onSkipLiveRequest={handleCancelLiveRequest}
+            onUnlockTerminal={handleUnlockTerminal}
+            canResetBusy={!visibleAssignedStudents.some((s) => s?.liveRequestId && ACTIVE_STATUSES.includes(s?.status))}
+          />
+        )}
+
+        {activeTab === 'slots' && (
+          <SlotPoolTab
+            slotRequests={slotRequests}
+            loadingSlotRequests={loadingSlotRequests}
+            acceptingSlotId={acceptingSlotId}
+            onRefresh={() => fetchAvailableSlots(false)}
+            onAcceptSlot={handleAcceptSlotBooking}
+          />
+        )}
+
+        {(activeTab === 'active' || activeTab === 'history') && (
+          <QueueWorkspaceTab
+            mode={activeTab}
+            loading={loading && visibleAssignedStudents.length === 0}
+            students={visibleAssignedStudents}
+            dateFilter={dateFilter}
+            setDateFilter={setDateFilter}
+            customDate={customDate}
+            setCustomDate={setCustomDate}
+            searchTerm={searchTerm}
+            setSearchTerm={setSearchTerm}
+            todayStr={todayStr}
+            yesterdayStr={yesterdayStr}
+            hasAnyDocuments={hasAnyDocuments}
+            onOpenWorkbench={openStudentWorkbench}
+            onOpenPaymentModal={openPaymentModal}
+            onSendWhatsappToken={sendTokenOnWhatsApp}
+            onMarkDone={markAsCompleted}
+            onUploadDocs={(st) => {
+              setUploadTarget(st);
+              setIsUploadModalOpen(true);
+            }}
+          />
+        )}
+      </AgentShell>
+    </>
   );
 }

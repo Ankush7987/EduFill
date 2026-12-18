@@ -189,19 +189,50 @@ export default function AdminPanel() {
       if (docSnap.exists()) setLiveExams(docSnap.data());
     });
 
-    const collectionsToFetch = ['Ribosome_Students', 'Unacademy_Students', 'Other_Students'];
-    let allData = { Ribosome_Students: [], Unacademy_Students: [], Other_Students: [] };
+    const collectionsToFetch = ['Ribosome_Students', 'Unacademy_Students', 'Other_Students', 'Slot_Bookings'];
+    let allData = { Ribosome_Students: [], Unacademy_Students: [], Other_Students: [], Slot_Bookings: [] };
     const unsubBookings = [];
+
+    const toMs = (row) => {
+      const ts = row?.timestamp || row?.createdAt;
+      if (!ts) return 0;
+      if (typeof ts.toMillis === 'function') return ts.toMillis();
+      if (ts.seconds) return ts.seconds * 1000;
+      const p = Date.parse(ts);
+      return Number.isNaN(p) ? 0 : p;
+    };
 
     collectionsToFetch.forEach(colName => {
       const q = query(collection(db, colName));
       const unsub = onSnapshot(q, (snapshot) => {
         const docs = [];
-        snapshot.forEach(doc => docs.push({ id: doc.id, collectionName: colName, ...doc.data() }));
-        allData[colName] = docs; 
+        snapshot.forEach(docSnap => {
+          const d = docSnap.data() || {};
+          if (colName === 'Slot_Bookings') {
+            docs.push({
+              id: docSnap.id,
+              collectionName: colName,
+              ...d,
+              fullName: d.fullName || d.name || 'Student',
+              mobile: d.mobile || d.phone || '',
+              exam: d.exam || d.formType || 'Slot Booking',
+              slotDate: d.slotDate || d.selectedDate || '',
+              slotTime: d.slotTime || d.selectedSlot || '',
+              institute: d.institute || 'Online',
+            });
+          } else {
+            docs.push({ id: docSnap.id, collectionName: colName, ...d });
+          }
+        });
+        allData[colName] = docs;
 
-        const combined = [...allData['Ribosome_Students'], ...allData['Unacademy_Students'], ...allData['Other_Students']];
-        combined.sort((a, b) => (b.timestamp?.toMillis() || Date.now()) - (a.timestamp?.toMillis() || Date.now()));
+        const combined = [
+          ...allData['Ribosome_Students'],
+          ...allData['Unacademy_Students'],
+          ...allData['Other_Students'],
+          ...allData['Slot_Bookings'],
+        ];
+        combined.sort((a, b) => toMs(b) - toMs(a));
         setBookings(combined);
         setLoading(false);
       });
@@ -414,8 +445,16 @@ export default function AdminPanel() {
   
   const filteredBookings = useMemo(() => {
     return bookings.filter(b => {
-      let catMatch = activeFilter === 'All' || (activeFilter === 'Others' ? b.collectionName === 'Other_Students' : b.collectionName.includes(activeFilter));
-      let searchMatch = !searchQuery || (b.fullName?.toLowerCase().includes(searchQuery.toLowerCase()) || b.mobile?.includes(searchQuery) || b.tokenNumber?.toLowerCase().includes(searchQuery.toLowerCase()));
+      let catMatch =
+        activeFilter === 'All'
+          ? true
+          : activeFilter === 'Slot Bookings'
+            ? b.collectionName === 'Slot_Bookings'
+            : activeFilter === 'Others'
+              ? b.collectionName === 'Other_Students'
+              : b.collectionName.includes(activeFilter);
+      const qLower = searchQuery.trim().toLowerCase();
+      let searchMatch = !qLower || [b.fullName, b.mobile, b.tokenNumber, b.exam, b.applicationNumber].some(v => String(v || '').toLowerCase().includes(qLower));
       let dateMatch = !dateFilter || b.slotDate === dateFilter;
       let agentMatch = agentFilter === 'All' || (b.assignedTo || 'Unassigned') === agentFilter;
       return catMatch && searchMatch && dateMatch && agentMatch;
@@ -919,31 +958,80 @@ export default function AdminPanel() {
       <main className="flex-1 overflow-y-auto relative bg-[#F8FAFC] flex flex-col">
         <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMSIgY3k9IjEiIHI9IjEiIGZpbGw9IiNFMkU4RjAiLz48L3N2Zz4=')] opacity-50 z-0 pointer-events-none"></div>
         
-        {/* Desktop Sidebar Toggle Button */}
-        <div className="hidden md:flex items-center p-4 md:px-6 lg:px-10 pb-0 relative z-20">
-          <button 
-            onClick={() => setIsDesktopSidebarOpen(!isDesktopSidebarOpen)}
-            className="p-2.5 bg-white rounded-xl shadow-sm border border-gray-200 text-gray-600 hover:text-emerald-600 hover:bg-gray-50 transition-all focus:outline-none flex items-center gap-2 group"
-            title="Toggle Sidebar"
-          >
-            <Menu size={20} className="group-hover:scale-110 transition-transform" />
-          </button>
-        </div>
+        {/* Sticky 2027 Top Command Bar */}
+        <header className="sticky top-0 z-20 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 px-4 md:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setIsDesktopSidebarOpen(!isDesktopSidebarOpen)}
+              className="hidden md:inline-flex p-2 bg-slate-100/80 hover:bg-slate-200/70 rounded-xl text-slate-600 transition-colors"
+              title="Toggle Sidebar"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                Edufills Admin Vault
+              </p>
+              <p className="text-sm font-black text-slate-900 capitalize truncate">
+                {activeTab === 'dashboard' ? 'Command Center' : activeTab.replace(/([A-Z])/g, ' $1')}
+              </p>
+            </div>
+          </div>
 
-        <div className="relative z-10 p-4 md:p-6 lg:p-10 max-w-[1600px] mx-auto w-full flex-1">
+          <div className="hidden sm:block relative flex-1 max-w-md">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (e.target.value.trim() && activeTab !== 'dashboard') setActiveTab('dashboard');
+              }}
+              placeholder="Global student search (name, phone, token, exam)..."
+              className="w-full bg-slate-100/80 focus:bg-white border border-slate-200 focus:border-emerald-500 rounded-xl py-2 pl-9 pr-8 text-xs font-semibold text-slate-800 outline-none transition-all"
+            />
+            {searchQuery && (
+              <button type="button" onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('agentTracker')}
+              className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              {employees.filter((e) => e.active !== false && e.isLiveOnline && e.liveStatus === 'online').length} Agents Live
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePortalRedirect('/agent', true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
+            >
+              <Briefcase size={13} /> Agent Desk
+            </button>
+          </div>
+        </header>
+
+        <div className="relative z-10 p-4 md:p-6 lg:p-8 max-w-[1600px] mx-auto w-full flex-1">
           {activeTab === 'dashboard' && (
-            <DashboardTab 
-              bookings={bookings} loading={loading} filteredBookings={filteredBookings} 
-              activeFilter={activeFilter} setActiveFilter={setActiveFilter} 
-              searchQuery={searchQuery} setSearchQuery={setSearchQuery} 
-              dateFilter={dateFilter} setDateFilter={setDateFilter} 
-              agentFilter={agentFilter} setAgentFilter={setAgentFilter} allAgentsList={allAgentsList} 
-              clearFilters={clearFilters} exportToExcel={exportToExcel} 
-              pendingCount={pendingCount} completedCount={completedCount} totalPaidAmount={totalPaidAmount} 
-              setIsWalkInModalOpen={setIsWalkInModalOpen} setSelectedStudent={setSelectedStudent} 
-              setDocsModalOpen={setDocsModalOpen} setUploadTarget={setUploadTarget} setIsUploadModalOpen={setIsUploadModalOpen} 
+            <DashboardTab
+              bookings={bookings} loading={loading} filteredBookings={filteredBookings}
+              activeFilter={activeFilter} setActiveFilter={setActiveFilter}
+              searchQuery={searchQuery} setSearchQuery={setSearchQuery}
+              dateFilter={dateFilter} setDateFilter={setDateFilter}
+              agentFilter={agentFilter} setAgentFilter={setAgentFilter} allAgentsList={allAgentsList}
+              clearFilters={clearFilters} exportToExcel={exportToExcel}
+              pendingCount={pendingCount} completedCount={completedCount} totalPaidAmount={totalPaidAmount}
+              setIsWalkInModalOpen={setIsWalkInModalOpen} setSelectedStudent={setSelectedStudent}
+              setDocsModalOpen={setDocsModalOpen} setUploadTarget={setUploadTarget} setIsUploadModalOpen={setIsUploadModalOpen}
               markAsCompleted={markAsCompleted} deleteBooking={deleteBooking} openPaymentModal={openPaymentModal} openFormDetailsModal={(booking) => setFormDetailsBooking(booking)}
               togglePhotoDeliveryStatus={togglePhotoDeliveryStatus} toggleConfirmationStatus={toggleConfirmationStatus} formatTime={formatTime}
+              employees={employees} campRequests={campRequests} missingRequests={missingRequests}
+              registeredUsers={registeredUsers} predictorLeads={predictorLeads} setActiveTab={setActiveTab}
             />
           )}
 
