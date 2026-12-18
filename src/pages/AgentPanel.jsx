@@ -92,7 +92,22 @@ const DOCUMENT_ALIASES = {
   casteUrl: ['casteUrl', 'caste', 'casteCertificateUrl', 'categoryCertificateUrl'],
 };
 
-const ACTIVE_STATUSES = ['Pending', 'Arrived', 'In Progress'];
+const ACTIVE_STATUSES = ['Pending', 'Confirmed', 'Arrived', 'In Progress'];
+
+const normalizeQueueDoc = (colName, docData = {}) => {
+  if (colName !== 'Slot_Bookings') return docData;
+  return {
+    ...docData,
+    fullName: docData.fullName || docData.name || 'Student',
+    mobile: docData.mobile || docData.phone || 'N/A',
+    phone: docData.phone || docData.mobile || '',
+    exam: docData.exam || docData.formType || docData.examName || 'Slot Booking',
+    slotDate: docData.slotDate || docData.selectedDate || getTodayStr(),
+    slotTime: docData.slotTime || docData.selectedSlot || '',
+    institute: docData.institute || 'Online',
+    userId: docData.userId || docData.uid || null,
+  };
+};
 
 const isRealFirestoreCollection = (colName) =>
   Boolean(colName) && colName !== VIRTUAL_QUEUE_COLLECTION;
@@ -148,7 +163,7 @@ const normalizeDateStr = (raw = '') => {
 };
 
 const getStudentDateStr = (student = {}) => {
-  const fromSlot = normalizeDateStr(student?.slotDate);
+  const fromSlot = normalizeDateStr(student?.slotDate || student?.selectedDate);
   if (fromSlot) return fromSlot;
   const ms = getExactMillis(student?.timestamp || student?.createdAt || student?.acceptedAt, 0);
   return ms ? toLocalDateStr(new Date(ms)) : getTodayStr();
@@ -1200,6 +1215,9 @@ export default function AgentPanel() {
 
   const [isLiveOnline, setIsLiveOnline] = useState(false);
   const [liveRequests, setLiveRequests] = useState([]);
+  const [slotRequests, setSlotRequests] = useState([]);
+  const [loadingSlotRequests, setLoadingSlotRequests] = useState(false);
+  const [acceptingSlotId, setAcceptingSlotId] = useState(null);
   const [acceptingId, setAcceptingId] = useState(null);
   const [cancelingLiveId, setCancelingLiveId] = useState(null);
   const autoSkipInProgressRef = useRef(null);
@@ -1690,14 +1708,16 @@ export default function AgentPanel() {
   useEffect(() => {
     if (!isAuthenticated || !agentData?.name) return undefined;
 
-    const collectionsToFetch = ['Ribosome_Students', 'Unacademy_Students', 'Other_Students'];
+    const collectionsToFetch = ['Ribosome_Students', 'Unacademy_Students', 'Other_Students', 'Slot_Bookings'];
     const unsubBookings = [];
 
     collectionsToFetch.forEach((colName) => {
       const q = query(collection(db, colName), where('assignedTo', '==', agentData.name));
       const unsub = onSnapshot(q, async (snapshot) => {
         const docs = [];
-        snapshot.forEach((docSnap) => docs.push({ id: docSnap.id, collectionName: colName, ...docSnap.data() }));
+        snapshot.forEach((docSnap) =>
+          docs.push(normalizeQueueDoc(colName, { id: docSnap.id, collectionName: colName, ...docSnap.data() }))
+        );
         const snapshotVersion = Date.now() + Math.random();
         queueSnapshotVersionRef.current = snapshotVersion;
 
@@ -2108,6 +2128,62 @@ export default function AgentPanel() {
     };
   }, [isOnlineAgent, isLiveOnline, agentData?.id]);
 
+  // ---------- Open Slot Booking Requests poller (all active agents) ----------
+  const fetchAvailableSlots = async (silent = true) => {
+    if (!isAuthenticated || !agentData?.id) return;
+    if (!silent) setLoadingSlotRequests(true);
+    try {
+      const data = await liveApiFetch(`/api/live/agent/${agentData.id}/slots/available`, {
+        timeoutMs: 8000,
+      });
+      setSlotRequests(Array.isArray(data?.bookings) ? data.bookings : []);
+    } catch (err) {
+      console.warn('Available slots fetch skipped:', err);
+    } finally {
+      if (!silent) setLoadingSlotRequests(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated || !agentData?.id) {
+      setSlotRequests([]);
+      return undefined;
+    }
+
+    let mounted = true;
+
+    const ensureSyncedAndFetchSlots = async () => {
+      try {
+        await liveApiFetch('/api/live/agent/sync', {
+          method: 'POST',
+          body: JSON.stringify({
+            employeeId: agentData.id,
+            name: agentData.name,
+            institute: agentData.institute || 'Online',
+            phone: agentData.phone || agentData.mobile || '',
+            email: agentData.email || '',
+            skills: Array.isArray(agentData.skills) && agentData.skills.length ? agentData.skills : ['ALL'],
+            agentType: isOnlineAgent ? 'online' : 'camp',
+            isOnlineAgent,
+          }),
+        });
+      } catch {}
+      if (mounted) {
+        await fetchAvailableSlots(false);
+      }
+    };
+
+    ensureSyncedAndFetchSlots();
+    const slotPoller = window.setInterval(() => {
+      if (mounted) fetchAvailableSlots(true);
+    }, 5000);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(slotPoller);
+    };
+  }, [isAuthenticated, agentData?.id, isOnlineAgent]);
+
   // ---------- Walk-in capacity / booked slots ----------
   useEffect(() => {
     if (!walkInForm.institute) return undefined;
@@ -2438,6 +2514,45 @@ export default function AgentPanel() {
       alert('Failed to add Walk-in.');
     } finally {
       setSavingWalkIn(false);
+    }
+  };
+
+  // ---------- Slot Booking atomic accept ----------
+  const handleAcceptSlotBooking = async (slot) => {
+    if (!slot?.id || !agentData?.id || acceptingSlotId) return;
+    setAcceptingSlotId(slot.id);
+    try {
+      const data = await liveApiFetch(
+        `/api/live/agent/${agentData.id}/slots/${slot.id}/accept`,
+        { method: 'POST' }
+      );
+      const acceptedDoc = normalizeQueueDoc('Slot_Bookings', {
+        ...slot,
+        ...(data?.booking || {}),
+        id: slot.id,
+        collectionName: 'Slot_Bookings',
+        assignedTo: agentData.name,
+        status: data?.booking?.status || 'Confirmed',
+      });
+      setSlotRequests((prev) => prev.filter((item) => item.id !== slot.id));
+      upsertAssignedStudent(acceptedDoc);
+      setActionNotice(`Slot Accepted: ${acceptedDoc.fullName} (${acceptedDoc.tokenNumber || slot.bookingId})`);
+      setTimeout(() => setActionNotice(''), 4000);
+
+      if (
+        acceptedDoc.mobile &&
+        acceptedDoc.mobile !== 'N/A' &&
+        window.confirm(
+          `Slot Accepted! Token: ${acceptedDoc.tokenNumber || slot.bookingId}\n\nSend Digital Token & Slot Timing to student on WhatsApp now?`
+        )
+      ) {
+        sendTokenOnWhatsApp(acceptedDoc);
+      }
+    } catch (err) {
+      alert(err?.message || 'Could not accept this slot booking. It may have been claimed by another expert.');
+      fetchAvailableSlots(true);
+    } finally {
+      setAcceptingSlotId(null);
     }
   };
 
@@ -3546,6 +3661,134 @@ export default function AgentPanel() {
             )}
           </div>
         )}
+
+        {/* 📅 OPEN SLOT BOOKINGS SECTION (Visible to All Matching Experts) 📅 */}
+        <section className="bg-white rounded-[2rem] border border-gray-200/80 shadow-sm p-6 sm:p-8">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-black text-gray-900 flex items-center gap-3">
+                <span className="p-2.5 bg-blue-50 text-blue-600 rounded-xl border border-blue-100">
+                  <CalendarDays size={22} />
+                </span>
+                Slot Booking Requests
+              </h2>
+              <p className="text-xs sm:text-sm font-semibold text-gray-500 mt-1">
+                Accept a booked student slot to assign it exclusively to yourself and complete their form.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="bg-blue-50 text-blue-800 border border-blue-100 text-xs font-black px-3.5 py-1.5 rounded-full">
+                {slotRequests.length} Open
+              </span>
+              <button
+                type="button"
+                onClick={() => fetchAvailableSlots(false)}
+                disabled={loadingSlotRequests}
+                className="inline-flex items-center gap-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-black px-3.5 py-2 rounded-xl transition-colors"
+              >
+                <RotateCw size={14} className={loadingSlotRequests ? 'animate-spin' : ''} /> Refresh
+              </button>
+            </div>
+          </div>
+
+          {loadingSlotRequests && slotRequests.length === 0 ? (
+            <div className="py-10 text-center text-gray-400 font-bold text-sm flex flex-col items-center gap-2">
+              <Loader2 className="animate-spin text-blue-600" size={26} />
+              Loading open slot bookings...
+            </div>
+          ) : slotRequests.length === 0 ? (
+            <div className="py-10 px-4 text-center rounded-2xl border-2 border-dashed border-gray-200 bg-gray-50/70">
+              <CalendarDays className="mx-auto text-gray-400 mb-2" size={28} />
+              <p className="font-black text-gray-700 text-sm sm:text-base">No open slot bookings right now</p>
+              <p className="text-xs font-medium text-gray-500 mt-1">
+                New student slot bookings appear here automatically for experts to accept.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              {slotRequests.map((slot) => (
+                <div
+                  key={slot.id}
+                  className="bg-slate-50/80 hover:bg-white rounded-[1.5rem] p-5 border border-gray-200 hover:border-blue-300 shadow-sm hover:shadow-md transition-all flex flex-col justify-between gap-4"
+                >
+                  <div>
+                    <div className="flex justify-between items-start gap-3">
+                      <div className="min-w-0">
+                        <p className="font-black text-gray-900 text-base truncate">{slot.fullName}</p>
+                        <p className="text-xs font-bold text-gray-500 flex items-center gap-1.5 mt-1">
+                          <Phone size={12} /> {slot.mobile || 'N/A'}
+                        </p>
+                      </div>
+                      <span className="bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-lg shrink-0">
+                        {slot.category || 'General'}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 pt-3 border-t border-gray-200/80 space-y-1.5 text-xs font-bold text-gray-700">
+                      <p className="text-gray-900 font-black truncate">{slot.exam}</p>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-600">
+                        <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
+                          <CalendarDays size={12} className="text-blue-600" /> {slot.selectedDate || slot.slotDate}
+                        </span>
+                        <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-gray-200">
+                          <Clock size={12} className="text-indigo-600" /> {slot.selectedSlot || slot.slotTime}
+                        </span>
+                      </div>
+                      {slot.institute && slot.institute !== 'Online' && (
+                        <div className="inline-flex items-center gap-1.5 text-[11px] font-black text-indigo-700 bg-indigo-50 border border-indigo-100 px-2.5 py-1 rounded-lg mt-1">
+                          <MapPin size={12} />
+                          <span>{slot.institute}</span>
+                          {slot.instituteMatch && (
+                            <span className="bg-indigo-600 text-white text-[9px] px-1.5 py-0.5 rounded uppercase">
+                              Your Institute
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {slot.message ? (
+                        <p className="text-[11px] font-medium text-gray-500 italic line-clamp-2 pt-1">
+                          “{slot.message}”
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {String(slot.paymentStatus || '').toLowerCase() === 'paid' ? (
+                      <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between text-emerald-800">
+                        <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                          <CheckCircle size={13} /> Payment Confirmed
+                        </span>
+                        <span className="text-xs font-black">₹{slot.paymentAmount || ''} ✓</span>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 flex items-center justify-between text-amber-800">
+                        <span className="text-[11px] font-black uppercase tracking-wider">Payment Pending</span>
+                        <span className="text-xs font-black">
+                          {slot.paymentAmount ? `₹${slot.paymentAmount}` : 'Pending'}
+                        </span>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleAcceptSlotBooking(slot)}
+                      disabled={acceptingSlotId === slot.id}
+                      className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white font-black py-3 rounded-xl transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 text-sm"
+                    >
+                      {acceptingSlotId === slot.id ? (
+                        <Loader2 size={17} className="animate-spin" />
+                      ) : (
+                        <CheckCircle size={17} />
+                      )}
+                      {acceptingSlotId === slot.id ? 'Assigning...' : 'Accept Slot'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* 🌟 METRICS DASHBOARD (Synced with Date Filter) 🌟 */}
         <AgentStats
