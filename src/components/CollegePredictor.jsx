@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -205,6 +205,113 @@ function TrendBadge({ trend, isDark }) {
   );
 }
 
+const CollegeResultCard = memo(function CollegeResultCard({
+  col,
+  isDark,
+  cardSurface,
+  mutedText,
+  onOpenDetails,
+}) {
+  const sStyle = SAFETY_STYLES[col.safetyCategory] || SAFETY_STYLES.Target;
+  const badgeCls = isDark ? sStyle.dark : sStyle.light;
+  const resolvedSite = resolveCollegeWebsiteUrl(col);
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpenDetails(col)}
+      onKeyDown={(evt) => {
+        if (evt.key === 'Enter' || evt.key === ' ') {
+          evt.preventDefault();
+          onOpenDetails(col);
+        }
+      }}
+      className={`w-full text-left rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-emerald-500/60 transition-all cursor-pointer group active:scale-[0.995] ${cardSurface}`}
+    >
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] font-black border ${badgeCls}`}
+          >
+            <span className={`w-2 h-2 rounded-full ${sStyle.dot}`} />
+            {col.safetyCategory}
+          </span>
+          <TrendBadge trend={col.trend} isDark={isDark} />
+        </div>
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-[#095954] border border-emerald-200 text-[11px] font-black shrink-0 whitespace-nowrap group-hover:bg-[#095954] group-hover:text-white transition-colors">
+          5-Yr Details <ChevronRight size={13} />
+        </span>
+      </div>
+
+      <h3 className="text-[15px] sm:text-lg font-black leading-snug mb-1 break-words">
+        {col.collegeName}
+      </h3>
+      <p className={`text-[11px] sm:text-xs font-semibold flex items-start gap-1.5 mb-3 ${mutedText}`}>
+        <MapPin size={13} className="shrink-0 mt-0.5" />
+        <span className="leading-snug">
+          {Array.from(new Set([col.city, col.district, col.state].filter(Boolean))).join(', ') || 'India'} •{' '}
+          {col.examName}
+        </span>
+      </p>
+
+      <div
+        className={`grid grid-cols-3 gap-1.5 sm:gap-2.5 rounded-2xl p-2.5 sm:p-3 border ${
+          isDark ? 'bg-slate-800/70 border-slate-700' : 'bg-gray-50 border-gray-200/70'
+        }`}
+      >
+        <div className="text-center sm:text-left">
+          <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
+            5-Yr Avg Rank
+          </p>
+          <p className="text-xs sm:text-sm font-black mt-0.5 truncate">
+            {col.categoryAverageCutoff?.rank > 0
+              ? `#${col.categoryAverageCutoff.rank.toLocaleString('en-IN')}`
+              : '—'}
+          </p>
+        </div>
+        <div className="text-center sm:text-left border-x border-gray-200/60 dark:border-slate-700/60 px-1 sm:border-x-0 sm:px-0">
+          <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
+            5-Yr Avg Marks
+          </p>
+          <p className="text-xs sm:text-sm font-black text-emerald-600 mt-0.5 truncate">
+            {col.categoryAverageCutoff?.marks > 0 ? col.categoryAverageCutoff.marks : '—'}
+          </p>
+        </div>
+        <div className="text-center sm:text-left">
+          <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
+            {col.latestCutoff?.year || 2026} Cutoff
+          </p>
+          <p className="text-[11px] sm:text-xs font-bold mt-0.5 truncate">
+            {col.latestCutoff?.rank
+              ? `#${col.latestCutoff.rank.toLocaleString('en-IN')}`
+              : col.latestCutoff?.marks
+                ? `${col.latestCutoff.marks}%`
+                : '—'}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200/70 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+        <span className="inline-flex items-center gap-1 font-extrabold text-[#095954] dark:text-emerald-400">
+          View 2022–2026 Cutoffs
+        </span>
+        <a
+          href={resolvedSite.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(evt) => evt.stopPropagation()}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-black hover:underline shrink-0"
+        >
+          {resolvedSite.isDirect ? 'Website' : 'Search'} <ExternalLink size={11} />
+        </a>
+      </div>
+    </div>
+  );
+});
+
+const WEB_PAGE_SIZE = 10;
+
 export default function CollegePredictor({ autoFillMobile = '', autoFillName = '' }) {
   const navigate = useNavigate();
   const apiBase = useMemo(() => getApiBaseUrl(), []);
@@ -237,16 +344,26 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     cities: [],
   });
 
-  // Result States
+  // Result States & Infinite Scroll Pagination
   const [isPredicting, setIsPredicting] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isFilteringServer, setIsFilteringServer] = useState(false);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [predictionResult, setPredictionResult] = useState(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [allUnfilteredLoaded, setAllUnfilteredLoaded] = useState(false);
   const [safetyFilter, setSafetyFilter] = useState('All'); // 'All' | 'Safe' | 'Target' | 'Dream'
   const [resultSearch, setResultSearch] = useState('');
   const [sortBy, setSortBy] = useState('safety'); // 'safety' | 'rank' | 'marks'
   const [selectedCollege, setSelectedCollege] = useState(null);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const resultsRef = useRef(null);
+  const loadMoreSentinelRef = useRef(null);
+  const detailCacheRef = useRef(new Map());
+  const lastQueryPayloadRef = useRef(null);
+  const searchDebounceRef = useRef(null);
 
   useEffect(() => {
     if (!selectedCollege && !howItWorksOpen) return;
@@ -296,6 +413,69 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     };
   }, [apiBase]);
 
+  const executePredictFetch = useCallback(
+    async ({
+      basePayload,
+      reqMeta,
+      targetPage = 1,
+      nextSafety = 'All',
+      nextSort = 'safety',
+      nextSearch = '',
+      append = false,
+    }) => {
+      const res = await fetch(`${apiBase}/api/colleges/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...basePayload,
+          page: targetPage,
+          limit: WEB_PAGE_SIZE,
+          compact: true,
+          safetyFilter: nextSafety,
+          sortBy: nextSort,
+          search: nextSearch.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || `Prediction failed (${res.status})`);
+      }
+
+      const normalized = normalizePredictApiResponse(data, reqMeta);
+      const pag = data?.pagination || {};
+      const nextHasMore =
+        typeof pag.hasMore === 'boolean'
+          ? pag.hasMore
+          : normalized.colleges.length >= WEB_PAGE_SIZE &&
+            (Number(data?.summary?.totalFound || 0) > targetPage * WEB_PAGE_SIZE);
+
+      setPage(targetPage);
+      setHasMore(nextHasMore);
+      if (nextSafety === 'All' && !nextSearch.trim() && !nextHasMore) {
+        setAllUnfilteredLoaded(true);
+      } else if (nextSafety === 'All' && !nextSearch.trim() && nextHasMore) {
+        setAllUnfilteredLoaded(false);
+      }
+
+      if (append) {
+        setPredictionResult((prev) => {
+          if (!prev) return normalized;
+          const seen = new Set((prev.colleges || []).map((c) => c.id));
+          const extra = (normalized.colleges || []).filter((c) => !seen.has(c.id));
+          return {
+            ...prev,
+            ...normalized,
+            colleges: [...(prev.colleges || []), ...extra],
+          };
+        });
+      } else {
+        setPredictionResult(normalized);
+      }
+      return normalized;
+    },
+    [apiBase]
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -322,6 +502,8 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     setIsPredicting(true);
     setSafetyFilter('All');
     setResultSearch('');
+    setSortBy('safety');
+    setAllUnfilteredLoaded(false);
 
     try {
       const legacyMappedRank =
@@ -329,36 +511,31 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
           ? calculateEstimatedRankFromMarks(numVal)
           : numVal;
 
-      const res = await fetch(`${apiBase}/api/colleges/predict`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          examName,
-          mode,
-          value: numVal,
-          exam: /12/i.test(examName) ? '12th' : 'NEET',
-          rank: legacyMappedRank,
-          category,
-          quota,
-          state: stateFilter.trim(),
-          district: cityOrDistrict.trim(),
-          city: cityOrDistrict.trim(),
-          limit: 120,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || data.error || `Prediction failed (${res.status})`);
-      }
-
-      const normalized = normalizePredictApiResponse(data, {
+      const basePayload = {
         examName,
         mode,
         value: numVal,
+        exam: /12/i.test(examName) ? '12th' : 'NEET',
+        rank: legacyMappedRank,
         category,
         quota,
+        state: stateFilter.trim(),
+        district: cityOrDistrict.trim(),
+        city: cityOrDistrict.trim(),
+      };
+      const reqMeta = { examName, mode, value: numVal, category, quota };
+      lastQueryPayloadRef.current = { basePayload, reqMeta };
+
+      const normalized = await executePredictFetch({
+        basePayload,
+        reqMeta,
+        targetPage: 1,
+        nextSafety: 'All',
+        nextSort: 'safety',
+        nextSearch: '',
+        append: false,
       });
-      setPredictionResult(normalized);
+
       setTimeout(() => {
         resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
       }, 100);
@@ -376,7 +553,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
           state: stateFilter.trim() || 'All India',
           district: cityOrDistrict.trim() || 'Any',
           city: cityOrDistrict.trim() || 'Any',
-          totalFound: data.totalFound || 0,
+          totalFound: normalized?.totalFound || 0,
           createdAt: serverTimestamp(),
         }).catch(() => {});
       }
@@ -390,6 +567,129 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
       setIsPredicting(false);
     }
   };
+
+  const handleLoadMore = useCallback(async () => {
+    if (isLoadingMore || isPredicting || isFilteringServer || !hasMore || !lastQueryPayloadRef.current) return;
+    setIsLoadingMore(true);
+    try {
+      const { basePayload, reqMeta } = lastQueryPayloadRef.current;
+      await executePredictFetch({
+        basePayload,
+        reqMeta,
+        targetPage: page + 1,
+        nextSafety: safetyFilter,
+        nextSort: sortBy,
+        nextSearch: resultSearch,
+        append: true,
+      });
+    } catch {
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, isPredicting, isFilteringServer, hasMore, page, safetyFilter, sortBy, resultSearch, executePredictFetch]);
+
+  const applyServerFilterOrSort = useCallback(
+    async ({ nextSafety = safetyFilter, nextSort = sortBy, nextSearch = resultSearch }) => {
+      if (allUnfilteredLoaded || !lastQueryPayloadRef.current) return;
+      setIsFilteringServer(true);
+      try {
+        const { basePayload, reqMeta } = lastQueryPayloadRef.current;
+        await executePredictFetch({
+          basePayload,
+          reqMeta,
+          targetPage: 1,
+          nextSafety,
+          nextSort,
+          nextSearch,
+          append: false,
+        });
+      } catch {
+      } finally {
+        setIsFilteringServer(false);
+      }
+    },
+    [allUnfilteredLoaded, safetyFilter, sortBy, resultSearch, executePredictFetch]
+  );
+
+  const handleSafetyChange = useCallback(
+    (nextChip) => {
+      setSafetyFilter(nextChip);
+      applyServerFilterOrSort({ nextSafety: nextChip, nextSort: sortBy, nextSearch: resultSearch });
+    },
+    [sortBy, resultSearch, applyServerFilterOrSort]
+  );
+
+  const handleSortCycle = useCallback(() => {
+    const nextSort = sortBy === 'safety' ? 'rank' : sortBy === 'rank' ? 'marks' : 'safety';
+    setSortBy(nextSort);
+    applyServerFilterOrSort({ nextSafety: safetyFilter, nextSort, nextSearch: resultSearch });
+  }, [sortBy, safetyFilter, resultSearch, applyServerFilterOrSort]);
+
+  const handleSearchChange = useCallback(
+    (val) => {
+      setResultSearch(val);
+      if (allUnfilteredLoaded || !lastQueryPayloadRef.current) return;
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = setTimeout(() => {
+        applyServerFilterOrSort({ nextSafety: safetyFilter, nextSort: sortBy, nextSearch: val });
+      }, 280);
+    },
+    [allUnfilteredLoaded, safetyFilter, sortBy, applyServerFilterOrSort]
+  );
+
+  const handleOpenCollegeDetails = useCallback(
+    async (col) => {
+      setModalAllCategories(false);
+      const cachedFull = detailCacheRef.current.get(col.id);
+      if (cachedFull) {
+        setSelectedCollege({ ...col, yearlyCutoffs: cachedFull.yearlyCutoffs || col.yearlyCutoffs });
+        return;
+      }
+
+      // Open immediately with in-memory matchedYearlyCutoffs (0ms!)
+      setSelectedCollege(col);
+
+      // Prefetch full 5-year all-category breakdown quietly if compact list omitted it
+      if ((!col.yearlyCutoffs || col.yearlyCutoffs.length === 0) && /^[0-9a-fA-F]{24}$/.test(String(col.id))) {
+        setIsDetailLoading(true);
+        try {
+          const r = await fetch(`${apiBase}/api/colleges/cutoff-detail/${col.id}`);
+          const d = await r.json().catch(() => null);
+          if (d?.success && d?.college) {
+            detailCacheRef.current.set(col.id, d.college);
+            setSelectedCollege((prev) =>
+              prev && prev.id === col.id
+                ? {
+                    ...prev,
+                    yearlyCutoffs: d.college.yearlyCutoffs || prev.yearlyCutoffs,
+                    officialWebsiteUrl: d.college.officialWebsiteUrl || prev.officialWebsiteUrl,
+                  }
+                : prev
+            );
+          }
+        } catch {
+        } finally {
+          setIsDetailLoading(false);
+        }
+      }
+    },
+    [apiBase]
+  );
+
+  useEffect(() => {
+    const el = loadMoreSentinelRef.current;
+    if (!el || !hasMore || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          handleLoadMore();
+        }
+      },
+      { rootMargin: '240px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, handleLoadMore]);
 
   const availableStatesForExam = useMemo(() => {
     const byEx = facets.statesByExam?.[examName];
@@ -872,7 +1172,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         key={tile.key}
                         type="button"
                         onClick={() =>
-                          setSafetyFilter((prev) => (prev === tile.key ? 'All' : tile.key))
+                          handleSafetyChange(safetyFilter === tile.key ? 'All' : tile.key)
                         }
                         className={`rounded-2xl border p-2.5 sm:p-3.5 text-center transition-all ${tile.cls} ${
                           safetyFilter === tile.key ? 'ring-2 ring-offset-1 ring-emerald-500' : ''
@@ -895,7 +1195,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                           <button
                             key={chip}
                             type="button"
-                            onClick={() => setSafetyFilter(chip)}
+                            onClick={() => handleSafetyChange(chip)}
                             className={`px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black border whitespace-nowrap shrink-0 transition-all ${
                               active
                                 ? 'bg-[#095954] border-[#095954] text-white'
@@ -919,16 +1219,14 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         <input
                           type="text"
                           value={resultSearch}
-                          onChange={(e) => setResultSearch(e.target.value)}
+                          onChange={(e) => handleSearchChange(e.target.value)}
                           placeholder="Search college, city, state..."
                           className={`w-full pl-9 pr-3 py-2 min-h-[40px] rounded-xl border text-base sm:text-xs font-semibold outline-none ${inputSurface}`}
                         />
                       </div>
                       <button
                         type="button"
-                        onClick={() =>
-                          setSortBy((s) => (s === 'safety' ? 'rank' : s === 'rank' ? 'marks' : 'safety'))
-                        }
+                        onClick={handleSortCycle}
                         className={`px-3 py-2 min-h-[40px] rounded-xl border text-xs font-black flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                           isDark
                             ? 'bg-slate-800 border-slate-700 text-slate-200'
@@ -942,8 +1240,18 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </div>
                 </div>
 
-                {/* College Cards List */}
-                {filteredColleges.length === 0 ? (
+                {/* College Cards List (10-at-a-time Real-Time Infinite Scroll) */}
+                {isFilteringServer ? (
+                  <div className="space-y-3.5">
+                    {[1, 2, 3].map((idx) => (
+                      <div key={idx} className={`rounded-3xl border p-5 animate-pulse ${cardSurface}`}>
+                        <div className="h-5 w-32 bg-gray-200 dark:bg-slate-800 rounded-full mb-3" />
+                        <div className="h-6 w-3/4 bg-gray-200 dark:bg-slate-800 rounded-lg mb-2" />
+                        <div className="h-14 w-full bg-gray-200 dark:bg-slate-800 rounded-2xl" />
+                      </div>
+                    ))}
+                  </div>
+                ) : filteredColleges.length === 0 ? (
                   <div className={`rounded-3xl border p-8 text-center ${cardSurface}`}>
                     <AlertCircle size={32} className="mx-auto text-amber-500 mb-3" />
                     <h3 className="font-black text-lg">No Matching Colleges Found</h3>
@@ -953,113 +1261,39 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </div>
                 ) : (
                   <div className="space-y-3.5">
-                    {filteredColleges.map((col, idx) => {
-                      const sStyle = SAFETY_STYLES[col.safetyCategory] || SAFETY_STYLES.Target;
-                      const badgeCls = isDark ? sStyle.dark : sStyle.light;
-                      const resolvedSite = resolveCollegeWebsiteUrl(col);
+                    {filteredColleges.map((col, idx) => (
+                      <CollegeResultCard
+                        key={`${col.id}_${idx}`}
+                        col={col}
+                        isDark={isDark}
+                        cardSurface={cardSurface}
+                        mutedText={mutedText}
+                        onOpenDetails={handleOpenCollegeDetails}
+                      />
+                    ))}
 
-                      return (
-                        <div
-                          key={`${col.id}_${idx}`}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => {
-                            setModalAllCategories(false);
-                            setSelectedCollege(col);
-                          }}
-                          onKeyDown={(evt) => {
-                            if (evt.key === 'Enter' || evt.key === ' ') {
-                              evt.preventDefault();
-                              setModalAllCategories(false);
-                              setSelectedCollege(col);
-                            }
-                          }}
-                          className={`w-full text-left rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-emerald-500/60 transition-all cursor-pointer group active:scale-[0.995] ${cardSurface}`}
+                    {hasMore && (
+                      <div ref={loadMoreSentinelRef} className="py-4 flex flex-col items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleLoadMore}
+                          disabled={isLoadingMore}
+                          className={`px-5 py-2.5 rounded-xl border text-xs font-black inline-flex items-center gap-2 transition-all ${
+                            isDark
+                              ? 'bg-slate-900 border-slate-700 text-emerald-300 hover:bg-slate-800'
+                              : 'bg-white border-emerald-200 text-[#095954] hover:bg-emerald-50 shadow-sm'
+                          }`}
                         >
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] font-black border ${badgeCls}`}
-                              >
-                                <span className={`w-2 h-2 rounded-full ${sStyle.dot}`} />
-                                {col.safetyCategory}
-                              </span>
-                              <TrendBadge trend={col.trend} isDark={isDark} />
-                            </div>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-[#095954] border border-emerald-200 text-[11px] font-black shrink-0 whitespace-nowrap group-hover:bg-[#095954] group-hover:text-white transition-colors">
-                              5-Yr Details <ChevronRight size={13} />
-                            </span>
-                          </div>
-
-                          <h3 className="text-[15px] sm:text-lg font-black leading-snug mb-1 break-words">
-                            {col.collegeName}
-                          </h3>
-                          <p className={`text-[11px] sm:text-xs font-semibold flex items-start gap-1.5 mb-3 ${mutedText}`}>
-                            <MapPin size={13} className="shrink-0 mt-0.5" />
-                            <span className="leading-snug">
-                              {Array.from(new Set([col.city, col.district, col.state].filter(Boolean))).join(', ') || 'India'} •{' '}
-                              {col.examName}
-                            </span>
-                          </p>
-
-                          <div
-                            className={`grid grid-cols-3 gap-1.5 sm:gap-2.5 rounded-2xl p-2.5 sm:p-3 border ${
-                              isDark
-                                ? 'bg-slate-800/70 border-slate-700'
-                                : 'bg-gray-50 border-gray-200/70'
-                            }`}
-                          >
-                            <div className="text-center sm:text-left">
-                              <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
-                                5-Yr Avg Rank
-                              </p>
-                              <p className="text-xs sm:text-sm font-black mt-0.5 truncate">
-                                {col.categoryAverageCutoff?.rank > 0
-                                  ? `#${col.categoryAverageCutoff.rank.toLocaleString('en-IN')}`
-                                  : '—'}
-                              </p>
-                            </div>
-                            <div className="text-center sm:text-left border-x border-gray-200/60 dark:border-slate-700/60 px-1 sm:border-x-0 sm:px-0">
-                              <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
-                                5-Yr Avg Marks
-                              </p>
-                              <p className="text-xs sm:text-sm font-black text-emerald-600 mt-0.5 truncate">
-                                {col.categoryAverageCutoff?.marks > 0
-                                  ? col.categoryAverageCutoff.marks
-                                  : '—'}
-                              </p>
-                            </div>
-                            <div className="text-center sm:text-left">
-                              <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
-                                {col.latestCutoff?.year || 2026} Cutoff
-                              </p>
-                              <p className="text-[11px] sm:text-xs font-bold mt-0.5 truncate">
-                                {col.latestCutoff?.rank
-                                  ? `#${col.latestCutoff.rank.toLocaleString('en-IN')}`
-                                  : col.latestCutoff?.marks
-                                    ? `${col.latestCutoff.marks}%`
-                                    : '—'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200/70 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
-                            <span className="inline-flex items-center gap-1 font-extrabold text-[#095954] dark:text-emerald-400">
-                              View 2022–2026 Cutoffs
-                            </span>
-                            <a
-                              href={resolvedSite.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(evt) => evt.stopPropagation()}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-black hover:underline shrink-0"
-                            >
-                              {resolvedSite.isDirect ? 'Website' : 'Search'} <ExternalLink size={11} />
-                            </a>
-                          </div>
-                        </div>
-                      );
-                    })}
+                          {isLoadingMore ? (
+                            <>
+                              <Loader2 size={14} className="animate-spin" /> Loading next 10 colleges...
+                            </>
+                          ) : (
+                            <>Load More Colleges ({filteredColleges.length} loaded)</>
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </>
@@ -1209,7 +1443,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                             : 'bg-gray-100 border-gray-200 text-gray-600'
                       }`}
                     >
-                      All Categories
+                      All Categories {isDetailLoading ? '...' : ''}
                     </button>
                   </div>
                 </div>
