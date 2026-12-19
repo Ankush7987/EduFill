@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Upload, Trash2, Search, Database, FileText, Loader2, AlertCircle, RefreshCw, Filter, AlertTriangle, Sparkles, Plus, Edit, Save, X, Lock, LogOut, GraduationCap, Activity, Download, ChevronDown, MapPin, CheckCircle2, ShieldAlert, GitMerge, Copy, Replace, ShieldCheck } from 'lucide-react';
+import { Upload, Trash2, Search, Database, FileText, Loader2, AlertCircle, RefreshCw, Filter, AlertTriangle, Sparkles, Plus, Edit, Save, X, Lock, LogOut, GraduationCap, Activity, Download, ChevronDown, MapPin, CheckCircle2, ShieldAlert, GitMerge, Copy, Replace, ShieldCheck, FileJson } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { getApiBaseUrl } from '../utils/apiBase';
 import { generateCollegeDatabasePdf } from '../utils/collegePdfExport';
+import CollegeCutoffsManager from '../components/admin/CollegeCutoffsManager';
 
 // 🚀 FIXED: Added custom SEO component for noindex feature
 import SEO from '../components/SEO';
@@ -173,6 +174,7 @@ export default function AdminDashboard() {
     }
   };
   
+  const [adminWorkspace, setAdminWorkspace] = useState('cutoffs_5yr'); // 'cutoffs_5yr' | 'legacy_pdf'
   const [activeExamMode, setActiveExamMode] = useState('NEET'); 
 
   const [file, setFile] = useState(null);
@@ -739,6 +741,36 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {/* Workspace Switcher */}
+        <div className="flex bg-white rounded-2xl shadow-sm border border-gray-200 p-1.5 gap-2">
+          <button
+            type="button"
+            onClick={() => setAdminWorkspace('cutoffs_5yr')}
+            className={`flex-1 py-3 px-4 rounded-xl font-black text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
+              adminWorkspace === 'cutoffs_5yr'
+                ? 'bg-slate-900 text-white shadow-md'
+                : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <FileJson size={18} /> 5-Year Predictor Cutoffs (JSON &amp; Matrix)
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdminWorkspace('legacy_pdf')}
+            className={`flex-1 py-3 px-4 rounded-xl font-black text-sm sm:text-base flex items-center justify-center gap-2 transition-all ${
+              adminWorkspace === 'legacy_pdf'
+                ? 'bg-indigo-600 text-white shadow-md'
+                : 'text-gray-600 hover:bg-gray-100'
+            }`}
+          >
+            <FileText size={18} /> Legacy MCC PDF &amp; CSV Manager
+          </button>
+        </div>
+
+        {adminWorkspace === 'cutoffs_5yr' ? (
+          <CollegeCutoffsManager apiBaseUrl={API_BASE_URL} getAuthHeaders={getAuthHeaders} />
+        ) : (
+        <>
         {/* 🌟 EXAM MODE TABS */}
         <div className="flex bg-white rounded-2xl shadow-sm border p-2 mb-2">
             <button onClick={() => {setActiveExamMode('NEET'); setActiveFilter('All'); setFile(null); setUploadMessage('');}} className={`flex-1 py-3 font-black text-lg rounded-xl flex items-center justify-center gap-2 transition-all ${activeExamMode === 'NEET' ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:bg-gray-100'}`}>
@@ -921,6 +953,8 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+        </>
+        )}
       </div>
 
       {/* ========================================== */}
