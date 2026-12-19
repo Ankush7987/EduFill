@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -58,6 +59,21 @@ const SAFETY_STYLES = {
 
 function isValidHttpUrl(url) {
   return /^https?:\/\/.+/i.test(String(url || '').trim());
+}
+
+function resolveCollegeWebsiteUrl(col = {}) {
+  const raw =
+    col.officialWebsiteUrl || col.websiteUrl || col.website || col.url || '';
+  if (isValidHttpUrl(raw)) {
+    return { url: String(raw).trim(), isDirect: true };
+  }
+  const q = [col.collegeName || col.name || 'College', col.city, col.state, 'official website']
+    .filter(Boolean)
+    .join(' ');
+  return {
+    url: `https://www.google.com/search?q=${encodeURIComponent(q)}`,
+    isDirect: false,
+  };
 }
 
 function normalizePredictApiResponse(data, reqMeta) {
@@ -231,6 +247,23 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   const [selectedCollege, setSelectedCollege] = useState(null);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const resultsRef = useRef(null);
+
+  useEffect(() => {
+    if (!selectedCollege && !howItWorksOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (evt) => {
+      if (evt.key === 'Escape') {
+        setSelectedCollege(null);
+        setHowItWorksOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedCollege, howItWorksOpen]);
 
   useEffect(() => {
     let active = true;
@@ -426,56 +459,56 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#071F1D] via-[#095954] to-[#0D3B66] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-9 pb-14">
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-extrabold tracking-wide backdrop-blur-sm">
-              <Sparkles size={14} className="text-emerald-300" />
-              <span>5-Year AI + MongoDB Cutoff Engine (2022–2026)</span>
+        <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 pt-5 pb-10 sm:pt-9 sm:pb-14">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 sm:mb-5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-[11px] sm:text-xs font-extrabold tracking-wide backdrop-blur-sm">
+              <Sparkles size={13} className="text-emerald-300 shrink-0" />
+              <span>5-Year Cutoff Engine (2022–2026)</span>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
               {facets.totalCollegeCutoffs !== null && (
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3.5 py-1.5 text-xs font-black text-emerald-100">
-                  <Database size={13} />
-                  <span>{facets.totalCollegeCutoffs} Colleges Indexed</span>
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 sm:px-3.5 py-1 text-[11px] sm:text-xs font-black text-emerald-100">
+                  <Database size={12} className="shrink-0" />
+                  <span>{facets.totalCollegeCutoffs} Colleges</span>
                 </div>
               )}
               <button
                 type="button"
                 onClick={() => setIsDark((d) => !d)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1.5 text-xs font-bold"
+                className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold min-h-[30px]"
                 title="Toggle Dark / Light Theme"
               >
-                {isDark ? <Sun size={14} /> : <Moon size={14} />}
+                {isDark ? <Sun size={13} /> : <Moon size={13} />}
                 <span>{isDark ? 'Light' : 'Dark'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => setHowItWorksOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1.5 text-xs font-bold"
+                className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold min-h-[30px]"
               >
-                <HelpCircle size={14} /> Guide
+                <HelpCircle size={13} /> Guide
               </button>
             </div>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight max-w-3xl">
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight max-w-3xl">
             Predict Your <span className="text-emerald-300">Safe, Target &amp; Dream</span> Colleges
           </h1>
-          <p className="mt-3 text-sm sm:text-base text-slate-200 max-w-2xl font-medium">
-            Compare your Rank or Marks against 5 years of verified cutoffs (2022–2026), view competition trends, and inspect year-wise tables instantly.
+          <p className="mt-2 sm:mt-3 text-xs sm:text-base text-slate-200 max-w-2xl font-medium leading-relaxed">
+            Compare Rank or Marks against 5 years of verified cutoffs (2022–2026) across India.
           </p>
         </div>
       </section>
 
-      {/* Main Content Workspace */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 pb-16 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Main Content Workspace (pb-24 clears mobile bottom quick-action bar cleanly) */}
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 -mt-5 sm:-mt-7 pb-24 lg:pb-16 relative z-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
           {/* Left Form Panel */}
-          <div className={`lg:col-span-5 rounded-3xl border shadow-xl p-6 sm:p-7 ${cardSurface}`}>
+          <div className={`lg:col-span-5 rounded-2xl sm:rounded-3xl border shadow-xl p-4 sm:p-7 ${cardSurface}`}>
             {/* 2 Clear Tabs: Rank-wise vs Marks/Number-wise */}
             <div
-              className={`grid grid-cols-2 gap-2 p-1.5 rounded-2xl border mb-6 ${
+              className={`grid grid-cols-2 gap-1.5 sm:gap-2 p-1.5 rounded-2xl border mb-4 sm:mb-6 ${
                 isDark ? 'bg-slate-800 border-slate-700' : 'bg-gray-100 border-gray-200'
               }`}
             >
@@ -486,7 +519,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   setInputValue('');
                   setErrorMsg('');
                 }}
-                className={`py-3 px-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all ${
+                className={`py-2.5 sm:py-3 px-2 sm:px-3 rounded-xl font-black text-[11px] sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all ${
                   mode === 'rank'
                     ? 'bg-[#095954] text-white shadow-md'
                     : isDark
@@ -494,7 +527,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       : 'text-gray-600 hover:bg-white/70'
                 }`}
               >
-                <Trophy size={16} /> Rank-wise
+                <Trophy size={15} className="shrink-0" /> Rank-wise
               </button>
               <button
                 type="button"
@@ -503,7 +536,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   setInputValue('');
                   setErrorMsg('');
                 }}
-                className={`py-3 px-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all ${
+                className={`py-2.5 sm:py-3 px-2 sm:px-3 rounded-xl font-black text-[11px] sm:text-sm flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-all ${
                   mode === 'marks'
                     ? 'bg-[#095954] text-white shadow-md'
                     : isDark
@@ -511,7 +544,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       : 'text-gray-600 hover:bg-white/70'
                 }`}
               >
-                <Award size={16} /> Marks / Number-wise
+                <Award size={15} className="shrink-0" /> Marks / Score-wise
               </button>
             </div>
 
@@ -578,15 +611,15 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
               </div>
 
               {/* Category & Quota */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5">
                 <div>
-                  <label className={`block text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
+                  <label className={`block text-[11px] sm:text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
                     Category
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none ${inputSurface}`}
+                    className={`w-full rounded-xl border-2 px-3 py-2.5 min-h-[44px] text-base sm:text-sm font-bold outline-none ${inputSurface}`}
                   >
                     {facets.categories.map((cat) => (
                       <option key={cat} value={cat}>
@@ -597,13 +630,13 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 </div>
 
                 <div>
-                  <label className={`block text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
+                  <label className={`block text-[11px] sm:text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
                     Quota
                   </label>
                   <select
                     value={quota}
                     onChange={(e) => setQuota(e.target.value)}
-                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none ${inputSurface}`}
+                    className={`w-full rounded-xl border-2 px-3 py-2.5 min-h-[44px] text-base sm:text-sm font-bold outline-none ${inputSurface}`}
                   >
                     {facets.quotas.map((q) => (
                       <option key={q} value={q}>
@@ -615,9 +648,9 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
               </div>
 
               {/* Cascading State -> District / City Selectors (All-India DB driven) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5">
                 <div>
-                  <label className={`block text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
+                  <label className={`block text-[11px] sm:text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
                     State (India)
                   </label>
                   <select
@@ -626,7 +659,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       setStateFilter(e.target.value);
                       setCityOrDistrict('');
                     }}
-                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none ${inputSurface}`}
+                    className={`w-full rounded-xl border-2 px-3 py-2.5 min-h-[44px] text-base sm:text-sm font-bold outline-none ${inputSurface}`}
                   >
                     <option value="">
                       All India ({availableStatesForExam.length} States)
@@ -640,13 +673,13 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 </div>
 
                 <div>
-                  <label className={`block text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
+                  <label className={`block text-[11px] sm:text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
                     District / City
                   </label>
                   <select
                     value={cityOrDistrict}
                     onChange={(e) => setCityOrDistrict(e.target.value)}
-                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none ${inputSurface}`}
+                    className={`w-full rounded-xl border-2 px-3 py-2.5 min-h-[44px] text-base sm:text-sm font-bold outline-none ${inputSurface}`}
                   >
                     <option value="">
                       {stateFilter
@@ -664,7 +697,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
 
               {/* Optional Student Info for Counselling Lead */}
               {!autoFillMobile && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <div>
                     <label className={`block text-[11px] font-bold mb-1 ${mutedText}`}>
                       Name (Optional)
@@ -674,7 +707,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       value={studentName}
                       onChange={(e) => setStudentName(e.target.value)}
                       placeholder="Student Name"
-                      className={`w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none ${inputSurface}`}
+                      className={`w-full rounded-xl border px-3 py-2.5 min-h-[42px] text-base sm:text-xs font-semibold outline-none ${inputSurface}`}
                     />
                   </div>
                   <div>
@@ -686,7 +719,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       value={studentMobile}
                       onChange={(e) => setStudentMobile(e.target.value)}
                       placeholder="10-digit number"
-                      className={`w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none ${inputSurface}`}
+                      className={`w-full rounded-xl border px-3 py-2.5 min-h-[42px] text-base sm:text-xs font-semibold outline-none ${inputSurface}`}
                     />
                   </div>
                 </div>
@@ -781,29 +814,29 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
             ) : (
               <>
                 {/* Top Summary Bar */}
-                <div className={`rounded-3xl border shadow-sm p-5 space-y-4 ${cardSurface}`}>
+                <div className={`rounded-2xl sm:rounded-3xl border shadow-sm p-4 sm:p-5 space-y-3.5 sm:space-y-4 ${cardSurface}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-lg font-black">
+                    <div className="min-w-0">
+                      <h2 className="text-base sm:text-lg font-black leading-snug">
                         {predictionResult.totalFound} Colleges Matched ({predictionResult.examName})
                       </h2>
-                      <p className={`text-xs font-semibold ${mutedText}`}>
+                      <p className={`text-[11px] sm:text-xs font-semibold mt-0.5 leading-relaxed ${mutedText}`}>
                         Mode: {predictionResult.mode === 'rank' ? `Rank #${Number(predictionResult.value).toLocaleString('en-IN')}` : `${predictionResult.value} Marks`}
-                        {predictionResult.calculatedRank ? ` (Calculated DB Rank: #${Number(predictionResult.calculatedRank).toLocaleString('en-IN')})` : ''}
+                        {predictionResult.calculatedRank ? ` (DB Rank: #${Number(predictionResult.calculatedRank).toLocaleString('en-IN')})` : ''}
                         {' '}• {predictionResult.category} • {predictionResult.quota}
                         {predictionResult.state ? ` • ${predictionResult.state}` : ''}
                       </p>
                       {predictionResult.calculatedRank > 0 && (
                         <div
-                          className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black border ${
+                          className={`mt-2 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-black border leading-snug ${
                             isDark
                               ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300'
                               : 'bg-emerald-50 border-emerald-200 text-[#095954]'
                           }`}
                         >
-                          <Award size={13} />
+                          <Award size={13} className="shrink-0" />
                           <span>
-                            {predictionResult.value} Marks converted to Rank #{Number(predictionResult.calculatedRank).toLocaleString('en-IN')} via 5-Year DB Cutoffs
+                            {predictionResult.value} Marks → Rank #{Number(predictionResult.calculatedRank).toLocaleString('en-IN')} (5-Yr DB)
                           </span>
                         </div>
                       )}
@@ -811,7 +844,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </div>
 
                   {/* Safe / Target / Dream Summary Counters */}
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     {[
                       {
                         key: 'Safe',
@@ -841,12 +874,12 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         onClick={() =>
                           setSafetyFilter((prev) => (prev === tile.key ? 'All' : tile.key))
                         }
-                        className={`rounded-2xl border p-3.5 text-center transition-all ${tile.cls} ${
+                        className={`rounded-2xl border p-2.5 sm:p-3.5 text-center transition-all ${tile.cls} ${
                           safetyFilter === tile.key ? 'ring-2 ring-offset-1 ring-emerald-500' : ''
                         }`}
                       >
-                        <div className="text-2xl font-black">{tile.count}</div>
-                        <div className="text-[11px] font-black uppercase tracking-wider mt-0.5">
+                        <div className="text-xl sm:text-2xl font-black">{tile.count}</div>
+                        <div className="text-[10px] sm:text-[11px] font-black uppercase tracking-wider mt-0.5">
                           {tile.key}
                         </div>
                       </button>
@@ -854,8 +887,8 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </div>
 
                   {/* Filter Chips + Search + Sort */}
-                  <div className="flex flex-col sm:flex-row gap-3 pt-1">
-                    <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 pt-1">
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                       {['All', 'Safe', 'Target', 'Dream'].map((chip) => {
                         const active = safetyFilter === chip;
                         return (
@@ -863,7 +896,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                             key={chip}
                             type="button"
                             onClick={() => setSafetyFilter(chip)}
-                            className={`px-3.5 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                            className={`px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black border whitespace-nowrap shrink-0 transition-all ${
                               active
                                 ? 'bg-[#095954] border-[#095954] text-white'
                                 : isDark
@@ -878,7 +911,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                     </div>
 
                     <div className="flex flex-1 gap-2">
-                      <div className="relative flex-1">
+                      <div className="relative flex-1 min-w-0">
                         <Search
                           size={15}
                           className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
@@ -887,8 +920,8 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                           type="text"
                           value={resultSearch}
                           onChange={(e) => setResultSearch(e.target.value)}
-                          placeholder="Filter by college, city, district..."
-                          className={`w-full pl-9 pr-3 py-1.5 rounded-xl border text-xs font-semibold outline-none ${inputSurface}`}
+                          placeholder="Search college, city, state..."
+                          className={`w-full pl-9 pr-3 py-2 min-h-[40px] rounded-xl border text-base sm:text-xs font-semibold outline-none ${inputSurface}`}
                         />
                       </div>
                       <button
@@ -896,7 +929,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         onClick={() =>
                           setSortBy((s) => (s === 'safety' ? 'rank' : s === 'rank' ? 'marks' : 'safety'))
                         }
-                        className={`px-3 py-1.5 rounded-xl border text-xs font-black flex items-center gap-1.5 shrink-0 ${
+                        className={`px-3 py-2 min-h-[40px] rounded-xl border text-xs font-black flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
                           isDark
                             ? 'bg-slate-800 border-slate-700 text-slate-200'
                             : 'bg-gray-50 border-gray-200 text-gray-700'
@@ -920,86 +953,111 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </div>
                 ) : (
                   <div className="space-y-3.5">
-                    {filteredColleges.map((col) => {
+                    {filteredColleges.map((col, idx) => {
                       const sStyle = SAFETY_STYLES[col.safetyCategory] || SAFETY_STYLES.Target;
                       const badgeCls = isDark ? sStyle.dark : sStyle.light;
+                      const resolvedSite = resolveCollegeWebsiteUrl(col);
 
                       return (
-                        <button
-                          key={col.id}
-                          type="button"
+                        <div
+                          key={`${col.id}_${idx}`}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => {
                             setModalAllCategories(false);
                             setSelectedCollege(col);
                           }}
-                          className={`w-full text-left rounded-3xl border p-5 shadow-sm hover:shadow-md transition-all group ${cardSurface}`}
+                          onKeyDown={(evt) => {
+                            if (evt.key === 'Enter' || evt.key === ' ') {
+                              evt.preventDefault();
+                              setModalAllCategories(false);
+                              setSelectedCollege(col);
+                            }
+                          }}
+                          className={`w-full text-left rounded-2xl sm:rounded-3xl border p-4 sm:p-5 shadow-sm hover:shadow-lg hover:border-emerald-500/60 transition-all cursor-pointer group active:scale-[0.995] ${cardSurface}`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black border ${badgeCls}`}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] font-black border ${badgeCls}`}
                               >
                                 <span className={`w-2 h-2 rounded-full ${sStyle.dot}`} />
                                 {col.safetyCategory}
                               </span>
                               <TrendBadge trend={col.trend} isDark={isDark} />
                             </div>
-                            <span className="text-[11px] font-black text-emerald-600 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-                              5-Yr Details <ChevronRight size={14} />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-[#095954] border border-emerald-200 text-[11px] font-black shrink-0 whitespace-nowrap group-hover:bg-[#095954] group-hover:text-white transition-colors">
+                              5-Yr Details <ChevronRight size={13} />
                             </span>
                           </div>
 
-                          <h3 className="text-base sm:text-lg font-black leading-snug mb-1">
+                          <h3 className="text-[15px] sm:text-lg font-black leading-snug mb-1 break-words">
                             {col.collegeName}
                           </h3>
-                          <p className={`text-xs font-semibold flex items-center gap-1.5 mb-3 ${mutedText}`}>
-                            <MapPin size={13} className="shrink-0" />
-                            <span>
+                          <p className={`text-[11px] sm:text-xs font-semibold flex items-start gap-1.5 mb-3 ${mutedText}`}>
+                            <MapPin size={13} className="shrink-0 mt-0.5" />
+                            <span className="leading-snug">
                               {Array.from(new Set([col.city, col.district, col.state].filter(Boolean))).join(', ') || 'India'} •{' '}
                               {col.examName}
                             </span>
                           </p>
 
                           <div
-                            className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 rounded-2xl p-3 border ${
+                            className={`grid grid-cols-3 gap-1.5 sm:gap-2.5 rounded-2xl p-2.5 sm:p-3 border ${
                               isDark
                                 ? 'bg-slate-800/70 border-slate-700'
                                 : 'bg-gray-50 border-gray-200/70'
                             }`}
                           >
-                            <div>
-                              <p className={`text-[10px] font-black uppercase ${mutedText}`}>
+                            <div className="text-center sm:text-left">
+                              <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
                                 5-Yr Avg Rank
                               </p>
-                              <p className="text-sm font-black mt-0.5">
+                              <p className="text-xs sm:text-sm font-black mt-0.5 truncate">
                                 {col.categoryAverageCutoff?.rank > 0
-                                  ? col.categoryAverageCutoff.rank.toLocaleString('en-IN')
+                                  ? `#${col.categoryAverageCutoff.rank.toLocaleString('en-IN')}`
                                   : '—'}
                               </p>
                             </div>
-                            <div>
-                              <p className={`text-[10px] font-black uppercase ${mutedText}`}>
+                            <div className="text-center sm:text-left border-x border-gray-200/60 dark:border-slate-700/60 px-1 sm:border-x-0 sm:px-0">
+                              <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
                                 5-Yr Avg Marks
                               </p>
-                              <p className="text-sm font-black text-emerald-600 mt-0.5">
+                              <p className="text-xs sm:text-sm font-black text-emerald-600 mt-0.5 truncate">
                                 {col.categoryAverageCutoff?.marks > 0
                                   ? col.categoryAverageCutoff.marks
                                   : '—'}
                               </p>
                             </div>
-                            <div className="col-span-2 sm:col-span-1">
-                              <p className={`text-[10px] font-black uppercase ${mutedText}`}>
-                                Latest ({col.latestCutoff?.year || 2026})
+                            <div className="text-center sm:text-left">
+                              <p className={`text-[9px] sm:text-[10px] font-black uppercase tracking-tight ${mutedText}`}>
+                                {col.latestCutoff?.year || 2026} Cutoff
                               </p>
-                              <p className="text-xs font-bold mt-0.5">
+                              <p className="text-[11px] sm:text-xs font-bold mt-0.5 truncate">
                                 {col.latestCutoff?.rank
-                                  ? `Rank ${col.latestCutoff.rank.toLocaleString('en-IN')}`
-                                  : '—'}{' '}
-                                {col.latestCutoff?.marks ? `(${col.latestCutoff.marks})` : ''}
+                                  ? `#${col.latestCutoff.rank.toLocaleString('en-IN')}`
+                                  : col.latestCutoff?.marks
+                                    ? `${col.latestCutoff.marks}%`
+                                    : '—'}
                               </p>
                             </div>
                           </div>
-                        </button>
+
+                          <div className="mt-3 pt-2.5 border-t border-dashed border-gray-200/70 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+                            <span className="inline-flex items-center gap-1 font-extrabold text-[#095954] dark:text-emerald-400">
+                              View 2022–2026 Cutoffs
+                            </span>
+                            <a
+                              href={resolvedSite.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(evt) => evt.stopPropagation()}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 font-black hover:underline shrink-0"
+                            >
+                              {resolvedSite.isDirect ? 'Website' : 'Search'} <ExternalLink size={11} />
+                            </a>
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
@@ -1010,21 +1068,32 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         </div>
       </main>
 
-      {/* College Details Modal (Complete 2022–2026 Table + 5-Yr Avg + Visit Official Website) */}
-      {selectedCollege && (
-        <div className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      {/* College Details Modal rendered via React Portal above all stacking contexts */}
+      {selectedCollege &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className={`w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border max-h-[92vh] flex flex-col overflow-hidden ${cardSurface}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedCollege.collegeName}
+            onClick={() => setSelectedCollege(null)}
+            style={{ position: 'fixed', inset: 0, zIndex: 9999 }}
+            className="bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
           >
             <div
-              className={`p-5 border-b flex items-start justify-between gap-3 ${
+              onClick={(evt) => evt.stopPropagation()}
+              className={`w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl border max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden ${cardSurface}`}
+            >
+            <div className="w-12 h-1.5 rounded-full bg-gray-300 dark:bg-slate-700 mx-auto mt-2.5 mb-1 shrink-0 sm:hidden" />
+            <div
+              className={`px-4 py-3.5 sm:p-5 border-b flex items-start justify-between gap-3 ${
                 isDark ? 'border-slate-800' : 'border-gray-100'
               }`}
             >
-              <div>
-                <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1.5 sm:mb-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black border ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] font-black border ${
                       (SAFETY_STYLES[selectedCollege.safetyCategory] || SAFETY_STYLES.Target)[
                         isDark ? 'dark' : 'light'
                       ]
@@ -1034,32 +1103,42 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </span>
                   <TrendBadge trend={selectedCollege.trend} isDark={isDark} />
                   <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-black ${
+                    className={`px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] font-black ${
                       isDark ? 'bg-indigo-950 text-indigo-300' : 'bg-indigo-50 text-indigo-700'
                     }`}
                   >
                     {selectedCollege.examName}
                   </span>
                 </div>
-                <h3 className="text-lg sm:text-xl font-black leading-snug">
+                <h3 className="text-base sm:text-xl font-black leading-snug break-words">
                   {selectedCollege.collegeName}
                 </h3>
-                <p className={`text-xs font-semibold mt-1 flex items-center gap-1.5 ${mutedText}`}>
-                  <MapPin size={13} />
-                  <span>
-                    {[
-                      selectedCollege.city && `City: ${selectedCollege.city}`,
-                      selectedCollege.district && selectedCollege.district !== selectedCollege.city && `District: ${selectedCollege.district}`,
-                      selectedCollege.state && `State: ${selectedCollege.state}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' • ') || 'India'}
-                  </span>
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                  {[
+                    selectedCollege.city && `City: ${selectedCollege.city}`,
+                    selectedCollege.district && selectedCollege.district !== selectedCollege.city && `Dist: ${selectedCollege.district}`,
+                    selectedCollege.state && `State: ${selectedCollege.state}`,
+                  ]
+                    .filter(Boolean)
+                    .map((locChip) => (
+                      <span
+                        key={locChip}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold border ${
+                          isDark
+                            ? 'bg-slate-800 border-slate-700 text-slate-300'
+                            : 'bg-gray-50 border-gray-200 text-gray-700'
+                        }`}
+                      >
+                        <MapPin size={10} className="text-emerald-600 shrink-0" />
+                        {locChip}
+                      </span>
+                    ))}
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedCollege(null)}
+                aria-label="Close modal"
                 className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${
                   isDark ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
@@ -1068,10 +1147,10 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-5 custom-scrollbar">
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 sm:space-y-5 custom-scrollbar">
               {/* Highlighted 5-Year Average Card */}
               <div
-                className={`rounded-2xl border p-4 grid grid-cols-2 gap-4 ${
+                className={`rounded-2xl border p-3.5 sm:p-4 grid grid-cols-2 gap-3 sm:gap-4 ${
                   isDark
                     ? 'bg-emerald-950/40 border-emerald-800'
                     : 'bg-emerald-50 border-emerald-200'
@@ -1079,19 +1158,19 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
               >
                 <div>
                   <p className={`text-[10px] font-black uppercase ${isDark ? 'text-emerald-300' : 'text-[#095954]'}`}>
-                    Highlighted 5-Year Avg Rank
+                    5-Year Avg Rank
                   </p>
-                  <p className={`text-2xl font-black mt-1 ${isDark ? 'text-white' : 'text-[#095954]'}`}>
+                  <p className={`text-xl sm:text-2xl font-black mt-0.5 sm:mt-1 ${isDark ? 'text-white' : 'text-[#095954]'}`}>
                     {selectedCollege.categoryAverageCutoff?.rank > 0
-                      ? selectedCollege.categoryAverageCutoff.rank.toLocaleString('en-IN')
+                      ? `#${selectedCollege.categoryAverageCutoff.rank.toLocaleString('en-IN')}`
                       : '—'}
                   </p>
                 </div>
                 <div>
                   <p className={`text-[10px] font-black uppercase ${isDark ? 'text-emerald-300' : 'text-[#095954]'}`}>
-                    Highlighted 5-Year Avg Marks
+                    5-Year Avg Marks
                   </p>
-                  <p className={`text-2xl font-black mt-1 ${isDark ? 'text-white' : 'text-[#095954]'}`}>
+                  <p className={`text-xl sm:text-2xl font-black mt-0.5 sm:mt-1 ${isDark ? 'text-white' : 'text-[#095954]'}`}>
                     {selectedCollege.categoryAverageCutoff?.marks > 0
                       ? selectedCollege.categoryAverageCutoff.marks
                       : '—'}
@@ -1099,11 +1178,11 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 </div>
               </div>
 
-              {/* Complete 5-Year Cutoff Table (2022-2026) */}
+              {/* Complete 5-Year Cutoff History (Mobile Stacked Cards + Desktop Table) */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <h4 className={`text-xs font-black uppercase tracking-wider ${mutedText}`}>
-                    Complete 5-Year Cutoff History (2022–2026)
+                  <h4 className={`text-[11px] sm:text-xs font-black uppercase tracking-wider ${mutedText}`}>
+                    5-Year Cutoffs (2022–2026)
                   </h4>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -1134,108 +1213,203 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                     </button>
                   </div>
                 </div>
-                <div
-                  className={`border rounded-2xl overflow-hidden ${
-                    isDark ? 'border-slate-800' : 'border-gray-200'
-                  }`}
-                >
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead className={isDark ? 'bg-slate-800 text-slate-300' : 'bg-gray-50 text-gray-600'}>
-                      <tr className="font-black uppercase">
-                        <th className="py-2.5 px-3">Year</th>
-                        <th className="py-2.5 px-3">Category / Quota</th>
-                        <th className="py-2.5 px-3 text-right">Open Rank</th>
-                        <th className="py-2.5 px-3 text-right">Close Rank</th>
-                        <th className="py-2.5 px-3 text-right">Close Marks</th>
-                      </tr>
-                    </thead>
-                    <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-gray-100'}`}>
-                      {(selectedCollege.yearlyCutoffs || []).flatMap((yrObj) => {
-                        const rows = yrObj.categoryCutoffs || [];
-                        const filteredRows = modalAllCategories
-                          ? rows
-                          : rows.filter(
-                              (c) =>
-                                String(c.category || '').toLowerCase() === category.toLowerCase()
-                            );
-                        const displayRows = filteredRows.length > 0 ? filteredRows : rows;
-                        return displayRows.map((c, idx) => (
-                          <tr
-                            key={`${yrObj.year}_${idx}`}
-                            className={
-                              String(c.category || '').toLowerCase() === category.toLowerCase() &&
-                              (quota === 'All Quotas' ||
-                                String(c.quota || '').toLowerCase() === quota.toLowerCase())
+
+                {(() => {
+                  const rawYears =
+                    Array.isArray(selectedCollege.yearlyCutoffs) && selectedCollege.yearlyCutoffs.length > 0
+                      ? [...selectedCollege.yearlyCutoffs].sort((a, b) => Number(b.year || 0) - Number(a.year || 0))
+                      : Array.isArray(selectedCollege.matchedYearlyCutoffs)
+                        ? selectedCollege.matchedYearlyCutoffs.map((r) => ({
+                            year: r.year,
+                            categoryCutoffs: [r],
+                          }))
+                        : [];
+
+                  if (rawYears.length === 0) {
+                    return (
+                      <div className={`border rounded-2xl p-5 text-center text-xs font-semibold ${mutedText} ${isDark ? 'border-slate-800' : 'border-gray-200'}`}>
+                        Upload the 5-year JSON in Admin Panel to populate 2022–2026 rows.
+                      </div>
+                    );
+                  }
+
+                  const expandedRows = rawYears.flatMap((yrObj) => {
+                    const rows = Array.isArray(yrObj?.categoryCutoffs) ? yrObj.categoryCutoffs : [];
+                    const filteredRows = modalAllCategories
+                      ? rows
+                      : rows.filter(
+                          (c) => String(c.category || '').toLowerCase() === category.toLowerCase()
+                        );
+                    const displayRows = filteredRows.length > 0 ? filteredRows : rows;
+                    return displayRows.map((c, idx) => ({
+                      key: `${yrObj.year}_${idx}`,
+                      year: yrObj.year,
+                      category: c.category || category,
+                      quota: c.quota || 'All India',
+                      openingRank: Number(c.openingRank) || 0,
+                      closingRank: Number(c.closingRank) || 0,
+                      closingMarks: Number(c.closingMarks) || 0,
+                      highlighted:
+                        String(c.category || '').toLowerCase() === category.toLowerCase() &&
+                        (quota === 'All Quotas' ||
+                          String(c.quota || '').toLowerCase() === quota.toLowerCase()),
+                    }));
+                  });
+
+                  return (
+                    <>
+                      {/* Mobile Zero-Horizontal-Scroll Stacked Year Cards */}
+                      <div className="space-y-2.5 sm:hidden">
+                        {expandedRows.map((row) => (
+                          <div
+                            key={row.key}
+                            className={`rounded-2xl border p-3 ${
+                              row.highlighted
                                 ? isDark
-                                  ? 'bg-emerald-950/30 font-bold'
-                                  : 'bg-emerald-50/50 font-bold'
-                                : ''
-                            }
+                                  ? 'bg-emerald-950/35 border-emerald-700'
+                                  : 'bg-emerald-50/70 border-emerald-200'
+                                : isDark
+                                  ? 'bg-slate-800/60 border-slate-700'
+                                  : 'bg-white border-gray-200'
+                            }`}
                           >
-                            <td className="py-2.5 px-3 font-black">{yrObj.year}</td>
-                            <td className="py-2.5 px-3">
-                              {c.category} • <span className={mutedText}>{c.quota}</span>
-                            </td>
-                            <td className="py-2.5 px-3 text-right">
-                              {c.openingRank > 0 ? c.openingRank.toLocaleString('en-IN') : '—'}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-black">
-                              {c.closingRank > 0 ? c.closingRank.toLocaleString('en-IN') : '—'}
-                            </td>
-                            <td className="py-2.5 px-3 text-right font-black text-emerald-600">
-                              {c.closingMarks > 0 ? c.closingMarks : '—'}
-                            </td>
-                          </tr>
-                        ))
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            <div className="flex items-center justify-between gap-2 mb-2">
+                              <span className="px-2.5 py-0.5 rounded-lg bg-[#095954] text-white text-xs font-black">
+                                {row.year}
+                              </span>
+                              <span className={`text-[11px] font-bold truncate ${mutedText}`}>
+                                {row.category} • {row.quota}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                              <div className={`rounded-xl p-2 text-center ${isDark ? 'bg-slate-900/70' : 'bg-gray-50'}`}>
+                                <p className={`text-[9px] font-black uppercase ${mutedText}`}>Open Rank</p>
+                                <p className="text-xs font-black mt-0.5">
+                                  {row.openingRank > 0 ? row.openingRank.toLocaleString('en-IN') : '—'}
+                                </p>
+                              </div>
+                              <div className={`rounded-xl p-2 text-center ${isDark ? 'bg-slate-900/70' : 'bg-gray-50'}`}>
+                                <p className={`text-[9px] font-black uppercase ${mutedText}`}>Close Rank</p>
+                                <p className="text-xs font-black mt-0.5">
+                                  {row.closingRank > 0 ? row.closingRank.toLocaleString('en-IN') : '—'}
+                                </p>
+                              </div>
+                              <div className={`rounded-xl p-2 text-center ${isDark ? 'bg-slate-900/70' : 'bg-gray-50'}`}>
+                                <p className={`text-[9px] font-black uppercase ${mutedText}`}>Close Marks</p>
+                                <p className="text-xs font-black text-emerald-600 mt-0.5">
+                                  {row.closingMarks > 0 ? row.closingMarks : '—'}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Tablet / Desktop Clean Full Table */}
+                      <div
+                        className={`hidden sm:block border rounded-2xl overflow-hidden ${
+                          isDark ? 'border-slate-800' : 'border-gray-200'
+                        }`}
+                      >
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead className={isDark ? 'bg-slate-800 text-slate-300' : 'bg-gray-50 text-gray-600'}>
+                            <tr className="font-black uppercase">
+                              <th className="py-2.5 px-3">Year</th>
+                              <th className="py-2.5 px-3">Category / Quota</th>
+                              <th className="py-2.5 px-3 text-right">Open Rank</th>
+                              <th className="py-2.5 px-3 text-right">Close Rank</th>
+                              <th className="py-2.5 px-3 text-right">Close Marks</th>
+                            </tr>
+                          </thead>
+                          <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-gray-100'}`}>
+                            {expandedRows.map((row) => (
+                              <tr
+                                key={row.key}
+                                className={
+                                  row.highlighted
+                                    ? isDark
+                                      ? 'bg-emerald-950/30 font-bold'
+                                      : 'bg-emerald-50/50 font-bold'
+                                    : ''
+                                }
+                              >
+                                <td className="py-2.5 px-3 font-black">{row.year}</td>
+                                <td className="py-2.5 px-3">
+                                  {row.category} • <span className={mutedText}>{row.quota}</span>
+                                </td>
+                                <td className="py-2.5 px-3 text-right">
+                                  {row.openingRank > 0 ? row.openingRank.toLocaleString('en-IN') : '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-black">
+                                  {row.closingRank > 0 ? row.closingRank.toLocaleString('en-IN') : '—'}
+                                </td>
+                                <td className="py-2.5 px-3 text-right font-black text-emerald-600">
+                                  {row.closingMarks > 0 ? row.closingMarks : '—'}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </div>
 
-            {/* Footer with Visit College Website + Book Slot */}
-            <div
-              className={`p-4 border-t flex flex-col sm:flex-row gap-2.5 ${
-                isDark ? 'bg-slate-900 border-slate-800' : 'bg-gray-50 border-gray-100'
-              }`}
-            >
-              {isValidHttpUrl(selectedCollege.officialWebsiteUrl) ? (
-                <a
-                  href={selectedCollege.officialWebsiteUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 py-3 px-4 rounded-xl bg-[#095954] hover:bg-[#074743] text-white text-xs sm:text-sm font-black flex items-center justify-center gap-2 shadow-md"
+            {/* Footer with Visit College Website + Book Slot (safe-area padded on mobile) */}
+            {(() => {
+              const site = resolveCollegeWebsiteUrl(selectedCollege);
+              return (
+                <div
+                  className={`px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-4 border-t flex flex-col sm:flex-row gap-2 sm:gap-2.5 ${
+                    isDark ? 'bg-slate-900 border-slate-800' : 'bg-gray-50 border-gray-100'
+                  }`}
                 >
-                  <ExternalLink size={16} /> Visit College Website
-                </a>
-              ) : (
-                <span
-                  className={`flex-1 py-3 px-4 rounded-xl border text-xs font-bold flex items-center justify-center ${mutedText}`}
-                >
-                  Official Website Unavailable
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => navigate('/book-slot')}
-                className={`px-5 py-3 rounded-xl border text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 ${
-                  isDark
-                    ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
-                    : 'bg-white border-gray-200 text-gray-800 hover:bg-gray-100'
-                }`}
-              >
-                Book Counselling <ChevronRight size={15} />
-              </button>
+                  <a
+                    href={site.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-3.5 sm:py-3 px-4 rounded-xl bg-[#095954] hover:bg-[#074743] text-white text-sm font-black flex items-center justify-center gap-2 shadow-md"
+                  >
+                    <ExternalLink size={16} />
+                    {site.isDirect ? 'Visit College Website' : 'Search Official College Website'}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCollege(null);
+                      navigate('/book-slot');
+                    }}
+                    className={`px-5 py-3 rounded-xl border text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 ${
+                      isDark
+                        ? 'bg-slate-800 border-slate-700 text-slate-200 hover:bg-slate-700'
+                        : 'bg-white border-gray-200 text-gray-800 hover:bg-gray-100'
+                    }`}
+                  >
+                    Book Counselling <ChevronRight size={15} />
+                  </button>
+                </div>
+              );
+            })()}
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* How It Works Modal */}
-      {howItWorksOpen && (
-        <div className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${cardSurface}`}>
+      {howItWorksOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setHowItWorksOpen(false)}
+            style={{ position: 'fixed', inset: 0, zIndex: 9999 }}
+            className="bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(evt) => evt.stopPropagation()}
+              className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${cardSurface}`}
+            >
             <div className={`p-5 border-b flex items-center justify-between ${isDark ? 'border-slate-800' : 'border-gray-100'}`}>
               <h3 className="text-lg font-black">How 5-Year Predictor Works</h3>
               <button
@@ -1267,9 +1441,10 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 Got It
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

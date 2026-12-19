@@ -225,6 +225,7 @@ const AppRoutes = () => {
             <Route path="/mock-test/:testSlug" element={<LiveTestPage />} />
 
             <Route path="/college-predictor" element={<CollegePredictor />} />
+            <Route path="/predictor" element={<Navigate to="/college-predictor" replace />} />
 
             <Route path="/apply/:examId" element={<ExamFormPage />} />
             <Route path="/forms/:examId" element={<LegacyFormsRedirect />} />
