@@ -20,6 +20,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
   Sun,
   Target,
   TrendingDown,
@@ -235,8 +236,33 @@ const CollegeResultCard = memo(function CollegeResultCard({
             className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] font-black border ${badgeCls}`}
           >
             <span className={`w-2 h-2 rounded-full ${sStyle.dot}`} />
-            {col.safetyCategory}
+            {col.safetyCategory === 'Safe' ? 'Safe (Confirmed)' : col.safetyCategory}
           </span>
+          {col.course && (
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                isDark
+                  ? 'bg-indigo-950/60 border-indigo-800 text-indigo-300'
+                  : 'bg-indigo-50 border-indigo-200 text-indigo-700'
+              }`}
+            >
+              {col.course}
+            </span>
+          )}
+          {col.isUserDream && (
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
+                col.dreamEligible
+                  ? 'bg-amber-400/20 border-amber-400 text-amber-700 dark:text-amber-300'
+                  : isDark
+                    ? 'bg-slate-800 border-slate-700 text-slate-300'
+                    : 'bg-gray-100 border-gray-300 text-gray-700'
+              }`}
+            >
+              <Star size={10} className="fill-current" />
+              {col.dreamEligible ? 'Dream • Eligible!' : 'Dream Pick'}
+            </span>
+          )}
           <TrendBadge trend={col.trend} isDark={isDark} />
         </div>
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-[#095954] border border-emerald-200 text-[11px] font-black shrink-0 whitespace-nowrap group-hover:bg-[#095954] group-hover:text-white transition-colors">
@@ -321,6 +347,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   // Core Form States
   const [mode, setMode] = useState('rank'); // 'rank' | 'marks'
   const [examName, setExamName] = useState('NEET');
+  const [courseFilter, setCourseFilter] = useState('All Courses');
   const [inputValue, setInputValue] = useState('');
   const [category, setCategory] = useState('General');
   const [quota, setQuota] = useState('All Quotas');
@@ -330,10 +357,28 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   const [studentName, setStudentName] = useState(autoFillName || '');
   const [studentMobile, setStudentMobile] = useState(autoFillMobile || '');
 
+  // Dream Colleges (All-DB Multi-Select)
+  const [dreamCollegeIds, setDreamCollegeIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('edufill_dream_college_ids');
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [dreamModalOpen, setDreamModalOpen] = useState(false);
+  const [directoryColleges, setDirectoryColleges] = useState([]);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [dreamSearch, setDreamSearch] = useState('');
+  const [dreamModalCourse, setDreamModalCourse] = useState('All Courses');
+
   // Metadata from MongoDB
   const [facets, setFacets] = useState({
     totalCollegeCutoffs: null,
     exams: DEFAULT_EXAMS,
+    courses: [],
+    coursesByExam: {},
     categories: DEFAULT_CATEGORIES,
     quotas: DEFAULT_QUOTAS,
     states: [],
@@ -366,13 +411,42 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   const searchDebounceRef = useRef(null);
 
   useEffect(() => {
-    if (!selectedCollege && !howItWorksOpen) return;
+    try {
+      localStorage.setItem('edufill_dream_college_ids', JSON.stringify(dreamCollegeIds));
+    } catch {}
+  }, [dreamCollegeIds]);
+
+  const openDreamSelector = useCallback(async () => {
+    setDreamModalOpen(true);
+    if (directoryColleges.length > 0 || directoryLoading) return;
+    setDirectoryLoading(true);
+    try {
+      const r = await fetch(`${apiBase}/api/colleges/directory`);
+      const d = await r.json().catch(() => null);
+      if (d?.success && Array.isArray(d.colleges)) {
+        setDirectoryColleges(d.colleges);
+      }
+    } catch {
+    } finally {
+      setDirectoryLoading(false);
+    }
+  }, [apiBase, directoryColleges.length, directoryLoading]);
+
+  const toggleDreamCollege = useCallback((id) => {
+    setDreamCollegeIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!selectedCollege && !howItWorksOpen && !dreamModalOpen) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (evt) => {
       if (evt.key === 'Escape') {
         setSelectedCollege(null);
         setHowItWorksOpen(false);
+        setDreamModalOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -380,7 +454,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [selectedCollege, howItWorksOpen]);
+  }, [selectedCollege, howItWorksOpen, dreamModalOpen]);
 
   useEffect(() => {
     let active = true;
@@ -392,6 +466,8 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         setFacets({
           totalCollegeCutoffs: cf.totalCollegeCutoffs ?? data.totalColleges ?? null,
           exams: cf.exams?.length ? cf.exams : DEFAULT_EXAMS,
+          courses: cf.courses || [],
+          coursesByExam: cf.coursesByExam || {},
           categories: cf.categories?.length ? cf.categories : DEFAULT_CATEGORIES,
           quotas: cf.quotas?.length
             ? ['All Quotas', ...cf.quotas.filter((q) => !/^all\s*quotas?$/i.test(q))]
@@ -513,6 +589,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
 
       const basePayload = {
         examName,
+        course: courseFilter,
         mode,
         value: numVal,
         exam: /12/i.test(examName) ? '12th' : 'NEET',
@@ -522,6 +599,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         state: stateFilter.trim(),
         district: cityOrDistrict.trim(),
         city: cityOrDistrict.trim(),
+        dreamCollegeIds,
       };
       const reqMeta = { examName, mode, value: numVal, category, quota };
       lastQueryPayloadRef.current = { basePayload, reqMeta };
@@ -620,7 +698,14 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   );
 
   const handleSortCycle = useCallback(() => {
-    const nextSort = sortBy === 'safety' ? 'rank' : sortBy === 'rank' ? 'marks' : 'safety';
+    const nextSort =
+      sortBy === 'safety'
+        ? 'closest'
+        : sortBy === 'closest'
+          ? 'rank'
+          : sortBy === 'rank'
+            ? 'marks'
+            : 'safety';
     setSortBy(nextSort);
     applyServerFilterOrSort({ nextSafety: safetyFilter, nextSort, nextSearch: resultSearch });
   }, [sortBy, safetyFilter, resultSearch, applyServerFilterOrSort]);
@@ -708,18 +793,43 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     return facets.cities || [];
   }, [facets, examName, stateFilter]);
 
+  const availableCoursesForExam = useMemo(() => {
+    const byEx = facets.coursesByExam?.[examName];
+    if (Array.isArray(byEx) && byEx.length > 0) return byEx;
+    return facets.courses || [];
+  }, [facets, examName]);
+
+  const filteredDirectoryColleges = useMemo(() => {
+    const q = dreamSearch.trim().toLowerCase();
+    return directoryColleges.filter((c) => {
+      if (dreamModalCourse !== 'All Courses' && String(c.course || '') !== dreamModalCourse) {
+        return false;
+      }
+      if (!q) return true;
+      return `${c.collegeName} ${c.course || ''} ${c.state} ${c.city} ${c.district}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [directoryColleges, dreamSearch, dreamModalCourse]);
+
   const filteredColleges = useMemo(() => {
     const list = predictionResult?.colleges || [];
     const q = resultSearch.trim().toLowerCase();
 
     const filtered = list.filter((c) => {
-      if (safetyFilter !== 'All' && c.safetyCategory !== safetyFilter) return false;
+      if (safetyFilter === 'MyDream') {
+        if (!c.isUserDream || !c.dreamEligible) return false;
+      } else if (safetyFilter !== 'All' && c.safetyCategory !== safetyFilter) {
+        return false;
+      }
       if (!q) return true;
-      return `${c.collegeName} ${c.state} ${c.city} ${c.district} ${c.examName}`.toLowerCase().includes(q);
+      return `${c.collegeName} ${c.course || ''} ${c.state} ${c.city} ${c.district} ${c.examName}`.toLowerCase().includes(q);
     });
 
     const sorted = [...filtered];
-    if (sortBy === 'rank') {
+    if (sortBy === 'closest') {
+      sorted.sort((a, b) => Math.abs(Number(a.margin || 0)) - Math.abs(Number(b.margin || 0)));
+    } else if (sortBy === 'rank') {
       sorted.sort(
         (a, b) =>
           (Number(a.categoryAverageCutoff?.rank) || Number.MAX_SAFE_INTEGER) -
@@ -863,6 +973,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         type="button"
                         onClick={() => {
                           setExamName(ex);
+                          setCourseFilter('All Courses');
                           setStateFilter('');
                           setCityOrDistrict('');
                           if (/12th|board/i.test(ex)) setMode('marks');
@@ -881,6 +992,36 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   })}
                 </div>
               </div>
+
+              {/* Course / Stream Selector (MBBS, BDS, BAMS, etc. from DB) */}
+              {availableCoursesForExam.length > 0 && (
+                <div>
+                  <label className={`block text-[11px] sm:text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
+                    Course / College Type
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {['All Courses', ...availableCoursesForExam].map((cr) => {
+                      const active = courseFilter === cr;
+                      return (
+                        <button
+                          key={cr}
+                          type="button"
+                          onClick={() => setCourseFilter(cr)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black border transition-all ${
+                            active
+                              ? 'bg-[#095954] border-[#095954] text-white shadow-sm'
+                              : isDark
+                                ? 'bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500'
+                                : 'bg-gray-50 border-gray-200 text-gray-700 hover:border-emerald-400'
+                          }`}
+                        >
+                          {cr}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Rank / Marks Value Input */}
               <div>
@@ -1024,6 +1165,34 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   </div>
                 </div>
               )}
+
+              {/* Dream Colleges Selector (Multi-select from All DB Colleges) */}
+              <div
+                className={`rounded-2xl border p-3.5 ${
+                  isDark ? 'bg-amber-950/20 border-amber-800/60' : 'bg-amber-50/70 border-amber-200'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <Star size={14} className="text-amber-500 fill-amber-500 shrink-0" />
+                      <span className="text-xs font-black">Dream Colleges Shortlist</span>
+                    </div>
+                    <p className={`text-[11px] font-semibold mt-0.5 ${mutedText}`}>
+                      {dreamCollegeIds.length > 0
+                        ? `${dreamCollegeIds.length} Dream College${dreamCollegeIds.length > 1 ? 's' : ''} selected — matching seats appear in Dream filter`
+                        : 'Pick your target colleges from database; eligible ones highlight at your rank'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={openDreamSelector}
+                    className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shrink-0 shadow-sm transition-colors"
+                  >
+                    {dreamCollegeIds.length > 0 ? `Edit (${dreamCollegeIds.length})` : 'Select'}
+                  </button>
+                </div>
+              </div>
 
               {errorMsg && (
                 <div
@@ -1204,10 +1373,26 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                                   : 'bg-gray-50 border-gray-200 text-gray-700'
                             }`}
                           >
-                            {chip}
+                            {chip === 'Safe' ? 'Safe (Confirmed)' : chip}
                           </button>
                         );
                       })}
+                      {dreamCollegeIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSafetyChange(safetyFilter === 'MyDream' ? 'All' : 'MyDream')}
+                          className={`inline-flex items-center gap-1 px-3.5 py-2 sm:py-1.5 rounded-xl text-xs font-black border whitespace-nowrap shrink-0 transition-all ${
+                            safetyFilter === 'MyDream'
+                              ? 'bg-amber-500 border-amber-500 text-white'
+                              : isDark
+                                ? 'bg-amber-950/50 border-amber-800 text-amber-300'
+                                : 'bg-amber-50 border-amber-300 text-amber-800'
+                          }`}
+                        >
+                          <Star size={11} className="fill-current" />
+                          Dream Colleges ({predictionResult?.summary?.myDreamCount ?? 0})
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex flex-1 gap-2">
@@ -1234,7 +1419,13 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         }`}
                       >
                         <ArrowUpDown size={13} />
-                        {sortBy === 'safety' ? 'Best Fit' : sortBy === 'rank' ? 'Rank' : 'Marks'}
+                        {sortBy === 'safety'
+                          ? 'High to Low'
+                          : sortBy === 'closest'
+                            ? 'Closest Fit'
+                            : sortBy === 'rank'
+                              ? 'Rank'
+                              : 'Marks'}
                       </button>
                     </div>
                   </div>
@@ -1675,6 +1866,159 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 Got It
               </button>
             </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Dream Colleges Multi-Select Directory Modal */}
+      {dreamModalOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            onClick={() => setDreamModalOpen(false)}
+            style={{ position: 'fixed', inset: 0, zIndex: 9999 }}
+            className="bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          >
+            <div
+              onClick={(evt) => evt.stopPropagation()}
+              className={`w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl border shadow-2xl max-h-[90dvh] flex flex-col overflow-hidden ${cardSurface}`}
+            >
+              <div className={`p-4 sm:p-5 border-b flex items-center justify-between gap-3 ${isDark ? 'border-slate-800' : 'border-gray-100'}`}>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <Star size={16} className="text-amber-500 fill-amber-500" />
+                    <h3 className="text-base sm:text-lg font-black">Select Your Dream Colleges</h3>
+                  </div>
+                  <p className={`text-[11px] font-semibold mt-0.5 ${mutedText}`}>
+                    Search all colleges from database ({dreamCollegeIds.length} selected). Qualifying seats auto-appear under Dream Colleges.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDreamModalOpen(false)}
+                  className="p-2 rounded-full hover:bg-gray-100/20 shrink-0"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className={`p-3.5 sm:p-4 border-b space-y-2.5 ${isDark ? 'border-slate-800' : 'border-gray-100'}`}>
+                <div className="relative">
+                  <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    value={dreamSearch}
+                    onChange={(e) => setDreamSearch(e.target.value)}
+                    placeholder="Search AIIMS, KGMU, BAMS, Dental, city or state..."
+                    className={`w-full pl-9 pr-9 py-2.5 min-h-[42px] rounded-xl border text-base sm:text-sm font-semibold outline-none ${inputSurface}`}
+                  />
+                  {dreamSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setDreamSearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+
+                {facets.courses?.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    {['All Courses', ...facets.courses].map((cr) => (
+                      <button
+                        key={cr}
+                        type="button"
+                        onClick={() => setDreamModalCourse(cr)}
+                        className={`px-3 py-1 rounded-lg text-[11px] font-black border whitespace-nowrap shrink-0 ${
+                          dreamModalCourse === cr
+                            ? 'bg-[#095954] border-[#095954] text-white'
+                            : isDark
+                              ? 'bg-slate-800 border-slate-700 text-slate-300'
+                              : 'bg-gray-50 border-gray-200 text-gray-700'
+                        }`}
+                      >
+                        {cr}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-2">
+                {directoryLoading ? (
+                  <div className="py-12 text-center">
+                    <Loader2 size={24} className="animate-spin mx-auto text-[#095954] mb-2" />
+                    <p className={`text-xs font-bold ${mutedText}`}>Loading all database colleges...</p>
+                  </div>
+                ) : filteredDirectoryColleges.length === 0 ? (
+                  <div className="py-10 text-center">
+                    <p className={`text-xs font-bold ${mutedText}`}>No colleges match your search.</p>
+                  </div>
+                ) : (
+                  filteredDirectoryColleges.slice(0, 150).map((col) => {
+                    const checked = dreamCollegeIds.includes(col.id);
+                    return (
+                      <button
+                        key={col.id}
+                        type="button"
+                        onClick={() => toggleDreamCollege(col.id)}
+                        className={`w-full text-left p-3 rounded-2xl border flex items-center gap-3 transition-all ${
+                          checked
+                            ? isDark
+                              ? 'bg-amber-950/35 border-amber-600'
+                              : 'bg-amber-50 border-amber-400'
+                            : isDark
+                              ? 'bg-slate-800/50 border-slate-800 hover:border-slate-600'
+                              : 'bg-gray-50/70 border-gray-200 hover:border-emerald-300'
+                        }`}
+                      >
+                        <div
+                          className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${
+                            checked
+                              ? 'bg-amber-500 border-amber-500 text-white'
+                              : isDark
+                                ? 'border-slate-600'
+                                : 'border-gray-300 bg-white'
+                          }`}
+                        >
+                          {checked && <CheckCircle2 size={14} />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs sm:text-sm font-black truncate">{col.collegeName}</p>
+                          <p className={`text-[11px] font-semibold truncate ${mutedText}`}>
+                            {col.course} • {[col.city, col.state].filter(Boolean).join(', ') || 'India'}
+                            {col.averageCutoff?.rank > 0
+                              ? ` • Avg Rank #${col.averageCutoff.rank.toLocaleString('en-IN')}`
+                              : col.averageCutoff?.marks > 0
+                                ? ` • Avg Marks ${col.averageCutoff.marks}`
+                                : ''}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className={`p-3.5 sm:p-4 border-t flex items-center justify-between gap-2 ${isDark ? 'border-slate-800 bg-slate-900' : 'border-gray-100 bg-gray-50'}`}>
+                <button
+                  type="button"
+                  onClick={() => setDreamCollegeIds([])}
+                  disabled={dreamCollegeIds.length === 0}
+                  className="px-3.5 py-2.5 rounded-xl text-xs font-black text-rose-600 disabled:opacity-40"
+                >
+                  Clear All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDreamModalOpen(false)}
+                  className="px-5 py-2.5 rounded-xl bg-[#095954] text-white text-xs sm:text-sm font-black shadow-sm"
+                >
+                  Done ({dreamCollegeIds.length} Selected)
+                </button>
+              </div>
             </div>
           </div>,
           document.body
