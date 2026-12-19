@@ -26,6 +26,7 @@ const QUOTAS = ['Home State', 'All India', 'Deemed / Paid', 'NRI', 'Management']
 export const SAMPLE_COLLEGE_CUTOFF_JSON = [
   {
     collegeName: 'Mahatma Gandhi Memorial Medical College (MGM)',
+    state: 'Madhya Pradesh',
     district: 'Indore',
     city: 'Indore',
     examName: 'NEET',
@@ -172,6 +173,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [examFilter, setExamFilter] = useState('All');
+  const [stateFilter, setStateFilter] = useState('All');
   const [trendFilter, setTrendFilter] = useState('ALL');
 
   // JSON upload states
@@ -186,6 +188,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
   const [activeYearTab, setActiveYearTab] = useState(2026);
   const [formState, setFormState] = useState({
     collegeName: '',
+    state: '',
     district: '',
     city: '',
     examName: 'NEET',
@@ -200,7 +203,9 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
       const url = new URL(`${apiBaseUrl}/api/colleges/cutoffs`);
       if (searchTerm.trim()) url.searchParams.append('search', searchTerm.trim());
       if (examFilter !== 'All') url.searchParams.append('examName', examFilter);
+      if (stateFilter !== 'All') url.searchParams.append('state', stateFilter);
       if (trendFilter !== 'ALL') url.searchParams.append('trend', trendFilter);
+      url.searchParams.append('limit', '800');
 
       const headers = await getAuthHeaders();
       const res = await fetch(url, { headers });
@@ -216,7 +221,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
     } finally {
       setLoading(false);
     }
-  }, [apiBaseUrl, getAuthHeaders, searchTerm, examFilter, trendFilter]);
+  }, [apiBaseUrl, getAuthHeaders, searchTerm, examFilter, stateFilter, trendFilter]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -305,6 +310,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
     setActiveYearTab(2026);
     setFormState({
       collegeName: '',
+      state: '',
       district: '',
       city: '',
       examName: 'NEET',
@@ -324,6 +330,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
     setActiveYearTab(2026);
     setFormState({
       collegeName: col.collegeName || '',
+      state: col.state || '',
       district: col.district || '',
       city: col.city || '',
       examName: col.examName || 'NEET',
@@ -426,6 +433,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
     try {
       const payload = {
         collegeName: formState.collegeName.trim(),
+        state: formState.state.trim(),
         district: formState.district.trim(),
         city: formState.city.trim(),
         examName: formState.examName.trim() || 'NEET',
@@ -483,12 +491,17 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
     categoryCutoffs: [],
   };
 
+  const availableStates = useMemo(() => {
+    const s = new Set(colleges.map((c) => c.state).filter(Boolean));
+    return ['All', ...Array.from(s).sort()];
+  }, [colleges]);
+
   return (
     <div className="space-y-6">
       {/* Top Action Strip */}
       <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          {['All', 'NEET', 'JEE Main', 'CUET'].map((ex) => (
+          {['All', 'NEET', '12th Board Marks', 'JEE Main'].map((ex) => (
             <button
               key={ex}
               type="button"
@@ -502,6 +515,17 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
               {ex}
             </button>
           ))}
+          <select
+            value={stateFilter}
+            onChange={(e) => setStateFilter(e.target.value)}
+            className="bg-gray-100 border border-gray-200 rounded-xl px-3 py-2 text-xs font-black text-gray-700 outline-none max-w-[180px]"
+          >
+            {availableStates.map((st) => (
+              <option key={st} value={st}>
+                {st === 'All' ? 'All States' : st}
+              </option>
+            ))}
+          </select>
           <select
             value={trendFilter}
             onChange={(e) => setTrendFilter(e.target.value)}
@@ -657,7 +681,7 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
                 <thead className="bg-gray-50 sticky top-0 z-10 shadow-sm">
                   <tr>
                     <th className="py-3 px-4 text-[11px] font-black uppercase text-gray-500">College Name</th>
-                    <th className="py-3 px-3 text-[11px] font-black uppercase text-gray-500">District / City</th>
+                    <th className="py-3 px-3 text-[11px] font-black uppercase text-gray-500">State / City</th>
                     <th className="py-3 px-3 text-[11px] font-black uppercase text-gray-500">Exam</th>
                     <th className="py-3 px-3 text-[11px] font-black uppercase text-gray-500">5-Yr Avg Cutoff</th>
                     <th className="py-3 px-3 text-[11px] font-black uppercase text-gray-500">Trend</th>
@@ -675,8 +699,11 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
                         </p>
                       </td>
                       <td className="py-3.5 px-3 text-xs font-semibold text-gray-700">
-                        <div>{col.district || '—'}</div>
-                        <div className="text-gray-400">{col.city || '—'}</div>
+                        <div className="text-indigo-700 font-black">{col.state || '—'}</div>
+                        <div>{col.city || col.district || '—'}</div>
+                        {col.district && col.city && col.district !== col.city && (
+                          <div className="text-gray-400">{col.district} Dist.</div>
+                        )}
                       </td>
                       <td className="py-3.5 px-3">
                         <span className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-black">
@@ -770,6 +797,18 @@ export default function CollegeCutoffsManager({ apiBaseUrl, getAuthHeaders }) {
                     value={formState.collegeName}
                     onChange={(e) => setFormState((p) => ({ ...p, collegeName: e.target.value }))}
                     placeholder="e.g. Mahatma Gandhi Memorial Medical College (MGM)"
+                    className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-black uppercase text-gray-500 mb-1">
+                    State
+                  </label>
+                  <input
+                    type="text"
+                    value={formState.state}
+                    onChange={(e) => setFormState((p) => ({ ...p, state: e.target.value }))}
+                    placeholder="e.g. Madhya Pradesh"
                     className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-3.5 py-2.5 text-sm font-semibold outline-none"
                   />
                 </div>

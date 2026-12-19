@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -32,10 +32,11 @@ import { db } from '../firebase';
 import SEO from './SEO';
 import Header from './home/Header';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { calculateEstimatedRankFromMarks } from '../utils/predictorMath';
 
-const DEFAULT_EXAMS = ['NEET', 'JEE Main', 'CUET'];
+const DEFAULT_EXAMS = ['NEET', '12th Board Marks'];
 const DEFAULT_CATEGORIES = ['General', 'OBC', 'EWS', 'SC', 'ST'];
-const DEFAULT_QUOTAS = ['All Quotas', 'Home State', 'All India', 'Deemed / Paid', 'NRI'];
+const DEFAULT_QUOTAS = ['All Quotas', 'All India', 'Home State', 'Deemed / Paid', 'NRI'];
 
 const SAFETY_STYLES = {
   Safe: {
@@ -57,6 +58,95 @@ const SAFETY_STYLES = {
 
 function isValidHttpUrl(url) {
   return /^https?:\/\/.+/i.test(String(url || '').trim());
+}
+
+function normalizePredictApiResponse(data, reqMeta) {
+  const rawList = Array.isArray(data?.colleges) ? data.colleges : [];
+  let safeCount = 0;
+  let targetCount = 0;
+  let dreamCount = 0;
+
+  const normalizedColleges = rawList.map((col, idx) => {
+    // Handle both v2 CollegeCutoff schema and legacy flat College schema gracefully
+    const isV2 = Boolean(col.collegeName || col.yearlyCutoffs || col.safetyCategory);
+    if (isV2) {
+      const sc = col.safetyCategory || 'Target';
+      if (sc === 'Safe') safeCount++;
+      else if (sc === 'Dream') dreamCount++;
+      else targetCount++;
+      return {
+        ...col,
+        id: String(col.id || col._id || idx),
+        collegeName: col.collegeName || col.name || 'Medical College',
+        state: col.state || '',
+        district: col.district || col.state || '',
+        city: col.city || col.state || '',
+        examName: col.examName || col.exam || reqMeta.examName,
+        officialWebsiteUrl: col.officialWebsiteUrl || '',
+        yearlyCutoffs: Array.isArray(col.yearlyCutoffs) ? col.yearlyCutoffs : [],
+        categoryAverageCutoff: col.categoryAverageCutoff || col.averageCutoff || { rank: 0, marks: 0 },
+        averageCutoff: col.averageCutoff || col.categoryAverageCutoff || { rank: 0, marks: 0 },
+        trend: col.trend || 'STABLE',
+        safetyCategory: sc,
+      };
+    }
+
+    // Legacy fallback normalization
+    const tier = col.chanceTier === 'high' ? 'Safe' : col.chanceTier === 'borderline' ? 'Dream' : 'Target';
+    if (tier === 'Safe') safeCount++;
+    else if (tier === 'Dream') dreamCount++;
+    else targetCount++;
+
+    const cutoffNum = Number(col.currentCutoff || col.cutoffs?.[reqMeta.category] || 0);
+    const isBoard = String(col.exam || reqMeta.examName).includes('12');
+    const avgObj = { rank: isBoard ? 0 : cutoffNum, marks: isBoard ? cutoffNum : 0 };
+
+    return {
+      id: String(col.id || col._id || idx),
+      collegeName: `${col.name || 'Institute'}${col.course ? ` (${col.course})` : ''}`,
+      district: col.state || 'India',
+      city: col.state || 'India',
+      examName: col.exam || reqMeta.examName,
+      officialWebsiteUrl: '',
+      yearlyCutoffs: [
+        {
+          year: 2025,
+          categoryCutoffs: [
+            {
+              category: col.category || reqMeta.category,
+              quota: reqMeta.quota || 'All India',
+              openingRank: !isBoard && cutoffNum > 0 ? Math.max(1, Math.round(cutoffNum * 0.45)) : 0,
+              closingRank: !isBoard ? cutoffNum : 0,
+              closingMarks: isBoard ? cutoffNum : 0,
+            },
+          ],
+        },
+      ],
+      averageCutoff: avgObj,
+      categoryAverageCutoff: avgObj,
+      latestCutoff: { year: 2025, rank: avgObj.rank, marks: avgObj.marks },
+      trend: 'STABLE',
+      safetyCategory: tier,
+    };
+  });
+
+  const s = data?.summary || {};
+  return {
+    ...data,
+    mode: data?.mode || reqMeta.mode,
+    examName: data?.examName || reqMeta.examName,
+    value: data?.value ?? reqMeta.value,
+    category: data?.category || reqMeta.category,
+    quota: data?.quota || reqMeta.quota,
+    totalFound: Number(data?.totalFound ?? normalizedColleges.length),
+    summary: {
+      totalFound: Number(s.totalFound ?? data?.totalFound ?? normalizedColleges.length),
+      safeCount: Number(s.safeCount ?? s.highCount ?? safeCount),
+      targetCount: Number(s.targetCount ?? s.goodCount ?? targetCount),
+      dreamCount: Number(s.dreamCount ?? s.borderlineCount ?? dreamCount),
+    },
+    colleges: normalizedColleges,
+  };
 }
 
 function TrendBadge({ trend, isDark }) {
@@ -111,8 +201,9 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   const [inputValue, setInputValue] = useState('');
   const [category, setCategory] = useState('General');
   const [quota, setQuota] = useState('All Quotas');
-  const [district, setDistrict] = useState('');
-  const [city, setCity] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [cityOrDistrict, setCityOrDistrict] = useState('');
+  const [modalAllCategories, setModalAllCategories] = useState(false);
   const [studentName, setStudentName] = useState(autoFillName || '');
   const [studentMobile, setStudentMobile] = useState(autoFillMobile || '');
 
@@ -122,6 +213,10 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     exams: DEFAULT_EXAMS,
     categories: DEFAULT_CATEGORIES,
     quotas: DEFAULT_QUOTAS,
+    states: [],
+    statesByExam: {},
+    citiesByState: {},
+    citiesByExamAndState: {},
     districts: [],
     cities: [],
   });
@@ -135,6 +230,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   const [sortBy, setSortBy] = useState('safety'); // 'safety' | 'rank' | 'marks'
   const [selectedCollege, setSelectedCollege] = useState(null);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
+  const resultsRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -145,14 +241,21 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         const cf = data.cutoffFacets || {};
         setFacets({
           totalCollegeCutoffs: cf.totalCollegeCutoffs ?? data.totalColleges ?? null,
-          exams: cf.exams?.length ? Array.from(new Set([...DEFAULT_EXAMS, ...cf.exams])) : DEFAULT_EXAMS,
+          exams: cf.exams?.length ? cf.exams : DEFAULT_EXAMS,
           categories: cf.categories?.length ? cf.categories : DEFAULT_CATEGORIES,
           quotas: cf.quotas?.length
             ? ['All Quotas', ...cf.quotas.filter((q) => !/^all\s*quotas?$/i.test(q))]
             : DEFAULT_QUOTAS,
+          states: cf.states || [],
+          statesByExam: cf.statesByExam || {},
+          citiesByState: cf.citiesByState || {},
+          citiesByExamAndState: cf.citiesByExamAndState || {},
           districts: cf.districts || [],
           cities: cf.cities || [],
         });
+        if (cf.exams?.length && !cf.exams.includes(examName)) {
+          setExamName(cf.exams[0]);
+        }
       })
       .catch(() => {});
     return () => {
@@ -178,12 +281,21 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
       setErrorMsg('NEET score cannot exceed 720 marks.');
       return;
     }
+    if (mode === 'marks' && /12th|board/i.test(examName) && numVal > 100) {
+      setErrorMsg('12th Board percentage cannot exceed 100.');
+      return;
+    }
 
     setIsPredicting(true);
     setSafetyFilter('All');
     setResultSearch('');
 
     try {
+      const legacyMappedRank =
+        mode === 'marks' && examName.toUpperCase().includes('NEET')
+          ? calculateEstimatedRankFromMarks(numVal)
+          : numVal;
+
       const res = await fetch(`${apiBase}/api/colleges/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -191,10 +303,13 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
           examName,
           mode,
           value: numVal,
+          exam: /12/i.test(examName) ? '12th' : 'NEET',
+          rank: legacyMappedRank,
           category,
           quota,
-          district: district.trim(),
-          city: city.trim(),
+          state: stateFilter.trim(),
+          district: cityOrDistrict.trim(),
+          city: cityOrDistrict.trim(),
           limit: 120,
         }),
       });
@@ -203,7 +318,17 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         throw new Error(data.message || data.error || `Prediction failed (${res.status})`);
       }
 
-      setPredictionResult(data);
+      const normalized = normalizePredictApiResponse(data, {
+        examName,
+        mode,
+        value: numVal,
+        category,
+        quota,
+      });
+      setPredictionResult(normalized);
+      setTimeout(() => {
+        resultsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }, 100);
 
       // Optional non-blocking lead analytics save if student filled contact fields
       if (studentName.trim() && studentMobile.replace(/\D/g, '').length === 10) {
@@ -215,8 +340,9 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
           value: numVal,
           category,
           quota,
-          district: district.trim() || 'Any',
-          city: city.trim() || 'Any',
+          state: stateFilter.trim() || 'All India',
+          district: cityOrDistrict.trim() || 'Any',
+          city: cityOrDistrict.trim() || 'Any',
           totalFound: data.totalFound || 0,
           createdAt: serverTimestamp(),
         }).catch(() => {});
@@ -232,6 +358,23 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     }
   };
 
+  const availableStatesForExam = useMemo(() => {
+    const byEx = facets.statesByExam?.[examName];
+    if (Array.isArray(byEx) && byEx.length > 0) return byEx;
+    return facets.states || [];
+  }, [facets, examName]);
+
+  const availableCitiesForState = useMemo(() => {
+    if (stateFilter) {
+      const byExSt = facets.citiesByExamAndState?.[examName]?.[stateFilter];
+      if (Array.isArray(byExSt) && byExSt.length > 0) return byExSt;
+      const bySt = facets.citiesByState?.[stateFilter];
+      if (Array.isArray(bySt) && bySt.length > 0) return bySt;
+      return [];
+    }
+    return facets.cities || [];
+  }, [facets, examName, stateFilter]);
+
   const filteredColleges = useMemo(() => {
     const list = predictionResult?.colleges || [];
     const q = resultSearch.trim().toLowerCase();
@@ -239,7 +382,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
     const filtered = list.filter((c) => {
       if (safetyFilter !== 'All' && c.safetyCategory !== safetyFilter) return false;
       if (!q) return true;
-      return `${c.collegeName} ${c.city} ${c.district} ${c.examName}`.toLowerCase().includes(q);
+      return `${c.collegeName} ${c.state} ${c.city} ${c.district} ${c.examName}`.toLowerCase().includes(q);
     });
 
     const sorted = [...filtered];
@@ -385,7 +528,12 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       <button
                         key={ex}
                         type="button"
-                        onClick={() => setExamName(ex)}
+                        onClick={() => {
+                          setExamName(ex);
+                          setStateFilter('');
+                          setCityOrDistrict('');
+                          if (/12th|board/i.test(ex)) setMode('marks');
+                        }}
                         className={`px-4 py-2 rounded-xl text-xs font-black border transition-all ${
                           active
                             ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
@@ -413,9 +561,20 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                   required
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
-                  placeholder={mode === 'rank' ? 'e.g. 6800' : 'e.g. 635'}
+                  placeholder={
+                    mode === 'rank'
+                      ? 'e.g. 6800'
+                      : /12th|board/i.test(examName)
+                        ? 'e.g. 82.5 (12th %)'
+                        : 'e.g. 635 (NEET Marks)'
+                  }
                   className={`w-full rounded-2xl border-2 px-4 py-3.5 text-lg font-black outline-none transition-colors ${inputSurface}`}
                 />
+                {mode === 'marks' && !/12th|board/i.test(examName) && (
+                  <p className={`text-[11px] font-bold mt-1.5 ${mutedText}`}>
+                    System calculates your estimated Rank from database marks-to-rank averages, then predicts colleges rank-wise.
+                  </p>
+                )}
               </div>
 
               {/* Category & Quota */}
@@ -455,44 +614,51 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 </div>
               </div>
 
-              {/* Optional District & City Filters */}
+              {/* Cascading State -> District / City Selectors (All-India DB driven) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className={`block text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
-                    District (Optional)
+                    State (India)
                   </label>
-                  <input
-                    type="text"
-                    list="edufill-districts-list"
-                    value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
-                    placeholder="Any District (e.g. Indore)"
-                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold outline-none ${inputSurface}`}
-                  />
-                  <datalist id="edufill-districts-list">
-                    {facets.districts.map((d) => (
-                      <option key={d} value={d} />
+                  <select
+                    value={stateFilter}
+                    onChange={(e) => {
+                      setStateFilter(e.target.value);
+                      setCityOrDistrict('');
+                    }}
+                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none ${inputSurface}`}
+                  >
+                    <option value="">
+                      All India ({availableStatesForExam.length} States)
+                    </option>
+                    {availableStatesForExam.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
 
                 <div>
                   <label className={`block text-xs font-black uppercase tracking-wider mb-1.5 ${mutedText}`}>
-                    City (Optional)
+                    District / City
                   </label>
-                  <input
-                    type="text"
-                    list="edufill-cities-list"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Any City (e.g. Indore)"
-                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold outline-none ${inputSurface}`}
-                  />
-                  <datalist id="edufill-cities-list">
-                    {facets.cities.map((c) => (
-                      <option key={c} value={c} />
+                  <select
+                    value={cityOrDistrict}
+                    onChange={(e) => setCityOrDistrict(e.target.value)}
+                    className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-sm font-bold outline-none ${inputSurface}`}
+                  >
+                    <option value="">
+                      {stateFilter
+                        ? `All Cities in ${stateFilter} (${availableCitiesForState.length})`
+                        : `All Cities (${availableCitiesForState.length})`}
+                    </option>
+                    {availableCitiesForState.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
                     ))}
-                  </datalist>
+                  </select>
                 </div>
               </div>
 
@@ -551,7 +717,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
           </div>
 
           {/* Right Results Workspace */}
-          <div className="lg:col-span-7 space-y-5">
+          <div ref={resultsRef} className="lg:col-span-7 space-y-5">
             {isPredicting ? (
               <div className="space-y-4">
                 {[1, 2, 3].map((i) => (
@@ -622,8 +788,25 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         {predictionResult.totalFound} Colleges Matched ({predictionResult.examName})
                       </h2>
                       <p className={`text-xs font-semibold ${mutedText}`}>
-                        Mode: {predictionResult.mode === 'rank' ? `Rank #${Number(predictionResult.value).toLocaleString('en-IN')}` : `${predictionResult.value} Marks`} • {predictionResult.category} • {predictionResult.quota}
+                        Mode: {predictionResult.mode === 'rank' ? `Rank #${Number(predictionResult.value).toLocaleString('en-IN')}` : `${predictionResult.value} Marks`}
+                        {predictionResult.calculatedRank ? ` (Calculated DB Rank: #${Number(predictionResult.calculatedRank).toLocaleString('en-IN')})` : ''}
+                        {' '}• {predictionResult.category} • {predictionResult.quota}
+                        {predictionResult.state ? ` • ${predictionResult.state}` : ''}
                       </p>
+                      {predictionResult.calculatedRank > 0 && (
+                        <div
+                          className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black border ${
+                            isDark
+                              ? 'bg-emerald-950/60 border-emerald-800 text-emerald-300'
+                              : 'bg-emerald-50 border-emerald-200 text-[#095954]'
+                          }`}
+                        >
+                          <Award size={13} />
+                          <span>
+                            {predictionResult.value} Marks converted to Rank #{Number(predictionResult.calculatedRank).toLocaleString('en-IN')} via 5-Year DB Cutoffs
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -745,7 +928,10 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                         <button
                           key={col.id}
                           type="button"
-                          onClick={() => setSelectedCollege(col)}
+                          onClick={() => {
+                            setModalAllCategories(false);
+                            setSelectedCollege(col);
+                          }}
                           className={`w-full text-left rounded-3xl border p-5 shadow-sm hover:shadow-md transition-all group ${cardSurface}`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
@@ -769,7 +955,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                           <p className={`text-xs font-semibold flex items-center gap-1.5 mb-3 ${mutedText}`}>
                             <MapPin size={13} className="shrink-0" />
                             <span>
-                              {[col.city, col.district].filter(Boolean).join(', ') || 'India'} •{' '}
+                              {Array.from(new Set([col.city, col.district, col.state].filter(Boolean))).join(', ') || 'India'} •{' '}
                               {col.examName}
                             </span>
                           </p>
@@ -861,7 +1047,13 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 <p className={`text-xs font-semibold mt-1 flex items-center gap-1.5 ${mutedText}`}>
                   <MapPin size={13} />
                   <span>
-                    City: {selectedCollege.city || '—'} • District: {selectedCollege.district || '—'}
+                    {[
+                      selectedCollege.city && `City: ${selectedCollege.city}`,
+                      selectedCollege.district && selectedCollege.district !== selectedCollege.city && `District: ${selectedCollege.district}`,
+                      selectedCollege.state && `State: ${selectedCollege.state}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' • ') || 'India'}
                   </span>
                 </p>
               </div>
@@ -909,9 +1101,39 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
 
               {/* Complete 5-Year Cutoff Table (2022-2026) */}
               <div>
-                <h4 className={`text-xs font-black uppercase tracking-wider mb-2.5 ${mutedText}`}>
-                  Complete 5-Year Cutoff History (2022–2026)
-                </h4>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <h4 className={`text-xs font-black uppercase tracking-wider ${mutedText}`}>
+                    Complete 5-Year Cutoff History (2022–2026)
+                  </h4>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setModalAllCategories(false)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border ${
+                        !modalAllCategories
+                          ? 'bg-[#095954] border-[#095954] text-white'
+                          : isDark
+                            ? 'bg-slate-800 border-slate-700 text-slate-300'
+                            : 'bg-gray-100 border-gray-200 text-gray-600'
+                      }`}
+                    >
+                      {category} Only
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalAllCategories(true)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-black border ${
+                        modalAllCategories
+                          ? 'bg-[#095954] border-[#095954] text-white'
+                          : isDark
+                            ? 'bg-slate-800 border-slate-700 text-slate-300'
+                            : 'bg-gray-100 border-gray-200 text-gray-600'
+                      }`}
+                    >
+                      All Categories
+                    </button>
+                  </div>
+                </div>
                 <div
                   className={`border rounded-2xl overflow-hidden ${
                     isDark ? 'border-slate-800' : 'border-gray-200'
@@ -928,8 +1150,16 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                       </tr>
                     </thead>
                     <tbody className={`divide-y ${isDark ? 'divide-slate-800' : 'divide-gray-100'}`}>
-                      {(selectedCollege.yearlyCutoffs || []).flatMap((yrObj) =>
-                        (yrObj.categoryCutoffs || []).map((c, idx) => (
+                      {(selectedCollege.yearlyCutoffs || []).flatMap((yrObj) => {
+                        const rows = yrObj.categoryCutoffs || [];
+                        const filteredRows = modalAllCategories
+                          ? rows
+                          : rows.filter(
+                              (c) =>
+                                String(c.category || '').toLowerCase() === category.toLowerCase()
+                            );
+                        const displayRows = filteredRows.length > 0 ? filteredRows : rows;
+                        return displayRows.map((c, idx) => (
                           <tr
                             key={`${yrObj.year}_${idx}`}
                             className={
@@ -957,7 +1187,7 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                             </td>
                           </tr>
                         ))
-                      )}
+                      })}
                     </tbody>
                   </table>
                 </div>
