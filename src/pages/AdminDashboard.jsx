@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Upload, Trash2, Search, Database, FileText, Loader2, AlertCircle, RefreshCw, Filter, AlertTriangle, Sparkles, Plus, Edit, Save, X, Lock, LogOut, GraduationCap, Activity, Download, ChevronDown, MapPin } from 'lucide-react';
+import { Upload, Trash2, Search, Database, FileText, Loader2, AlertCircle, RefreshCw, Filter, AlertTriangle, Sparkles, Plus, Edit, Save, X, Lock, LogOut, GraduationCap, Activity, Download, ChevronDown, MapPin, CheckCircle2, ShieldAlert, GitMerge, Copy, Replace, ShieldCheck } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { generateCollegeDatabasePdf } from '../utils/collegePdfExport';
 
 // 🚀 FIXED: Added custom SEO component for noindex feature
 import SEO from '../components/SEO';
@@ -177,6 +178,16 @@ export default function AdminDashboard() {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState('');
+  const [pdfPreviewData, setPdfPreviewData] = useState(null);
+  const [resolutionMode, setResolutionMode] = useState('merge_higher');
+  const [committingPdf, setCommittingPdf] = useState(false);
+
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [exportStatusMsg, setExportStatusMsg] = useState('');
+
+  const [dupScanReport, setDupScanReport] = useState(null);
+  const [scanningDuplicates, setScanningDuplicates] = useState(false);
+  const [cleaningDuplicatesNow, setCleaningDuplicatesNow] = useState(false);
   
   const [colleges, setColleges] = useState([]);
   const [totalRecords, setTotalRecords] = useState(0);
@@ -249,32 +260,115 @@ export default function AdminDashboard() {
   const handleUpload = async (e) => {
     e.preventDefault();
     if (!file) return alert("Pehle ek PDF file select karein!");
-    setUploading(true); setUploadMessage('');
+    setUploading(true);
+    setUploadMessage('');
     const uploadData = new FormData();
     uploadData.append('pdf', file);
+    uploadData.append('exam', activeExamMode);
 
     try {
       const headers = await getAuthHeaders();
-      const response = await fetch(`${API_BASE_URL}/api/colleges/upload-pdf`, {
+      const response = await fetch(`${API_BASE_URL}/api/colleges/upload-pdf/preview`, {
         method: "POST",
         headers,
         body: uploadData,
       });
-      const result = await response.json();
-      if (response.ok) {
-        setUploadMessage(result.message);
-        setFile(null);
-        setTimeout(async () => {
-           await clearBackendCache();
-           fetchColleges(); 
-        }, 1500);
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.success) {
+        setPdfPreviewData(result);
+        setResolutionMode('merge_higher');
+        setUploadMessage(`PDF analyzed: ${result.stats?.uniqueExtracted || 0} unique colleges found (${result.stats?.conflictCount || 0} already in DB). Choose import option.`);
       } else {
-        setUploadMessage("❌ Error: " + (result.error || result.message || "Upload failed"));
+        setUploadMessage("❌ Error: " + (result.error || result.message || "PDF analysis failed"));
       }
     } catch (error) {
       setUploadMessage("❌ " + (error?.message || "Server se connect nahi ho paya."));
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleCommitPdfUpload = async () => {
+    if (!pdfPreviewData?.parseId) return;
+    setCommittingPdf(true);
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const response = await fetch(`${API_BASE_URL}/api/colleges/upload-pdf/commit`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          parseId: pdfPreviewData.parseId,
+          resolutionMode,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.ok && result.success) {
+        setUploadMessage(`✅ ${result.message}`);
+        setPdfPreviewData(null);
+        setFile(null);
+        await fetchColleges();
+      } else {
+        alert("Commit failed: " + (result.error || result.message || response.status));
+      }
+    } catch (error) {
+      alert("Error saving PDF data: " + error.message);
+    } finally {
+      setCommittingPdf(false);
+    }
+  };
+
+  const handleDiscardPdfUpload = async () => {
+    const parseId = pdfPreviewData?.parseId;
+    setPdfPreviewData(null);
+    setUploadMessage('Upload cancelled — database untouched.');
+    if (!parseId) return;
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      await fetch(`${API_BASE_URL}/api/colleges/upload-pdf/commit`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ parseId, resolutionMode: 'cancel' }),
+      });
+    } catch {}
+  };
+
+  const handleDownloadDatabasePdf = async (scope = 'all') => {
+    setIsExportingPdf(true);
+    setExportStatusMsg('');
+    try {
+      const url = new URL(`${API_BASE_URL}/api/colleges/export`);
+      url.searchParams.append('scope', scope);
+      if (scope === 'filtered') {
+        url.searchParams.append('exam', activeExamMode);
+        if (activeFilter !== 'All') url.searchParams.append('filter', activeFilter);
+        if (searchTerm) url.searchParams.append('search', searchTerm);
+      }
+
+      const headers = await getAuthHeaders();
+      const response = await fetch(url, { headers });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || result.message || `Export failed (${response.status})`);
+      }
+
+      const list = result.colleges || [];
+      if (list.length === 0) {
+        alert('Database me export karne ke liye koi college record nahi mila.');
+        return;
+      }
+
+      const scopeLabel =
+        scope === 'filtered'
+          ? `${activeExamMode} (${activeFilter}${searchTerm ? ` • Search: ${searchTerm}` : ''})`
+          : 'Complete Database (All Exams)';
+
+      const info = generateCollegeDatabasePdf({ colleges: list, scopeLabel });
+      setExportStatusMsg(`✅ Downloaded ${info.count} colleges across ${info.totalPages} pages (${info.fileName})`);
+      setTimeout(() => setExportStatusMsg(''), 6000);
+    } catch (error) {
+      alert('PDF Download Failed: ' + (error?.message || 'Unknown error'));
+    } finally {
+      setIsExportingPdf(false);
     }
   };
 
@@ -391,22 +485,52 @@ export default function AdminDashboard() {
   };
 
   const handleCleanDuplicates = async () => {
-    if (!window.confirm("Kya aap database scan karke saare Duplicate records delete karna chahte hain?")) return;
-    setIsDeletingBulk(true); 
+    setScanningDuplicates(true);
     try {
-      const headers = await getAuthHeaders();
-      const response = await fetch(`${API_BASE_URL}/api/colleges/clean-duplicates`, { method: "POST", headers });
-      const result = await response.json();
-      if (response.ok) {
-        alert(result.message);
-        if (result.deletedCount > 0) { await clearBackendCache(); fetchColleges(); }
-      } else {
-        alert(result.message || result.error || "Failed to clean duplicates.");
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const response = await fetch(`${API_BASE_URL}/api/colleges/clean-duplicates`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ dryRun: true }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || result.error || "Failed to scan duplicates.");
       }
+
+      if (!result.redundantCount || result.redundantCount === 0) {
+        alert(`✅ ${result.message}`);
+        return;
+      }
+
+      setDupScanReport(result);
     } catch (error) {
-      alert("Error: " + error.message);
+      alert("Scan Error: " + error.message);
     } finally {
-      setIsDeletingBulk(false);
+      setScanningDuplicates(false);
+    }
+  };
+
+  const handleConfirmCleanDuplicates = async () => {
+    setCleaningDuplicatesNow(true);
+    try {
+      const headers = await getAuthHeaders({ "Content-Type": "application/json" });
+      const response = await fetch(`${API_BASE_URL}/api/colleges/clean-duplicates`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ dryRun: false }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || result.error || "Failed to clean duplicates.");
+      }
+      setDupScanReport(null);
+      alert(`✅ ${result.message}`);
+      await fetchColleges();
+    } catch (error) {
+      alert("Clean Error: " + error.message);
+    } finally {
+      setCleaningDuplicatesNow(false);
     }
   };
 
@@ -589,6 +713,16 @@ export default function AdminDashboard() {
             <div className="bg-blue-50 text-blue-700 px-4 py-2 rounded-lg font-bold border border-blue-100">
               Results: {totalRecords} 
             </div>
+            <button
+              type="button"
+              onClick={() => handleDownloadDatabasePdf('all')}
+              disabled={isExportingPdf}
+              className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md transition-all"
+              title="Download entire MongoDB college database as a formatted PDF"
+            >
+              {isExportingPdf ? <Loader2 size={18} className="animate-spin" /> : <Download size={18} />}
+              <span>{isExportingPdf ? 'Generating PDF...' : 'Download All Data PDF'}</span>
+            </button>
             <button onClick={openAddModal} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold flex items-center gap-2 shadow-md transition-all">
               <Plus size={18} /> Add
             </button>
@@ -597,6 +731,13 @@ export default function AdminDashboard() {
             </button>
           </div>
         </div>
+
+        {exportStatusMsg && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-xl font-bold text-sm flex items-center gap-2">
+            <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
+            <span>{exportStatusMsg}</span>
+          </div>
+        )}
 
         {/* 🌟 EXAM MODE TABS */}
         <div className="flex bg-white rounded-2xl shadow-sm border p-2 mb-2">
@@ -626,12 +767,23 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex flex-wrap gap-3 shrink-0">
-            <button 
-              onClick={handleCleanDuplicates} disabled={isDeletingBulk}
-              className="bg-purple-50 hover:bg-purple-600 text-purple-600 hover:text-white border border-purple-200 font-bold px-4 py-2 rounded-xl transition-colors flex items-center gap-2"
+            <button
+              type="button"
+              onClick={() => handleDownloadDatabasePdf('filtered')}
+              disabled={isExportingPdf || totalRecords === 0}
+              className="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 font-bold px-4 py-2 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-50"
+              title="Download only currently filtered records as PDF"
             >
-              {isDeletingBulk ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
-              <span className="hidden md:inline">Clean Duplicates</span>
+              <Download size={18} />
+              <span className="hidden md:inline">Export Filtered PDF</span>
+            </button>
+
+            <button 
+              onClick={handleCleanDuplicates} disabled={isDeletingBulk || scanningDuplicates}
+              className="bg-purple-50 hover:bg-purple-600 text-purple-600 hover:text-white border border-purple-200 font-bold px-4 py-2 rounded-xl transition-colors flex items-center gap-2 disabled:opacity-60"
+            >
+              {scanningDuplicates ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+              <span className="hidden md:inline">{scanningDuplicates ? 'Scanning...' : 'Clean Duplicates'}</span>
             </button>
 
             {totalRecords > 0 && (
@@ -652,7 +804,12 @@ export default function AdminDashboard() {
           
           {/* 🌟 DYNAMIC UPLOAD PANEL */}
           <div className="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border h-fit">
-            <h2 className="text-lg font-bold mb-2">{activeExamMode === 'NEET' ? 'Upload MCC PDF' : 'Upload CSV / Excel'}</h2>
+            <h2 className="text-lg font-bold mb-1">{activeExamMode === 'NEET' ? 'Upload MCC / Cutoff PDF' : 'Upload CSV / Excel'}</h2>
+            {activeExamMode === 'NEET' && (
+              <p className="text-xs text-gray-500 font-medium mb-4 leading-relaxed">
+                Supports MCC Allotment PDFs &amp; Cutoff tables (up to 50 MB). Auto-detects States, prevents duplicates, and asks before overwriting existing colleges.
+              </p>
+            )}
             
             {activeExamMode === '12th' && (
                 <button onClick={downloadSampleCSV} className="w-full mb-4 bg-green-50 text-green-700 hover:bg-green-100 font-bold py-2 rounded-lg text-xs flex justify-center items-center gap-1 border border-green-200 transition-colors">
@@ -670,18 +827,18 @@ export default function AdminDashboard() {
                 />
                 <div className="flex flex-col items-center gap-2 text-gray-500">
                   <Upload size={32} className={file ? "text-green-500" : "text-gray-400"} />
-                  <span className="font-medium text-sm">{file ? file.name : (activeExamMode === 'NEET' ? "Drop PDF here" : "Drop CSV file here")}</span>
+                  <span className="font-medium text-sm break-all">{file ? file.name : (activeExamMode === 'NEET' ? "Drop MCC PDF here" : "Drop CSV file here")}</span>
                 </div>
               </div>
               <button type="submit" disabled={!file || uploading} className={`w-full text-white font-bold py-3 rounded-xl flex justify-center items-center gap-2 disabled:bg-gray-400 ${activeExamMode === '12th' ? 'bg-purple-600 hover:bg-purple-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}>
                 {uploading ? <Loader2 className="animate-spin" size={20}/> : (activeExamMode === '12th' ? <Database size={20}/> : <Upload size={20}/>)}
-                {uploading ? 'Processing...' : 'Upload Data'}
+                {uploading ? (activeExamMode === 'NEET' ? 'Analyzing PDF...' : 'Processing...') : (activeExamMode === 'NEET' ? 'Scan & Upload PDF' : 'Upload Data')}
               </button>
             </form>
             
             {uploadMessage && (
               <div className={`mt-4 p-3 rounded-lg text-sm font-bold flex items-start gap-2 ${uploadMessage.includes('❌') ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-700'}`}>
-                <AlertCircle size={16} className="shrink-0" /> <p>{uploadMessage}</p>
+                <AlertCircle size={16} className="shrink-0 mt-0.5" /> <p>{uploadMessage}</p>
               </div>
             )}
           </div>
@@ -849,6 +1006,304 @@ export default function AdminDashboard() {
               </div>
             </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ========================================== */}
+      {/* 🌟 PDF CONFLICT DETECTION & IMPORT DECISION MODAL */}
+      {/* ========================================== */}
+      {pdfPreviewData && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-slate-900 text-white px-6 py-5 flex items-start justify-between gap-4">
+              <div>
+                <div className="inline-flex items-center gap-2 bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider mb-2">
+                  <FileText size={13} /> {pdfPreviewData.detectedFormat || 'MCC PDF'}
+                </div>
+                <h3 className="text-xl font-black">PDF Extraction Review &amp; Conflict Check</h3>
+                <p className="text-xs text-slate-300 font-medium mt-1">
+                  File: {pdfPreviewData.fileName} • {pdfPreviewData.stats?.totalPages || 0} pages • {pdfPreviewData.stats?.matchedRows || 0} raw rows parsed
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={committingPdf}
+                onClick={handleDiscardPdfUpload}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-6 custom-scrollbar">
+              {/* Summary Metrics */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
+                  <p className="text-[11px] font-black uppercase text-slate-500">Unique Extracted</p>
+                  <p className="text-2xl font-black text-slate-900 mt-1">{pdfPreviewData.stats?.uniqueExtracted || 0}</p>
+                </div>
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-center">
+                  <p className="text-[11px] font-black uppercase text-emerald-700">Brand New Colleges</p>
+                  <p className="text-2xl font-black text-emerald-700 mt-1">{pdfPreviewData.stats?.newCount || 0}</p>
+                </div>
+                <div className={`border rounded-2xl p-4 text-center ${pdfPreviewData.hasConflicts ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'}`}>
+                  <p className={`text-[11px] font-black uppercase ${pdfPreviewData.hasConflicts ? 'text-amber-700' : 'text-slate-500'}`}>Already in Database</p>
+                  <p className={`text-2xl font-black mt-1 ${pdfPreviewData.hasConflicts ? 'text-amber-700' : 'text-slate-700'}`}>{pdfPreviewData.stats?.conflictCount || 0}</p>
+                </div>
+                <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-center">
+                  <p className="text-[11px] font-black uppercase text-indigo-700">Cutoffs Changed</p>
+                  <p className="text-2xl font-black text-indigo-700 mt-1">{pdfPreviewData.stats?.valueChangedCount || 0}</p>
+                </div>
+              </div>
+
+              {/* Conflict Strategy Picker */}
+              {pdfPreviewData.hasConflicts ? (
+                <div className="bg-amber-50/70 border-2 border-amber-200 rounded-2xl p-5 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <ShieldAlert className="text-amber-600 shrink-0 mt-0.5" size={22} />
+                    <div>
+                      <h4 className="font-black text-gray-900 text-base">
+                        {pdfPreviewData.stats.conflictCount} colleges already MongoDB me maujood hain — Aap kya karna chahte hain?
+                      </h4>
+                      <p className="text-xs font-medium text-gray-600 mt-1">
+                        Aapke priceless database ko protect karne ke liye neeche se ek option select karein:
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      {
+                        id: 'merge_higher',
+                        title: 'Smart Merge (Recommended)',
+                        desc: 'Purana & Naya data safely merge karega — no duplicates, sirf higher/missing cutoffs & state update honge.',
+                        icon: GitMerge,
+                        badge: 'No Duplicate',
+                      },
+                      {
+                        id: 'replace',
+                        title: 'Replace Existing Data',
+                        desc: 'Jo colleges already database me hain unka data naye PDF ke data se REPLACE / overwrite kar dega.',
+                        icon: Replace,
+                        badge: 'Overwrite Matched',
+                      },
+                      {
+                        id: 'keep_existing',
+                        title: 'Keep Old Data Only',
+                        desc: 'Purana data 100% safe rakhega — jo already present hai use skip karke sirf brand-new colleges add honge.',
+                        icon: ShieldCheck,
+                        badge: 'Skip Existing',
+                      },
+                      {
+                        id: 'allow_duplicates',
+                        title: 'Allow Duplicates (Chalega)',
+                        desc: 'Saare extracted records ko alag entries ki tarah insert kar dega, bhale hi duplicate ban jaye.',
+                        icon: Copy,
+                        badge: 'Keep Both',
+                      },
+                    ].map((opt) => {
+                      const Icon = opt.icon;
+                      const selected = resolutionMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setResolutionMode(opt.id)}
+                          className={`text-left p-4 rounded-2xl border-2 transition-all flex items-start gap-3 ${
+                            selected
+                              ? 'border-indigo-600 bg-white shadow-md ring-2 ring-indigo-500/20'
+                              : 'border-gray-200 bg-white/80 hover:border-indigo-300'
+                          }`}
+                        >
+                          <div className={`p-2 rounded-xl shrink-0 ${selected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>
+                            <Icon size={18} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-black text-sm text-gray-900">{opt.title}</span>
+                              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${selected ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
+                                {opt.badge}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-600 font-medium mt-1 leading-relaxed">{opt.desc}</p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3">
+                  <CheckCircle2 className="text-emerald-600 shrink-0" size={22} />
+                  <div>
+                    <h4 className="font-black text-emerald-900 text-sm">Zero Duplicates Detected!</h4>
+                    <p className="text-xs text-emerald-700 font-medium">
+                      All {pdfPreviewData.stats?.newCount || 0} extracted colleges are brand new to your database. Ready for clean import.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Conflicting Records Preview Table */}
+              {pdfPreviewData.conflicts?.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-gray-500 mb-2">
+                    Existing vs New PDF Comparison (Showing first {Math.min(25, pdfPreviewData.conflicts.length)} of {pdfPreviewData.stats?.conflictCount})
+                  </h4>
+                  <div className="border border-gray-200 rounded-2xl overflow-hidden max-h-60 overflow-y-auto custom-scrollbar">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-gray-100 sticky top-0 text-gray-600 uppercase font-black">
+                        <tr>
+                          <th className="py-2.5 px-3">College &amp; Course</th>
+                          <th className="py-2.5 px-3">Existing DB (Gen / OBC / EWS / SC / ST)</th>
+                          <th className="py-2.5 px-3">New PDF (Gen / OBC / EWS / SC / ST)</th>
+                          <th className="py-2.5 px-3 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {pdfPreviewData.conflicts.slice(0, 25).map((pair, idx) => (
+                          <tr key={idx} className="hover:bg-gray-50">
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-gray-900">{pair.incoming.name}</div>
+                              <div className="text-[11px] text-gray-500">{pair.incoming.course} • {pair.incoming.state}</div>
+                            </td>
+                            <td className="py-2.5 px-3 font-mono text-gray-700">
+                              {['General', 'OBC', 'EWS', 'SC', 'ST'].map((k) => pair.existing.cutoffs?.[k] || '-').join(' / ')}
+                            </td>
+                            <td className="py-2.5 px-3 font-mono font-bold text-indigo-700">
+                              {['General', 'OBC', 'EWS', 'SC', 'ST'].map((k) => pair.incoming.cutoffs?.[k] || '-').join(' / ')}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${pair.hasDiff ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>
+                                {pair.hasDiff ? 'Changed' : 'Identical'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row justify-end gap-3">
+              <button
+                type="button"
+                disabled={committingPdf}
+                onClick={handleDiscardPdfUpload}
+                className="px-6 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-100 text-gray-700 font-bold text-sm"
+              >
+                Cancel / Discard
+              </button>
+              <button
+                type="button"
+                disabled={committingPdf}
+                onClick={handleCommitPdfUpload}
+                className="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg"
+              >
+                {committingPdf ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
+                {committingPdf ? 'Saving to MongoDB...' : 'Confirm & Apply to Database'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================== */}
+      {/* 🌟 SMART DUPLICATE CLEANUP PREVIEW MODAL */}
+      {/* ========================================== */}
+      {dupScanReport && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-purple-700 text-white px-6 py-5 flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-black flex items-center gap-2">
+                  <Sparkles size={20} /> Smart Duplicate Merger Preview
+                </h3>
+                <p className="text-xs text-purple-100 mt-1">
+                  Scanned {dupScanReport.totalScanned} MongoDB records safely without deleting anything yet.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={cleaningDuplicatesNow}
+                onClick={() => setDupScanReport(null)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-4 custom-scrollbar">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-slate-50 border rounded-2xl p-4 text-center">
+                  <p className="text-[11px] font-black uppercase text-slate-500">Total Scanned</p>
+                  <p className="text-2xl font-black text-slate-900 mt-1">{dupScanReport.totalScanned}</p>
+                </div>
+                <div className="bg-purple-50 border border-purple-200 rounded-2xl p-4 text-center">
+                  <p className="text-[11px] font-black uppercase text-purple-700">Duplicate Groups</p>
+                  <p className="text-2xl font-black text-purple-700 mt-1">{dupScanReport.duplicateGroupsCount}</p>
+                </div>
+                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-center">
+                  <p className="text-[11px] font-black uppercase text-amber-800">Extra Rows To Clean</p>
+                  <p className="text-2xl font-black text-amber-800 mt-1">{dupScanReport.redundantCount}</p>
+                </div>
+              </div>
+
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 text-xs font-bold text-emerald-900">
+                Safety Guarantee: Cleaning duplicates will MERGE all best category cutoffs (Gen, OBC, EWS, SC, ST) and States into one clean record per college before removing redundant copies. Zero cutoff loss.
+              </div>
+
+              {dupScanReport.sampleGroups?.length > 0 && (
+                <div className="border border-gray-200 rounded-2xl overflow-hidden max-h-60 overflow-y-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead className="bg-gray-100 sticky top-0 font-black uppercase text-gray-600">
+                      <tr>
+                        <th className="py-2.5 px-3">Surviving College</th>
+                        <th className="py-2.5 px-3 text-center">Copies</th>
+                        <th className="py-2.5 px-3">Merged Cutoffs (Gen/OBC/EWS/SC/ST)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {dupScanReport.sampleGroups.map((g, i) => (
+                        <tr key={i}>
+                          <td className="py-2.5 px-3">
+                            <div className="font-bold text-gray-900">{g.keptName}</div>
+                            <div className="text-[11px] text-gray-500">{g.exam} • {g.course} • {g.state}</div>
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-black text-purple-700">{g.duplicateCount}x</td>
+                          <td className="py-2.5 px-3 font-mono text-gray-700">
+                            {['General', 'OBC', 'EWS', 'SC', 'ST'].map((k) => g.mergedCutoffs?.[k] || '-').join(' / ')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            <div className="p-5 bg-gray-50 border-t flex justify-end gap-3">
+              <button
+                type="button"
+                disabled={cleaningDuplicatesNow}
+                onClick={() => setDupScanReport(null)}
+                className="px-6 py-3 rounded-xl border bg-white hover:bg-gray-100 font-bold text-sm text-gray-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={cleaningDuplicatesNow}
+                onClick={handleConfirmCleanDuplicates}
+                className="px-7 py-3 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:opacity-60 text-white font-black text-sm flex items-center gap-2 shadow-lg"
+              >
+                {cleaningDuplicatesNow ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+                {cleaningDuplicatesNow ? 'Merging & Cleaning...' : `Merge & Clean ${dupScanReport.redundantCount} Duplicates`}
+              </button>
+            </div>
           </div>
         </div>
       )}
