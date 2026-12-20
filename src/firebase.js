@@ -1,6 +1,6 @@
 // src/firebase.js
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import { getAuth, browserLocalPersistence, setPersistence } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 import { getAnalytics, isSupported } from 'firebase/analytics';
@@ -37,10 +37,21 @@ if (missingFirebaseEnvKeys.length > 0 && import.meta.env.DEV) {
 
 // Prevent duplicate Firebase initialization during development/HMR
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const AGENT_APP_NAME = 'edufill-agent-portal';
+const agentApp = getApps().some((item) => item.name === AGENT_APP_NAME)
+  ? getApp(AGENT_APP_NAME)
+  : initializeApp(firebaseConfig, AGENT_APP_NAME);
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
 export const storage = getStorage(app);
+
+// Isolated Firebase Auth & Firestore instances for the Agent Terminal so student
+// login/logout in another tab or route never clears or overwrites agent sessions.
+export const agentAuth = getAuth(agentApp);
+export const agentDb = getFirestore(agentApp);
+
+setPersistence(agentAuth, browserLocalPersistence).catch(() => {});
 
 let analyticsInstance = null;
 

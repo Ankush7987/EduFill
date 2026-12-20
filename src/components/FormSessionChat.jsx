@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import imageCompression from 'browser-image-compression';
-import { auth, db } from '../firebase';
+import { auth, db, agentAuth, agentDb } from '../firebase';
 import { getApiBaseUrl } from '../utils/apiBase';
 
 const STAGE_ACTIONS = [
@@ -60,11 +60,14 @@ export default function FormSessionChat({
   fullHeight = false,
 }) {
   const apiBase = useMemo(() => getApiBaseUrl(), []);
+  const activeAuth = useMemo(() => (role === 'agent' ? agentAuth : auth), [role]);
+  const activeDb = useMemo(() => (role === 'agent' ? agentDb : db), [role]);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [textInput, setTextInput] = useState('');
+  const [streamConnected, setStreamConnected] = useState(false);
 
   // OTP modal state
   const [otpOpen, setOtpOpen] = useState(false);
@@ -80,23 +83,54 @@ export default function FormSessionChat({
   const fileInputRef = useRef(null);
   const listEndRef = useRef(null);
 
-  const getToken = useCallback(async () => {
-    if (!auth.currentUser) throw new Error('Please sign in first.');
-    return auth.currentUser.getIdToken();
-  }, []);
+  const getToken = useCallback(
+    async (forceRefresh = false) => {
+      if (typeof activeAuth?.authStateReady === 'function') {
+        await activeAuth.authStateReady();
+      }
+      if (!activeAuth?.currentUser) {
+        throw new Error('Authentication session not active. Please sign in.');
+      }
+      return activeAuth.currentUser.getIdToken(forceRefresh);
+    },
+    [activeAuth]
+  );
+
+  const authorizedFetch = useCallback(
+    async (url, init = {}) => {
+      let token = await getToken(false);
+      let res = await fetch(url, {
+        ...init,
+        headers: {
+          ...(init.headers || {}),
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (res.status === 401 && activeAuth?.currentUser) {
+        token = await getToken(true);
+        res = await fetch(url, {
+          ...init,
+          headers: {
+            ...(init.headers || {}),
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      }
+      return res;
+    },
+    [activeAuth, getToken]
+  );
 
   const fetchSession = useCallback(async () => {
-    if (!bookingId || !auth.currentUser) return;
+    if (!bookingId) return;
     try {
-      const token = await getToken();
       const params = new URLSearchParams();
       if (bookingCollection) params.set('collection', bookingCollection);
       params.set('as', role);
-      const res = await fetch(
+      const res = await authorizedFetch(
         `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}?${params.toString()}`,
         {
           headers: {
-            Authorization: `Bearer ${token}`,
             'Cache-Control': 'no-store',
           },
         }
@@ -113,19 +147,117 @@ export default function FormSessionChat({
     } finally {
       setLoading(false);
     }
-  }, [apiBase, bookingId, bookingCollection, role, getToken]);
+  }, [apiBase, bookingId, bookingCollection, role, authorizedFetch]);
 
   useEffect(() => {
     if (!bookingId) return undefined;
+    let cancelled = false;
+    let sseController = null;
+    let reconnectTimer = null;
+
     setLoading(true);
+    setStreamConnected(false);
     fetchSession();
 
-    const poll = setInterval(fetchSession, 2800);
+    const startStream = async () => {
+      if (cancelled) return;
+      try {
+        if (typeof activeAuth?.authStateReady === 'function') {
+          await activeAuth.authStateReady();
+        }
+        if (cancelled || !activeAuth?.currentUser) return;
+
+        sseController = new AbortController();
+        const params = new URLSearchParams();
+        if (bookingCollection) params.set('collection', bookingCollection);
+        params.set('as', role);
+
+        const token = await activeAuth.currentUser.getIdToken(false);
+        const res = await fetch(
+          `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/stream?${params.toString()}`,
+          {
+            method: 'GET',
+            signal: sseController.signal,
+            headers: {
+              Accept: 'text/event-stream',
+              Authorization: `Bearer ${token}`,
+              'Cache-Control': 'no-store',
+            },
+          }
+        );
+
+        if (res.status === 401 && activeAuth?.currentUser && !cancelled) {
+          const freshToken = await activeAuth.currentUser.getIdToken(true);
+          if (freshToken && !cancelled) {
+            reconnectTimer = window.setTimeout(startStream, 800);
+            return;
+          }
+        }
+
+        if (!res.ok || !res.body) {
+          throw new Error(`Stream unavailable (${res.status})`);
+        }
+
+        if (!cancelled) setStreamConnected(true);
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (!cancelled) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const events = buffer.split('\n\n');
+          buffer = events.pop() || '';
+
+          for (const rawBlock of events) {
+            const lines = rawBlock.split('\n');
+            let eventName = 'message';
+            const dataLines = [];
+            for (const line of lines) {
+              if (line.startsWith('event:')) {
+                eventName = line.slice(6).trim();
+              } else if (line.startsWith('data:')) {
+                dataLines.push(line.slice(5).trim());
+              }
+            }
+            if (eventName === 'session' && dataLines.length > 0) {
+              try {
+                const nextSession = JSON.parse(dataLines.join('\n'));
+                if (!cancelled && nextSession?.bookingId) {
+                  setSession(nextSession);
+                  setErrorMsg('');
+                  setLoading(false);
+                }
+              } catch {
+                // Ignore malformed partial frame
+              }
+            }
+          }
+        }
+
+        if (!cancelled) {
+          setStreamConnected(false);
+          reconnectTimer = window.setTimeout(startStream, 1500);
+        }
+      } catch (err) {
+        if (cancelled || err?.name === 'AbortError') return;
+        setStreamConnected(false);
+        reconnectTimer = window.setTimeout(startStream, 3500);
+      }
+    };
+
+    startStream();
+
+    // Calm fallback sync in case a proxy buffers SSE
+    const poll = setInterval(fetchSession, 10000);
     const fsCol = bookingCollection === 'Slot_Bookings' ? 'Slot_Bookings' : 'Live_Form_Requests';
     const fsId = firestoreDocId || bookingId;
-    const unsub = fsId
+    const unsub = fsId && activeDb
       ? onSnapshot(
-          doc(db, fsCol, fsId),
+          doc(activeDb, fsCol, fsId),
           () => {
             fetchSession();
           },
@@ -134,10 +266,14 @@ export default function FormSessionChat({
       : () => {};
 
     return () => {
+      cancelled = true;
+      setStreamConnected(false);
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      sseController?.abort();
       clearInterval(poll);
       unsub();
     };
-  }, [bookingId, bookingCollection, firestoreDocId, fetchSession]);
+  }, [apiBase, bookingId, bookingCollection, firestoreDocId, role, activeAuth, activeDb, fetchSession]);
 
   useEffect(() => {
     const t = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000);
@@ -156,12 +292,10 @@ export default function FormSessionChat({
     setSending(true);
     setErrorMsg('');
     try {
-      const token = await getToken();
-      const res = await fetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/message`, {
+      const res = await authorizedFetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/message`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           kind: 'text',
@@ -193,12 +327,10 @@ export default function FormSessionChat({
     setSending(true);
     setErrorMsg('');
     try {
-      const token = await getToken();
-      const res = await fetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/message`, {
+      const res = await authorizedFetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/message`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           kind: 'otp',
@@ -244,12 +376,10 @@ export default function FormSessionChat({
         reader.readAsDataURL(compressed);
       });
 
-      const token = await getToken();
-      const res = await fetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/message`, {
+      const res = await authorizedFetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/message`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           kind: 'image',
@@ -276,12 +406,10 @@ export default function FormSessionChat({
     setSending(true);
     setErrorMsg('');
     try {
-      const token = await getToken();
-      const res = await fetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/progress`, {
+      const res = await authorizedFetch(`${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/progress`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           stage: stageKey,
@@ -304,14 +432,12 @@ export default function FormSessionChat({
 
   const handleBurnOtp = async (msgId) => {
     try {
-      const token = await getToken();
-      const res = await fetch(
+      const res = await authorizedFetch(
         `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/otp/${encodeURIComponent(msgId)}/consume`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ bookingCollection, viewAs: role }),
         }
@@ -366,8 +492,12 @@ export default function FormSessionChat({
               <div className="flex items-center gap-2">
                 <h4 className="font-black text-sm text-white truncate">{partnerLabel}</h4>
                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full animate-pulse ${
+                      streamConnected ? 'bg-emerald-400' : 'bg-amber-400'
+                    }`}
+                  />
+                  {streamConnected ? 'Real-Time' : 'Live'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-300 truncate">

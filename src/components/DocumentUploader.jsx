@@ -9,7 +9,7 @@ import { getApiBaseUrl } from '../utils/apiBase';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css'; 
 
-const DocumentUploader = ({ studentId, collectionName, studentName, category, onComplete, existingDocs }) => {
+const DocumentUploader = ({ studentId, collectionName, studentName, category, onComplete, existingDocs, dbClient = db }) => {
   const [uploading, setUploading] = useState(false);
   const [progressText, setProgressText] = useState('');
   
@@ -245,7 +245,7 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
       }
 
       setProgressText('Saving to Database...');
-      await updateDoc(doc(db, collectionName, studentId), { documents: finalDocsData });
+      await updateDoc(doc(dbClient || db, collectionName, studentId), { documents: finalDocsData });
       onComplete(); 
     } catch (error) {
       console.error("Upload error: ", error);

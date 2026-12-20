@@ -11,7 +11,7 @@ import {
   addDoc,
   serverTimestamp,
 } from 'firebase/firestore';
-import { db, auth } from '../firebase';
+import { agentDb as db, agentAuth as auth } from '../firebase';
 import { signInWithCustomToken, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
 import {
   UserCircle,
@@ -53,7 +53,7 @@ import DocumentUploader from '../components/DocumentUploader';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import SEO from '../components/SEO';
-import { liveApiFetch } from '../services/liveApi';
+import { agentApiFetch as liveApiFetch } from '../services/liveApi';
 import { toLiveRequestId } from '../utils/liveRequestUtils';
 import AgentShell from '../components/agent/AgentShell';
 import AgentOverviewTab from '../components/agent/AgentOverviewTab';
@@ -533,6 +533,7 @@ const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, logging
             <input
               type="text"
               required
+              autoComplete="username"
               value={agentName}
               onChange={(e) => setAgentName(e.target.value)}
               className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold transition-all placeholder:text-slate-500"
@@ -550,7 +551,8 @@ const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, logging
             <input
               type="password"
               required
-              maxLength="4"
+              maxLength={12}
+              autoComplete="current-password"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-black tracking-[0.5em] text-lg transition-all placeholder:text-slate-500 placeholder:tracking-normal placeholder:font-bold"
@@ -609,6 +611,7 @@ export default function AgentPanel() {
   const isAgentBusyRef = useRef(false);
   const queueSnapshotVersionRef = useRef(0);
   const liveOfferIdsRef = useRef('');
+  const loginInFlightRef = useRef(false);
   const [pendingQueueTick, setPendingQueueTick] = useState(0);
 
   const completedOverridesRef = useRef(new Map());
@@ -1044,49 +1047,124 @@ export default function AgentPanel() {
     setLiveRequests(nextList);
   };
 
-  // ---------- Session restore (requires valid Firebase Auth session + agent/staff claim) ----------
+  // ---------- Session restore (isolated Agent Firebase Auth + server-verified /api/live/agent/me) ----------
   useEffect(() => {
-    let resolved = false;
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (resolved) return;
-      resolved = true;
+    let active = true;
+    let unsubscribe = () => {};
 
-      const storedAgentId = localStorage.getItem('edufill_agent_session');
-      if (storedAgentId && fbUser) {
+    const verifyAndSyncAgent = async (fbUser) => {
+      if (!active || loginInFlightRef.current) return;
+
+      if (!fbUser) {
+        localStorage.removeItem('edufill_agent_session');
+        setAgentData(null);
+        setIsAuthenticated(false);
+        setIsLiveOnline(false);
+        setIsInitializing(false);
+        return;
+      }
+
+      try {
+        const tokenRes = await fbUser.getIdTokenResult();
+        const hasStaffAccess = Boolean(
+          tokenRes?.claims?.agent ||
+          tokenRes?.claims?.staff ||
+          tokenRes?.claims?.admin ||
+          ['agent', 'staff', 'admin'].includes(String(tokenRes?.claims?.role || '').toLowerCase())
+        );
+
+        if (!hasStaffAccess) {
+          await firebaseSignOut(auth).catch(() => {});
+          localStorage.removeItem('edufill_agent_session');
+          if (active) {
+            setAgentData(null);
+            setIsAuthenticated(false);
+            setIsLiveOnline(false);
+          }
+          return;
+        }
+
+        const storedAgentId = localStorage.getItem('edufill_agent_session') || '';
+        const claimEmpId = String(tokenRes?.claims?.employeeId || storedAgentId || '').trim();
+
         try {
-          const tokenRes = await fbUser.getIdTokenResult();
-          const hasStaffAccess = Boolean(
-            tokenRes?.claims?.agent ||
-            tokenRes?.claims?.staff ||
-            tokenRes?.claims?.admin ||
-            ['agent', 'staff', 'admin'].includes(String(tokenRes?.claims?.role || '').toLowerCase())
-          );
-
-          if (!hasStaffAccess) {
+          const meData = await liveApiFetch('/api/live/agent/me', { timeoutMs: 12000 });
+          if (active && meData?.agent?.id) {
+            setAgentData(meData.agent);
+            setIsAuthenticated(true);
+            setIsLiveOnline(
+              meData.agent?.isLiveOnline === true ||
+              meData.agent?.liveStatus === 'online' ||
+              meData.agent?.onlineStatus === 'live'
+            );
+            localStorage.setItem('edufill_agent_session', meData.agent.id);
+            setError('');
+            return;
+          }
+        } catch (apiErr) {
+          if (apiErr?.status === 401 || apiErr?.status === 403) {
+            await firebaseSignOut(auth).catch(() => {});
             localStorage.removeItem('edufill_agent_session');
-          } else {
-            const docSnap = await getDoc(doc(db, 'Employees', storedAgentId));
-            if (docSnap.exists()) {
-              const data = docSnap.data() || {};
-              setAgentData({ id: docSnap.id, ...data });
-              setIsAuthenticated(true);
-              setIsLiveOnline(
-                data?.isLiveOnline === true || data?.liveStatus === 'online' || data?.onlineStatus === 'live'
-              );
-            } else {
-              localStorage.removeItem('edufill_agent_session');
+            if (active) {
+              setAgentData(null);
+              setIsAuthenticated(false);
+              setIsLiveOnline(false);
+              if (apiErr?.status === 403 && apiErr?.message) {
+                setError(apiErr.message);
+              }
+            }
+            return;
+          }
+          // Transient timeout / backend cold-start: verify directly via isolated agentDb (enforces Firestore isStaff())
+          if (claimEmpId) {
+            const docSnap = await getDoc(doc(db, 'Employees', claimEmpId)).catch(() => null);
+            if (docSnap?.exists()) {
+              const emp = docSnap.data() || {};
+              if (emp.active === false) {
+                await firebaseSignOut(auth).catch(() => {});
+                localStorage.removeItem('edufill_agent_session');
+                if (active) {
+                  setAgentData(null);
+                  setIsAuthenticated(false);
+                  setIsLiveOnline(false);
+                  setError('This agent account has been deactivated.');
+                }
+                return;
+              }
+              if (active) {
+                const { pin: _p, pinHash: _ph, ...safeEmp } = emp;
+                setAgentData({ id: docSnap.id, employeeId: docSnap.id, ...safeEmp });
+                setIsAuthenticated(true);
+                setIsLiveOnline(
+                  emp?.isLiveOnline === true || emp?.liveStatus === 'online' || emp?.onlineStatus === 'live'
+                );
+                localStorage.setItem('edufill_agent_session', docSnap.id);
+              }
+              return;
             }
           }
-        } catch (err) {
-          console.error('Auto-login failed:', err);
         }
-      } else if (storedAgentId && !fbUser) {
-        localStorage.removeItem('edufill_agent_session');
+      } catch (err) {
+        console.error('Agent session restore error:', err);
+      } finally {
+        if (active) setIsInitializing(false);
       }
-      setIsInitializing(false);
-    });
+    };
 
-    return () => unsubscribe();
+    (async () => {
+      try {
+        if (typeof auth.authStateReady === 'function') {
+          await auth.authStateReady();
+        }
+      } catch (_) {}
+      if (!active) return;
+      unsubscribe = onAuthStateChanged(auth, verifyAndSyncAgent);
+    })();
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // ---------- Firestore queue listeners ----------
@@ -1611,9 +1689,10 @@ export default function AgentPanel() {
     return () => unsub();
   }, [walkInForm.institute, todayStr]);
 
-  // ---------- Auth (Server-verified Name + PIN -> Firebase Custom Token) ----------
+  // ---------- Auth (Server-verified Name + PIN -> Isolated Agent Firebase Custom Token) ----------
   const handleLogin = async (e) => {
     e.preventDefault();
+    loginInFlightRef.current = true;
     setLoggingIn(true);
     setError('');
     try {
@@ -1631,6 +1710,7 @@ export default function AgentPanel() {
       }
 
       await signInWithCustomToken(auth, data.customToken);
+      await auth.currentUser?.getIdToken(true);
 
       setAgentData(data.agent);
       setIsAuthenticated(true);
@@ -1643,6 +1723,7 @@ export default function AgentPanel() {
     } catch (err) {
       setError(err?.message || 'Invalid Agent ID or PIN.');
     } finally {
+      loginInFlightRef.current = false;
       setLoggingIn(false);
     }
   };
@@ -2707,6 +2788,7 @@ export default function AgentPanel() {
               </button>
             </div>
             <DocumentUploader
+              dbClient={db}
               studentId={uploadTarget?.id}
               collectionName={uploadTarget?.collectionName}
               studentName={uploadTarget?.fullName}
