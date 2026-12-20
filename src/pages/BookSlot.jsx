@@ -20,6 +20,8 @@ import {
   Loader2,
   CalendarDays,
   HelpCircle,
+  MessageSquare,
+  X,
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
@@ -35,6 +37,7 @@ import {
 import { auth, db } from '../firebase';
 import SEO from '../components/SEO';
 import LiveExamPicker from '../components/LiveExamPicker';
+import FormSessionChat from '../components/FormSessionChat';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
 import { getApiBaseUrl } from '../utils/apiBase';
 import {
@@ -117,6 +120,7 @@ const isActiveBookingStatus = (status) => {
 export default function BookSlot() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const [activeChatSlot, setActiveChatSlot] = useState(null);
   const preselectedExam = searchParams.get('exam') || '';
   const preselectedExamId = searchParams.get('examId') || '';
   const preselectedCategory = searchParams.get('category') || 'General';
@@ -927,57 +931,67 @@ export default function BookSlot() {
                           {isPaid ? 'Payment Verified ✓' : 'Payment Pending'}
                         </span>
 
-                        {isPaid ? (
+                        <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={async () => {
-                              const list = await fetchMyPayments().catch(() => []);
-                              const found = list.find(
-                                (p) =>
-                                  String(p.bookingId) === String(slot.docId) ||
-                                  String(p.bookingId) === String(slot.bookingId)
-                              );
-                              if (found) setReceiptPayment(found);
-                              else alert('Receipt recorded in Vault Payments.');
-                            }}
-                            className="inline-flex items-center gap-1 bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-black text-xs px-3 py-1.5 rounded-xl"
+                            onClick={() => setActiveChatSlot(slot)}
+                            className="inline-flex items-center gap-1 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 font-black text-xs px-3 py-1.5 rounded-xl"
                           >
-                            <Receipt size={13} /> Receipt
+                            <MessageSquare size={13} /> Live Chat
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={slotPayingId === (slot.docId || slot.bookingId)}
-                            onClick={async () => {
-                              const key = slot.docId || slot.bookingId;
-                              setSlotPayingId(key);
-                              try {
-                                await startBookingPayment({
-                                  bookingId: slot.docId || slot.bookingId,
-                                  bookingCollection: 'Slot_Bookings',
-                                  serviceType: slot.examName || 'Slot Booking',
-                                  examId: slot.examId || '',
-                                  category: slot.category || 'General',
-                                  examLabel: `${slot.examName} Slot Booking`,
-                                  studentName: slot.fullName || authUser?.displayName || '',
-                                  studentEmail: slot.email || authUser?.email || '',
-                                  studentPhone: slot.phone || '',
-                                  onSuccess: (payment) => {
-                                    setReceiptPayment(payment);
-                                    loadMySlots(authUser);
-                                  },
-                                });
-                              } catch (err) {
-                                alert(err?.message || 'Payment failed.');
-                              } finally {
-                                setSlotPayingId('');
-                              }
-                            }}
-                            className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3 py-1.5 rounded-xl disabled:opacity-60"
-                          >
-                            <CreditCard size={13} /> {slotPayingId === (slot.docId || slot.bookingId) ? 'Opening...' : 'Pay Now'}
-                          </button>
-                        )}
+
+                          {isPaid ? (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const list = await fetchMyPayments().catch(() => []);
+                                const found = list.find(
+                                  (p) =>
+                                    String(p.bookingId) === String(slot.docId) ||
+                                    String(p.bookingId) === String(slot.bookingId)
+                                );
+                                if (found) setReceiptPayment(found);
+                                else alert('Receipt recorded in Vault Payments.');
+                              }}
+                              className="inline-flex items-center gap-1 bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-black text-xs px-3 py-1.5 rounded-xl"
+                            >
+                              <Receipt size={13} /> Receipt
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={slotPayingId === (slot.docId || slot.bookingId)}
+                              onClick={async () => {
+                                const key = slot.docId || slot.bookingId;
+                                setSlotPayingId(key);
+                                try {
+                                  await startBookingPayment({
+                                    bookingId: slot.docId || slot.bookingId,
+                                    bookingCollection: 'Slot_Bookings',
+                                    serviceType: slot.examName || 'Slot Booking',
+                                    examId: slot.examId || '',
+                                    category: slot.category || 'General',
+                                    examLabel: `${slot.examName} Slot Booking`,
+                                    studentName: slot.fullName || authUser?.displayName || '',
+                                    studentEmail: slot.email || authUser?.email || '',
+                                    studentPhone: slot.phone || '',
+                                    onSuccess: (payment) => {
+                                      setReceiptPayment(payment);
+                                      loadMySlots(authUser);
+                                    },
+                                  });
+                                } catch (err) {
+                                  alert(err?.message || 'Payment failed.');
+                                } finally {
+                                  setSlotPayingId('');
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3 py-1.5 rounded-xl disabled:opacity-60"
+                            >
+                              <CreditCard size={13} /> {slotPayingId === (slot.docId || slot.bookingId) ? 'Opening...' : 'Pay Now'}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
@@ -1087,6 +1101,37 @@ export default function BookSlot() {
       )}
 
       <PaymentReceiptModal payment={receiptPayment} onClose={() => setReceiptPayment(null)} />
+
+      {activeChatSlot && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div>
+                <h3 className="font-black text-base text-slate-900">
+                  {activeChatSlot.examName || 'Booked Slot'} — Live Progress &amp; Chat
+                </h3>
+                <p className="text-xs font-bold text-slate-500">
+                  Token: {activeChatSlot.tokenNumber || activeChatSlot.bookingId}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveChatSlot(null)}
+                className="p-2 rounded-full hover:bg-slate-100 text-slate-500"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <FormSessionChat
+              bookingId={String(activeChatSlot.docId || activeChatSlot.bookingId)}
+              bookingCollection="Slot_Bookings"
+              firestoreDocId={String(activeChatSlot.docId || activeChatSlot.bookingId)}
+              role="student"
+              counterpartName={activeChatSlot.assignedTo || 'Assigned Expert'}
+            />
+          </div>
+        </div>
+      )}
 
       <style>{`
         .InputStyle {

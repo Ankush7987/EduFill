@@ -31,6 +31,7 @@ import {
   getStudentTokenClean,
   isImageUrl,
 } from './agentFormatters';
+import FormSessionChat from '../FormSessionChat';
 
 export default function StudentWorkbenchDrawer({
   student,
@@ -318,6 +319,27 @@ export default function StudentWorkbenchDrawer({
               </div>
             )}
           </div>
+
+          {/* Live Progress & Secure Student Chat */}
+          <FormSessionChat
+            bookingId={String(
+              student?.liveRequestId ||
+                student?.backendRequestId ||
+                student?.bookingId ||
+                student?.id ||
+                ''
+            )}
+            bookingCollection={
+              student?.liveRequestId || student?.backendRequestId
+                ? 'LiveRequest'
+                : student?.collectionName || 'Slot_Bookings'
+            }
+            firestoreDocId={String(
+              student?.firebaseRequestId || student?.liveRequestId || student?.id || ''
+            )}
+            role="agent"
+            counterpartName={student?.fullName || 'Student'}
+          />
 
           {/* Application Number Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50 p-4 flex items-center justify-between gap-3">

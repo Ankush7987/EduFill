@@ -64,6 +64,7 @@ import SEO from '../components/SEO';
 import DocumentUploader from '../components/DocumentUploader';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
 import LiveExamPicker from '../components/LiveExamPicker';
+import FormSessionChat from '../components/FormSessionChat';
 import {
   DEFAULT_FEE_CATEGORIES,
   IS_RAZORPAY_TEST_KEY,
@@ -2148,6 +2149,18 @@ function MatchedState({
       {feeBreakdown && (
         <div className="mb-4">
           <FeeBreakdownBox feeBreakdown={feeBreakdown} />
+        </div>
+      )}
+
+      {requestId && (
+        <div className="mb-5">
+          <FormSessionChat
+            bookingId={String(requestId)}
+            bookingCollection="LiveRequest"
+            firestoreDocId={String(activeRequest?.firebaseRequestId || activeRequest?.id || requestId)}
+            role="student"
+            counterpartName={agentDetails?.name || 'Edufills Expert'}
+          />
         </div>
       )}
 
