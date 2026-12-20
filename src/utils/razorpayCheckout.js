@@ -56,15 +56,58 @@ function parseExamRupeesToPaise(txt, fallbackPaise = 18000) {
   return m ? Math.round(Number(m[1]) * 100) : fallbackPaise;
 }
 
+export function matchCoreExamKey(item = {}) {
+  const idLower = String(item?.examId || '').trim().toLowerCase();
+  const slugLower = String(item?.slug || '').trim().toLowerCase();
+  const titleLower = String(item?.title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (idLower === 'core:neet' || slugLower === 'neet-ug' || /\bneet\b/.test(titleLower)) {
+    return 'neet';
+  }
+  if (idLower === 'core:jee' || slugLower === 'jee-main' || /\bjee\b/.test(titleLower)) {
+    return 'jee';
+  }
+  if (idLower === 'core:cuet' || slugLower === 'cuet-ug' || /\bcuet\b/.test(titleLower)) {
+    return 'cuet';
+  }
+  if (
+    idLower === 'core:govt-college' ||
+    slugLower === 'govt-college-admission' ||
+    titleLower.includes('govt college') ||
+    titleLower.includes('government college')
+  ) {
+    return 'govt-college';
+  }
+  return null;
+}
+
+export function isExamEnabledByControls(item = {}, controls = null) {
+  if (!controls) return true;
+  const coreKey = matchCoreExamKey(item);
+  if (!coreKey) return true;
+  return controls[coreKey] === true;
+}
+
+export function filterExamsByControls(exams = [], controls = null) {
+  return (Array.isArray(exams) ? exams : []).filter((item) =>
+    isExamEnabledByControls(item, controls)
+  );
+}
+
 export async function fetchPublicExamPricing() {
   const apiBase = getApiBaseUrl();
   try {
     const res = await fetch(`${apiBase}/api/payments/pricing`, { cache: 'no-store' });
     const data = await res.json().catch(() => ({}));
-    if (res.ok && data?.success && Array.isArray(data.exams) && data.exams.length > 0) {
+    if (res.ok && data?.success && Array.isArray(data.exams)) {
       return {
         categories: Array.isArray(data.categories) && data.categories.length ? data.categories : DEFAULT_FEE_CATEGORIES,
         defaultFillupChargePaise: Number(data.defaultFillupChargePaise ?? 5000),
+        liveExamFlags: data.liveExamFlags || null,
         exams: data.exams,
       };
     }

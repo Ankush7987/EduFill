@@ -70,7 +70,9 @@ import {
   TEST_MODE_PAYMENT_HINT,
   fetchMyPayments,
   fetchPublicExamPricing,
+  filterExamsByControls,
   formatPaiseToInr,
+  isExamEnabledByControls,
   resolveClientFeeBreakdown,
   startBookingPayment,
 } from '../utils/razorpayCheckout';
@@ -234,7 +236,7 @@ export default function LiveConnect() {
   // ==========================================
   const [form, setForm] = useState({
     name: '',
-    exam: preselectedExam || 'NEET UG',
+    exam: preselectedExam || '',
     examId: preselectedExamId || '',
     category: preselectedCategory || 'General',
     mobile: '',
@@ -253,44 +255,75 @@ export default function LiveConnect() {
   const [selectedHistoryItem, setSelectedHistoryItem] = useState(null);
   const [pastSlots, setPastSlots] = useState([]);
 
+  const [pricingCatalogLoaded, setPricingCatalogLoaded] = useState(false);
+  const [examControls, setExamControls] = useState(null);
+
   useEffect(() => {
-    fetchPublicExamPricing()
-      .then((catalog) => {
-        setPricingCatalog(catalog);
-        if (preselectedExam || preselectedExamId) {
-          const matched =
-            catalog.exams.find((e) => preselectedExamId && String(e.examId) === String(preselectedExamId)) ||
-            catalog.exams.find(
-              (e) => preselectedExam && e.title.toLowerCase() === preselectedExam.toLowerCase()
-            );
-          if (matched) {
-            setForm((prev) => ({ ...prev, exam: matched.title, examId: matched.examId }));
+    const loadCatalog = () => {
+      fetchPublicExamPricing()
+        .then((catalog) => {
+          setPricingCatalog(catalog);
+          setPricingCatalogLoaded(true);
+          if (catalog.liveExamFlags) {
+            setExamControls((prev) => prev || catalog.liveExamFlags);
           }
-        } else if (catalog.exams.length > 0 && !preselectedExam) {
-          setForm((prev) => {
-            const exists = catalog.exams.some((e) => e.title.toLowerCase() === String(prev.exam || '').toLowerCase());
-            if (exists) return prev;
-            return { ...prev, exam: catalog.exams[0].title, examId: catalog.exams[0].examId };
-          });
-        }
-      })
-      .catch(() => {});
+          if (preselectedExam || preselectedExamId) {
+            const matched =
+              catalog.exams.find((e) => preselectedExamId && String(e.examId) === String(preselectedExamId)) ||
+              catalog.exams.find(
+                (e) => preselectedExam && e.title.toLowerCase() === preselectedExam.toLowerCase()
+              );
+            if (matched) {
+              setForm((prev) => ({ ...prev, exam: matched.title, examId: matched.examId }));
+            }
+          } else if (catalog.exams.length > 0 && !preselectedExam) {
+            setForm((prev) => {
+              const exists = catalog.exams.some((e) => e.title.toLowerCase() === String(prev.exam || '').toLowerCase());
+              if (exists) return prev;
+              return { ...prev, exam: catalog.exams[0].title, examId: catalog.exams[0].examId };
+            });
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadCatalog();
+    const unsubControls = onSnapshot(
+      doc(db, 'PlatformSettings', 'examControls'),
+      (snap) => {
+        const nextControls = snap.exists() ? snap.data() : null;
+        setExamControls(nextControls);
+        loadCatalog();
+      },
+      () => {}
+    );
+    return () => unsubControls();
   }, [preselectedExam, preselectedExamId]);
 
   const examOptionsList = useMemo(() => {
-    if (pricingCatalog.exams?.length > 0) {
-      return pricingCatalog.exams.map((e) => ({
-        examId: e.examId,
-        title: e.title,
-        conductingBody: e.conductingBody || '',
-        category: e.category || '',
-        displayStatus: e.displayStatus || '',
-        fillupChargePaise: e.fillupChargePaise,
-        categoryFeesPaise: e.categoryFeesPaise,
+    const rawList = pricingCatalogLoaded ? pricingCatalog.exams || [] : FALLBACK_SERVICES;
+    return filterExamsByControls(rawList, examControls).map((e) => ({
+      examId: e.examId || '',
+      title: e.title,
+      conductingBody: e.conductingBody || '',
+      category: e.category || '',
+      displayStatus: e.displayStatus || '',
+      fillupChargePaise: e.fillupChargePaise,
+      categoryFeesPaise: e.categoryFeesPaise,
+    }));
+  }, [pricingCatalogLoaded, pricingCatalog.exams, examControls]);
+
+  useEffect(() => {
+    if (!examControls) return;
+    if (form.exam && !isExamEnabledByControls({ examId: form.examId, title: form.exam }, examControls)) {
+      const nextFirst = examOptionsList[0];
+      setForm((prev) => ({
+        ...prev,
+        exam: nextFirst ? nextFirst.title : '',
+        examId: nextFirst ? nextFirst.examId : '',
       }));
     }
-    return FALLBACK_SERVICES;
-  }, [pricingCatalog.exams]);
+  }, [examControls, form.exam, form.examId, examOptionsList]);
 
   const feeBreakdown = useMemo(
     () =>

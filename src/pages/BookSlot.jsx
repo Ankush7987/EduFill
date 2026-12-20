@@ -28,6 +28,7 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   query,
   where,
 } from 'firebase/firestore';
@@ -41,8 +42,10 @@ import {
   IS_RAZORPAY_TEST_KEY,
   TEST_MODE_PAYMENT_HINT,
   fetchPublicExamPricing,
+  filterExamsByControls,
   fetchMyPayments,
   formatPaiseToInr,
+  isExamEnabledByControls,
   resolveClientFeeBreakdown,
   startBookingPayment,
 } from '../utils/razorpayCheckout';
@@ -188,38 +191,70 @@ export default function BookSlot() {
     return () => unsub();
   }, []);
 
+  const [pricingCatalogLoaded, setPricingCatalogLoaded] = useState(false);
+  const [examControls, setExamControls] = useState(null);
+
   useEffect(() => {
-    fetchPublicExamPricing()
-      .then((catalog) => {
-        setPricingCatalog(catalog);
-        if (preselectedExam || preselectedExamId) {
-          const matched =
-            catalog.exams.find((e) => preselectedExamId && String(e.examId) === String(preselectedExamId)) ||
-            catalog.exams.find(
-              (e) => preselectedExam && e.title.toLowerCase() === preselectedExam.toLowerCase()
-            );
-          if (matched) {
-            setForm((prev) => ({ ...prev, formType: matched.title, examId: matched.examId }));
+    const loadCatalog = () => {
+      fetchPublicExamPricing()
+        .then((catalog) => {
+          setPricingCatalog(catalog);
+          setPricingCatalogLoaded(true);
+          if (catalog.liveExamFlags) {
+            setExamControls((prev) => prev || catalog.liveExamFlags);
           }
-        }
-      })
-      .catch(() => {});
+          if (preselectedExam || preselectedExamId) {
+            const matched =
+              catalog.exams.find((e) => preselectedExamId && String(e.examId) === String(preselectedExamId)) ||
+              catalog.exams.find(
+                (e) => preselectedExam && e.title.toLowerCase() === preselectedExam.toLowerCase()
+              );
+            if (matched) {
+              setForm((prev) => ({ ...prev, formType: matched.title, examId: matched.examId }));
+            }
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadCatalog();
+    const unsubControls = onSnapshot(
+      doc(db, 'PlatformSettings', 'examControls'),
+      (snap) => {
+        const nextControls = snap.exists() ? snap.data() : null;
+        setExamControls(nextControls);
+        loadCatalog();
+      },
+      () => {}
+    );
+    return () => unsubControls();
   }, [preselectedExam, preselectedExamId]);
 
-  const examOptions = useMemo(() => {
-    if (pricingCatalog.exams?.length > 0) {
-      return pricingCatalog.exams.map((e) => ({
-        examId: e.examId,
-        title: e.title,
-        conductingBody: e.conductingBody || '',
-        category: e.category || '',
-        displayStatus: e.displayStatus || '',
-        fillupChargePaise: e.fillupChargePaise,
-        categoryFeesPaise: e.categoryFeesPaise,
-      }));
+  useEffect(() => {
+    if (!examControls) return;
+    if (
+      form.formType &&
+      !isExamEnabledByControls({ examId: form.examId, title: form.formType }, examControls)
+    ) {
+      setForm((prev) => ({ ...prev, formType: '', examId: '' }));
     }
-    return EXAM_OPTIONS.map((label) => ({ examId: '', title: label }));
-  }, [pricingCatalog.exams]);
+  }, [examControls, form.formType, form.examId]);
+
+  const examOptions = useMemo(() => {
+    const rawList = pricingCatalogLoaded
+      ? pricingCatalog.exams || []
+      : EXAM_OPTIONS.map((label) => ({ examId: '', title: label }));
+
+    return filterExamsByControls(rawList, examControls).map((e) => ({
+      examId: e.examId || '',
+      title: e.title,
+      conductingBody: e.conductingBody || '',
+      category: e.category || '',
+      displayStatus: e.displayStatus || '',
+      fillupChargePaise: e.fillupChargePaise,
+      categoryFeesPaise: e.categoryFeesPaise,
+    }));
+  }, [pricingCatalogLoaded, pricingCatalog.exams, examControls]);
 
   const feeBreakdown = useMemo(
     () =>

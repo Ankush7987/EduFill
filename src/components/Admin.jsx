@@ -186,7 +186,7 @@ export default function AdminPanel() {
   useEffect(() => {
     if (!isAuthenticated) return;
 
-    const docRef = doc(db, "Settings", "LiveExams");
+    const docRef = doc(db, "PlatformSettings", "examControls");
     const unsubSettings = onSnapshot(docRef, (docSnap) => {
       if (docSnap.exists()) setLiveExams(docSnap.data());
     });
@@ -354,8 +354,14 @@ export default function AdminPanel() {
   };
 
   const toggleExam = async (examKey) => {
-    const newStatus = { ...liveExams, [examKey]: !liveExams[examKey] };
-    try { await setDoc(doc(db, "Settings", "LiveExams"), newStatus); } catch (error) { console.error(error); }
+    const nextVal = !liveExams?.[examKey];
+    const newStatus = { ...liveExams, [examKey]: nextVal };
+    try {
+      await Promise.all([
+        setDoc(doc(db, "PlatformSettings", "examControls"), newStatus, { merge: true }),
+        setDoc(doc(db, "Settings", "LiveExams"), newStatus, { merge: true }).catch(() => {}),
+      ]);
+    } catch (error) { console.error(error); }
   };
 
   const handleAddEmployee = async (e) => {

@@ -59,7 +59,12 @@ export default function SettingsTab() {
   }, []);
 
   const toggleExam = async (examKey) => {
-    try { await updateDoc(doc(db, "PlatformSettings", "examControls"), { [examKey]: !liveExams[examKey] });
+    const nextValue = !liveExams?.[examKey];
+    try {
+      await Promise.all([
+        setDoc(doc(db, "PlatformSettings", "examControls"), { [examKey]: nextValue }, { merge: true }),
+        setDoc(doc(db, "Settings", "LiveExams"), { [examKey]: nextValue }, { merge: true }).catch(() => {}),
+      ]);
     } catch (error) { alert("Failed to update setting!"); }
   };
 
