@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Phone,
@@ -18,6 +18,9 @@ import {
   Loader2,
   MessageSquare,
   FolderOpen,
+  Maximize2,
+  Minimize2,
+  Minus,
 } from 'lucide-react';
 import {
   ACTIVE_STATUSES,
@@ -54,6 +57,27 @@ export default function StudentWorkbenchDrawer({
   onMarkDone,
 }) {
   const [mobileViewTab, setMobileViewTab] = useState('chat'); // 'chat' | 'docs'
+  const [viewMode, setViewMode] = useState('side'); // 'side' | 'fullscreen' | 'minimized'
+  const [lastExpandedMode, setLastExpandedMode] = useState('side');
+
+  const studentIdentityKey = String(student?.id || student?.liveRequestId || student?.bookingId || '');
+
+  useEffect(() => {
+    setViewMode((prev) => (prev === 'minimized' ? 'side' : prev));
+  }, [studentIdentityKey]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      if (viewMode === 'fullscreen') {
+        setViewMode('side');
+      } else if (viewMode === 'side') {
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [viewMode, onClose]);
 
   if (!student) return null;
 
@@ -87,10 +111,90 @@ export default function StudentWorkbenchDrawer({
     student?.firebaseRequestId || student?.liveRequestId || student?.id || ''
   );
 
+  const handleToggleFullscreen = () => {
+    setViewMode((prev) => {
+      const next = prev === 'fullscreen' ? 'side' : 'fullscreen';
+      setLastExpandedMode(next);
+      return next;
+    });
+  };
+
+  const handleMinimize = () => {
+    if (viewMode === 'side' || viewMode === 'fullscreen') {
+      setLastExpandedMode(viewMode);
+    }
+    setViewMode('minimized');
+  };
+
+  const handleRestore = () => {
+    setViewMode(lastExpandedMode === 'fullscreen' ? 'fullscreen' : 'side');
+  };
+
+  if (viewMode === 'minimized') {
+    return (
+      <div className="fixed bottom-4 right-4 z-50 w-[min(92vw,370px)] rounded-2xl bg-slate-900 text-white shadow-2xl border border-slate-700/80 px-3.5 py-3 flex items-center justify-between gap-2.5 animate-in slide-in-from-bottom-4 duration-200">
+        <button
+          type="button"
+          onClick={handleRestore}
+          className="flex items-center gap-2.5 min-w-0 flex-1 text-left group"
+          title="Restore student workbench"
+        >
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black text-sm flex items-center justify-center shrink-0">
+            {(student?.fullName || 'S').charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <p className="text-xs font-black text-white truncate group-hover:text-emerald-300 transition-colors">
+                {student?.fullName || 'Student'}
+              </p>
+            </div>
+            <p className="text-[11px] font-semibold text-slate-300 truncate">
+              {student?.exam || 'Exam Form'} • Tap to expand
+            </p>
+          </div>
+        </button>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={handleRestore}
+            className="p-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white transition-colors"
+            title="Restore workbench"
+            aria-label="Restore workbench"
+          >
+            <Maximize2 size={15} />
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl bg-white/10 hover:bg-rose-600 text-slate-200 hover:text-white transition-colors"
+            title="Close workbench"
+            aria-label="Close workbench"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isFullscreen = viewMode === 'fullscreen';
+
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/60 backdrop-blur-xs animate-in fade-in">
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-      <aside className="relative z-10 w-full max-w-5xl bg-slate-50 h-full shadow-2xl border-l border-slate-200 flex flex-col animate-in slide-in-from-right duration-200">
+    <div
+      className={`fixed inset-0 z-50 flex ${
+        isFullscreen ? 'justify-center items-stretch bg-slate-950/75' : 'justify-end bg-slate-950/60 backdrop-blur-xs'
+      } animate-in fade-in`}
+    >
+      {!isFullscreen && <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />}
+      <aside
+        className={`relative z-10 bg-slate-50 h-full shadow-2xl flex flex-col transition-all duration-200 ${
+          isFullscreen
+            ? 'w-full max-w-none border-0'
+            : 'w-full max-w-5xl border-l border-slate-200 animate-in slide-in-from-right'
+        }`}
+      >
         {/* Compact Command Header */}
         <div className="px-5 py-4 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -161,8 +265,32 @@ export default function StudentWorkbenchDrawer({
             </button>
             <button
               type="button"
+              onClick={handleMinimize}
+              className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200 transition-colors"
+              title="Minimize workbench"
+              aria-label="Minimize workbench"
+            >
+              <Minus size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                isFullscreen
+                  ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700'
+                  : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200'
+              }`}
+              title={isFullscreen ? 'Exit Full Screen' : 'Open Full Screen'}
+              aria-label={isFullscreen ? 'Exit Full Screen' : 'Open Full Screen'}
+            >
+              {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+              <span className="hidden sm:inline">{isFullscreen ? 'Side View' : 'Full Screen'}</span>
+            </button>
+            <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200"
+              className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors"
+              title="Close workbench"
               aria-label="Close workbench"
             >
               <X size={18} />

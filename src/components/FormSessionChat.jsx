@@ -82,6 +82,7 @@ export default function FormSessionChat({
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
   const fileInputRef = useRef(null);
   const listEndRef = useRef(null);
+  const prevMsgCountRef = useRef(0);
 
   const getToken = useCallback(
     async (forceRefresh = false) => {
@@ -127,6 +128,7 @@ export default function FormSessionChat({
       const params = new URLSearchParams();
       if (bookingCollection) params.set('collection', bookingCollection);
       params.set('as', role);
+      params.set('_t', String(Date.now()));
       const res = await authorizedFetch(
         `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}?${params.toString()}`,
         {
@@ -209,11 +211,11 @@ export default function FormSessionChat({
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
 
-          const events = buffer.split('\n\n');
+          const events = buffer.split(/\r?\n\r?\n/);
           buffer = events.pop() || '';
 
           for (const rawBlock of events) {
-            const lines = rawBlock.split('\n');
+            const lines = rawBlock.split(/\r?\n/);
             let eventName = 'message';
             const dataLines = [];
             for (const line of lines) {
@@ -240,20 +242,28 @@ export default function FormSessionChat({
 
         if (!cancelled) {
           setStreamConnected(false);
-          reconnectTimer = window.setTimeout(startStream, 1500);
+          reconnectTimer = window.setTimeout(startStream, 1200);
         }
       } catch (err) {
         if (cancelled || err?.name === 'AbortError') return;
         setStreamConnected(false);
-        reconnectTimer = window.setTimeout(startStream, 3500);
+        reconnectTimer = window.setTimeout(startStream, 2500);
       }
     };
 
     startStream();
 
-    // Calm fallback sync in case a proxy buffers SSE
-    const poll = setInterval(fetchSession, 10000);
-    const fsCol = bookingCollection === 'Slot_Bookings' ? 'Slot_Bookings' : 'Live_Form_Requests';
+    const FIRESTORE_COLS = new Set([
+      'Slot_Bookings',
+      'Live_Form_Requests',
+      'Other_Students',
+      'Ribosome_Students',
+      'Unacademy_Students',
+      'Applications',
+    ]);
+    const fsCol = FIRESTORE_COLS.has(bookingCollection)
+      ? bookingCollection
+      : 'Live_Form_Requests';
     const fsId = firestoreDocId || bookingId;
     const unsub = fsId && activeDb
       ? onSnapshot(
@@ -265,15 +275,43 @@ export default function FormSessionChat({
         )
       : () => {};
 
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        fetchSession();
+      }
+    };
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
     return () => {
       cancelled = true;
       setStreamConnected(false);
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       sseController?.abort();
-      clearInterval(poll);
       unsub();
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, [apiBase, bookingId, bookingCollection, firestoreDocId, role, activeAuth, activeDb, fetchSession]);
+
+  // Adaptive polling: fast 1.5s sync when SSE isn't connected, calm 8s backup when SSE is active
+  useEffect(() => {
+    if (!bookingId) return undefined;
+    const intervalMs = streamConnected ? 8000 : 1500;
+    const poll = setInterval(fetchSession, intervalMs);
+    return () => clearInterval(poll);
+  }, [bookingId, streamConnected, fetchSession]);
+
+  // Auto-scroll smoothly whenever a new incoming or outgoing message arrives
+  useEffect(() => {
+    const count = Array.isArray(session?.messages) ? session.messages.length : 0;
+    if (count > prevMsgCountRef.current) {
+      setTimeout(() => {
+        listEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }, 60);
+    }
+    prevMsgCountRef.current = count;
+  }, [session?.messages]);
 
   useEffect(() => {
     const t = setInterval(() => setNowSec(Math.floor(Date.now() / 1000)), 1000);
