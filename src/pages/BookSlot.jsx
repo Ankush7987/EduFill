@@ -1128,6 +1128,7 @@ export default function BookSlot() {
               firestoreDocId={String(activeChatSlot.docId || activeChatSlot.bookingId)}
               role="student"
               counterpartName={activeChatSlot.assignedTo || 'Assigned Expert'}
+              senderName={activeChatSlot.fullName || authUser?.displayName || 'Student'}
             />
           </div>
         </div>

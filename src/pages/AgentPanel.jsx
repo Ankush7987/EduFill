@@ -2782,6 +2782,7 @@ export default function AgentPanel() {
       {workbenchOpen && selectedStudent && (
         <StudentWorkbenchDrawer
           student={selectedStudent}
+          agentName={agentData?.name || ''}
           isOnlineAgent={isOnlineAgent}
           normalizeDocuments={normalizeDocuments}
           extractDocumentUrl={extractDocumentUrl}

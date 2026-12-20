@@ -2160,6 +2160,7 @@ function MatchedState({
             firestoreDocId={String(activeRequest?.firebaseRequestId || activeRequest?.id || requestId)}
             role="student"
             counterpartName={agentDetails?.name || 'Edufills Expert'}
+            senderName={form?.name || user?.displayName || 'Student'}
           />
         </div>
       )}

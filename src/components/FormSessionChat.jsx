@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
-  CheckCircle2,
+  CheckCheck,
   Copy,
   Eye,
   EyeOff,
@@ -37,8 +37,8 @@ const STUDENT_QUICK_REPLIES = [
 
 const AGENT_QUICK_PRESETS = [
   'Please Aadhaar / NTA OTP share karein',
-  'Form preview screenshot check karke confirm karein',
-  'Aapka form fill ho raha hai, 2 min wait karein',
+  'Preview screenshot check karke confirm karein',
+  'Form fill ho raha hai, 2 min wait karein',
   'Form submit ho gaya hai ✓',
 ];
 
@@ -56,6 +56,8 @@ export default function FormSessionChat({
   firestoreDocId = '',
   role = 'student', // 'student' | 'agent'
   counterpartName = '',
+  senderName = '',
+  fullHeight = false,
 }) {
   const apiBase = useMemo(() => getApiBaseUrl(), []);
   const [session, setSession] = useState(null);
@@ -87,9 +89,11 @@ export default function FormSessionChat({
     if (!bookingId || !auth.currentUser) return;
     try {
       const token = await getToken();
-      const qs = bookingCollection ? `?collection=${encodeURIComponent(bookingCollection)}` : '';
+      const params = new URLSearchParams();
+      if (bookingCollection) params.set('collection', bookingCollection);
+      params.set('as', role);
       const res = await fetch(
-        `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}${qs}`,
+        `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}?${params.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -101,22 +105,22 @@ export default function FormSessionChat({
       if (res.ok && data?.success && data.session) {
         setSession(data.session);
         setErrorMsg('');
-      } else if (!session && data?.message) {
-        setErrorMsg(data.message);
+      } else if (data?.message) {
+        setErrorMsg((prev) => prev || data.message);
       }
     } catch {
       // Quiet transient poll retry
     } finally {
       setLoading(false);
     }
-  }, [apiBase, bookingId, bookingCollection, getToken]);
+  }, [apiBase, bookingId, bookingCollection, role, getToken]);
 
   useEffect(() => {
     if (!bookingId) return undefined;
     setLoading(true);
     fetchSession();
 
-    const poll = setInterval(fetchSession, 3000);
+    const poll = setInterval(fetchSession, 2800);
     const fsCol = bookingCollection === 'Slot_Bookings' ? 'Slot_Bookings' : 'Live_Form_Requests';
     const fsId = firestoreDocId || bookingId;
     const unsub = fsId
@@ -163,6 +167,8 @@ export default function FormSessionChat({
           kind: 'text',
           text: clean,
           bookingCollection,
+          viewAs: role,
+          senderName: senderName || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -199,6 +205,8 @@ export default function FormSessionChat({
           otpValue: cleanOtp,
           otpLabel,
           bookingCollection,
+          viewAs: role,
+          senderName: senderName || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -248,6 +256,8 @@ export default function FormSessionChat({
           imageDataUrl: dataUrl,
           imageCaption: role === 'agent' ? 'Preview / Update Screenshot' : 'Screenshot shared',
           bookingCollection,
+          viewAs: role,
+          senderName: senderName || undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -277,6 +287,7 @@ export default function FormSessionChat({
           stage: stageKey,
           note: customNote.trim() || defaultNote,
           bookingCollection,
+          viewAs: 'agent',
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -302,7 +313,7 @@ export default function FormSessionChat({
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ bookingCollection }),
+          body: JSON.stringify({ bookingCollection, viewAs: role }),
         }
       );
       const data = await res.json().catch(() => ({}));
@@ -312,134 +323,144 @@ export default function FormSessionChat({
 
   const handleCopyOtp = (msgId, val) => {
     if (!val || !navigator?.clipboard) return;
-    navigator.clipboard.writeText(val).then(() => {
-      setCopiedId(msgId);
-      setTimeout(() => setCopiedId(''), 1800);
-    }).catch(() => {});
+    navigator.clipboard
+      .writeText(val)
+      .then(() => {
+        setCopiedId(msgId);
+        setTimeout(() => setCopiedId(''), 1800);
+      })
+      .catch(() => {});
   };
 
-  const stages = session?.stages || STAGE_ACTIONS.map((s, idx) => ({
-    key: s.key,
-    step: idx + 1,
-    title: s.label.replace(/^\d+\.\s*/, ''),
-    completed: idx === 0,
-    current: idx === 0,
-  }));
+  const stages =
+    session?.stages ||
+    STAGE_ACTIONS.map((s, idx) => ({
+      key: s.key,
+      step: idx + 1,
+      title: s.label.replace(/^\d+\.\s*/, ''),
+      completed: idx === 0,
+      current: idx === 0,
+    }));
 
   const messages = session?.messages || [];
   const quickReplies = role === 'agent' ? AGENT_QUICK_PRESETS : STUDENT_QUICK_REPLIES;
+  const partnerLabel =
+    role === 'agent'
+      ? session?.studentName || counterpartName || 'Student'
+      : session?.agentName || counterpartName || 'Edufills Expert';
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden text-left">
-      {/* Live Form Progress Header */}
-      <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-50/90 via-teal-50/70 to-white border-b border-emerald-100">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck size={18} className="text-emerald-600 shrink-0" />
-            <h4 className="font-black text-sm sm:text-base text-slate-900">
-              Live Form Progress &amp; Encrypted Chat
-            </h4>
+    <div
+      className={`rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden text-left flex flex-col ${
+        fullHeight ? 'h-full' : ''
+      }`}
+    >
+      {/* Clean Header + 5-Stage Progress Strip */}
+      <div className="p-4 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white shrink-0">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0">
+              <ShieldCheck size={16} className="text-emerald-300" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h4 className="font-black text-sm text-white truncate">{partnerLabel}</h4>
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Live
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300 truncate">
+                {session?.progressNote || 'Real-time form progress & secure chat'}
+              </p>
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full">
-            <Lock size={10} /> AES-256 OTP Safe
+          <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2.5 py-1 rounded-full shrink-0">
+            <Lock size={10} /> AES-256
           </span>
         </div>
 
-        {/* 5-Stage Progress Bar */}
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mb-3">
+        {/* Sleek Connected Progress Bar */}
+        <div className="grid grid-cols-5 gap-1.5">
           {stages.map((st) => (
-            <div key={st.key} className="flex flex-col items-center text-center gap-1">
+            <button
+              key={st.key}
+              type="button"
+              disabled={role !== 'agent' || sending}
+              onClick={() => {
+                if (role === 'agent') {
+                  const found = STAGE_ACTIONS.find((a) => a.key === st.key);
+                  handleUpdateStage(st.key, found?.note || st.title);
+                }
+              }}
+              title={role === 'agent' ? `Set stage to ${st.title}` : st.title}
+              className={`group flex flex-col items-center text-center gap-1 rounded-xl p-1.5 transition-all ${
+                role === 'agent' ? 'hover:bg-white/10 cursor-pointer' : 'cursor-default'
+              } ${st.current ? 'bg-white/15 ring-1 ring-emerald-400/60' : ''}`}
+            >
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black transition-all ${
+                className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${
                   st.current
-                    ? 'bg-emerald-600 text-white ring-4 ring-emerald-200'
+                    ? 'bg-emerald-400 text-slate-950 shadow-sm'
                     : st.completed
-                      ? 'bg-emerald-500 text-white'
-                      : 'bg-slate-200 text-slate-500'
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-white/15 text-slate-300'
                 }`}
               >
-                {st.completed && !st.current ? <Check size={13} /> : st.step}
+                {st.completed && !st.current ? <Check size={12} /> : st.step}
               </div>
               <span
                 className={`text-[10px] font-bold leading-tight ${
-                  st.current ? 'text-emerald-800 font-black' : st.completed ? 'text-slate-700' : 'text-slate-400'
+                  st.current ? 'text-emerald-200' : st.completed ? 'text-white' : 'text-slate-400'
                 }`}
               >
-                {st.title}
+                {st.title.split(' ')[0]}
               </span>
-            </div>
+            </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 bg-white/90 border border-emerald-200/80 rounded-xl px-3 py-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-          <p className="text-xs font-bold text-slate-700">
-            {session?.progressNote ||
-              (counterpartName
-                ? `${counterpartName} is handling your live session.`
-                : 'Live session connected.')}
-          </p>
-        </div>
-
-        {/* Expert 1-Click Stage Controls */}
         {role === 'agent' && (
-          <div className="mt-3 pt-3 border-t border-emerald-200/60 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-                Update Student Progress Stage:
-              </span>
-              <input
-                type="text"
-                value={customNote}
-                onChange={(e) => setCustomNote(e.target.value)}
-                placeholder="Optional custom status note..."
-                className="text-xs border border-slate-200 rounded-lg px-2.5 py-1 bg-white w-full sm:w-56 outline-none focus:border-emerald-500"
-              />
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {STAGE_ACTIONS.map((sa) => (
-                <button
-                  key={sa.key}
-                  type="button"
-                  disabled={sending}
-                  onClick={() => handleUpdateStage(sa.key, sa.note)}
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold border transition-colors ${
-                    session?.progressStage === sa.key
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-400'
-                  }`}
-                >
-                  {sa.label}
-                </button>
-              ))}
-            </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <input
+              type="text"
+              value={customNote}
+              onChange={(e) => setCustomNote(e.target.value)}
+              placeholder="Optional note before clicking a stage pill above..."
+              className="flex-1 text-[11px] bg-white/10 border border-white/15 text-white placeholder-slate-400 rounded-lg px-2.5 py-1.5 outline-none focus:border-emerald-400"
+            />
           </div>
         )}
       </div>
 
-      {/* Messages Feed */}
-      <div className="h-64 sm:h-72 overflow-y-auto p-3.5 sm:p-4 space-y-3 bg-slate-50/70">
+      {/* WhatsApp-Style Messages Feed (Left = Receiver, Right = Sender) */}
+      <div
+        className={`${
+          fullHeight ? 'flex-1 min-h-[260px]' : 'h-72 sm:h-80'
+        } overflow-y-auto p-3.5 sm:p-4 space-y-2.5 bg-[#EFEAE2]`}
+      >
         {loading && messages.length === 0 ? (
-          <div className="h-full flex items-center justify-center text-xs font-bold text-slate-400 gap-2">
+          <div className="h-full flex items-center justify-center text-xs font-bold text-slate-500 gap-2">
             <MessageSquare size={16} className="animate-pulse" /> Loading secure chat...
           </div>
         ) : (
           messages.map((msg) => {
             if (msg.senderRole === 'system' || msg.kind === 'stage') {
               return (
-                <div
-                  key={msg.msgId}
-                  className="mx-auto max-w-[92%] bg-sky-50 border border-sky-200 text-sky-900 rounded-xl px-3 py-1.5 text-[11px] font-bold text-center"
-                >
-                  {msg.text}
+                <div key={msg.msgId} className="flex justify-center my-1">
+                  <div className="max-w-[90%] bg-white/90 border border-slate-200/80 text-slate-700 rounded-xl px-3 py-1.5 text-[11px] font-bold text-center shadow-xs">
+                    {msg.text}
+                  </div>
                 </div>
               );
             }
 
-            const isMine =
-              role === 'agent'
-                ? msg.senderRole === 'agent' || msg.senderRole === 'admin'
-                : msg.senderRole === 'student';
+            const isSenderAgent = msg.senderRole === 'agent' || msg.senderRole === 'admin';
+            const isMine = role === 'agent' ? isSenderAgent : msg.senderRole === 'student';
+            const senderDisplayName =
+              msg.senderRole === 'student'
+                ? msg.senderName || session?.studentName || 'Student'
+                : msg.senderName || session?.agentName || 'Edufills Expert';
 
             if (msg.kind === 'otp') {
               const expMs = msg.otpExpiresAt ? Date.parse(msg.otpExpiresAt) : 0;
@@ -449,51 +470,52 @@ export default function FormSessionChat({
               return (
                 <div
                   key={msg.msgId}
-                  className={`max-w-[85%] rounded-2xl p-3 border shadow-xs ${
-                    isMine ? 'ml-auto' : 'mr-auto'
-                  } bg-amber-50 border-amber-300`}
+                  className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-900">
-                      <KeyRound size={13} /> {msg.otpLabel || 'Verification OTP'}
-                    </span>
-                    <span className="text-[10px] font-black bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full">
-                      {active
-                        ? `${Math.floor(remSec / 60)}:${String(remSec % 60).padStart(2, '0')}`
-                        : msg.otpStatus === 'used'
-                          ? 'Used'
-                          : 'Expired'}
-                    </span>
-                  </div>
+                  <div className="max-w-[85%] min-w-[230px] rounded-2xl p-3 border border-amber-300 bg-amber-50 shadow-sm">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-black text-amber-900">
+                        <KeyRound size={12} /> {msg.otpLabel || 'Verification OTP'}
+                      </span>
+                      <span className="text-[10px] font-black bg-amber-200/90 text-amber-950 px-2 py-0.5 rounded-full">
+                        {active
+                          ? `${Math.floor(remSec / 60)}:${String(remSec % 60).padStart(2, '0')}`
+                          : msg.otpStatus === 'used'
+                            ? 'Used'
+                            : 'Expired'}
+                      </span>
+                    </div>
 
-                  <div className="flex items-center justify-between gap-3 my-1">
-                    <span className="font-mono text-xl font-black tracking-[0.25em] text-amber-950">
-                      {active ? msg.otpValue : '••••••'}
-                    </span>
-                    {active && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleCopyOtp(msg.msgId, msg.otpValue)}
-                          className="inline-flex items-center gap-1 text-[10px] font-black bg-white border border-amber-300 text-amber-900 px-2 py-1 rounded-lg hover:bg-amber-100"
-                        >
-                          <Copy size={11} /> {copiedId === msg.msgId ? 'Copied!' : 'Copy'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleBurnOtp(msg.msgId)}
-                          className="inline-flex items-center gap-1 text-[10px] font-black bg-rose-600 text-white px-2 py-1 rounded-lg hover:bg-rose-700"
-                          title="Destroy OTP immediately"
-                        >
-                          <Trash2 size={11} /> Burn
-                        </button>
-                      </div>
-                    )}
-                  </div>
+                    <div className="flex items-center justify-between gap-3 my-1.5">
+                      <span className="font-mono text-xl font-black tracking-[0.22em] text-amber-950">
+                        {active ? msg.otpValue : '••••••'}
+                      </span>
+                      {active && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyOtp(msg.msgId, msg.otpValue)}
+                            className="inline-flex items-center gap-1 text-[10px] font-black bg-white border border-amber-300 text-amber-900 px-2 py-1 rounded-lg hover:bg-amber-100"
+                          >
+                            <Copy size={11} /> {copiedId === msg.msgId ? 'Copied!' : 'Copy'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleBurnOtp(msg.msgId)}
+                            className="inline-flex items-center gap-1 text-[10px] font-black bg-rose-600 text-white px-2 py-1 rounded-lg hover:bg-rose-700"
+                            title="Destroy OTP immediately"
+                          >
+                            <Trash2 size={11} /> Burn
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
-                  <p className="text-[10px] font-semibold text-amber-800">
-                    {msg.senderName} • {formatMsgTime(msg.createdAt)}
-                  </p>
+                    <p className="text-[10px] font-bold text-amber-800 flex items-center justify-between gap-2">
+                      <span>{isMine ? `You (${senderDisplayName})` : senderDisplayName}</span>
+                      <span>{formatMsgTime(msg.createdAt)}</span>
+                    </p>
+                  </div>
                 </div>
               );
             }
@@ -502,35 +524,44 @@ export default function FormSessionChat({
               return (
                 <div
                   key={msg.msgId}
-                  className={`max-w-[78%] rounded-2xl p-2.5 shadow-xs ${
-                    isMine
-                      ? 'ml-auto bg-emerald-600 text-white rounded-br-sm'
-                      : 'mr-auto bg-white border border-slate-200 text-slate-900 rounded-bl-sm'
-                  }`}
+                  className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
-                  <p className={`text-[10px] font-extrabold mb-1 ${isMine ? 'text-emerald-100' : 'text-slate-400'}`}>
-                    {msg.senderName}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setZoomImg(msg.imageDataUrl)}
-                    className="relative group block rounded-xl overflow-hidden"
+                  <div
+                    className={`max-w-[78%] rounded-2xl p-2 shadow-sm ${
+                      isMine
+                        ? 'bg-[#D9FDD3] text-slate-900 rounded-tr-xs border border-emerald-200'
+                        : 'bg-white text-slate-900 rounded-tl-xs border border-slate-200'
+                    }`}
                   >
-                    <img
-                      src={msg.imageDataUrl}
-                      alt={msg.imageCaption || 'Screenshot'}
-                      className="max-h-48 w-auto rounded-xl object-cover"
-                    />
-                    <span className="absolute bottom-1.5 right-1.5 bg-slate-900/75 text-white text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                      <ZoomIn size={11} /> Zoom
-                    </span>
-                  </button>
-                  {msg.imageCaption && (
-                    <p className="text-xs font-bold mt-1.5">{msg.imageCaption}</p>
-                  )}
-                  <p className={`text-[10px] mt-1 text-right ${isMine ? 'text-emerald-100' : 'text-slate-400'}`}>
-                    {formatMsgTime(msg.createdAt)}
-                  </p>
+                    <p
+                      className={`text-[10px] font-black px-1 mb-1 ${
+                        isMine ? 'text-emerald-800' : 'text-indigo-700'
+                      }`}
+                    >
+                      {isMine ? `You (${senderDisplayName})` : senderDisplayName}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setZoomImg(msg.imageDataUrl)}
+                      className="relative group block rounded-xl overflow-hidden"
+                    >
+                      <img
+                        src={msg.imageDataUrl}
+                        alt={msg.imageCaption || 'Screenshot'}
+                        className="max-h-48 w-auto rounded-xl object-cover"
+                      />
+                      <span className="absolute bottom-1.5 right-1.5 bg-slate-900/75 text-white text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                        <ZoomIn size={11} /> Zoom
+                      </span>
+                    </button>
+                    {msg.imageCaption && (
+                      <p className="text-xs font-semibold px-1 mt-1.5">{msg.imageCaption}</p>
+                    )}
+                    <p className="text-[10px] px-1 mt-1 text-right text-slate-500 flex items-center justify-end gap-1">
+                      <span>{formatMsgTime(msg.createdAt)}</span>
+                      {isMine && <CheckCheck size={12} className="text-sky-600" />}
+                    </p>
+                  </div>
                 </div>
               );
             }
@@ -538,21 +569,30 @@ export default function FormSessionChat({
             return (
               <div
                 key={msg.msgId}
-                className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 shadow-xs ${
-                  isMine
-                    ? 'ml-auto bg-emerald-600 text-white rounded-br-sm'
-                    : 'mr-auto bg-white border border-slate-200 text-slate-900 rounded-bl-sm'
-                }`}
+                className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
               >
-                <p className={`text-[10px] font-extrabold mb-0.5 ${isMine ? 'text-emerald-100' : 'text-slate-400'}`}>
-                  {msg.senderName}
-                </p>
-                <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap break-words">
-                  {msg.text}
-                </p>
-                <p className={`text-[10px] mt-1 text-right ${isMine ? 'text-emerald-100' : 'text-slate-400'}`}>
-                  {formatMsgTime(msg.createdAt)}
-                </p>
+                <div
+                  className={`max-w-[82%] min-w-[120px] rounded-2xl px-3.5 py-2 shadow-sm ${
+                    isMine
+                      ? 'bg-[#D9FDD3] text-slate-900 rounded-tr-xs border border-emerald-200'
+                      : 'bg-white text-slate-900 rounded-tl-xs border border-slate-200'
+                  }`}
+                >
+                  <p
+                    className={`text-[10px] font-black mb-0.5 ${
+                      isMine ? 'text-emerald-800' : 'text-indigo-700'
+                    }`}
+                  >
+                    {isMine ? `You (${senderDisplayName})` : senderDisplayName}
+                  </p>
+                  <p className="text-xs sm:text-[13.5px] font-medium whitespace-pre-wrap break-words leading-relaxed">
+                    {msg.text}
+                  </p>
+                  <p className="text-[10px] mt-1 text-right text-slate-500 flex items-center justify-end gap-1">
+                    <span>{formatMsgTime(msg.createdAt)}</span>
+                    {isMine && <CheckCheck size={12} className="text-sky-600" />}
+                  </p>
+                </div>
               </div>
             );
           })
@@ -561,13 +601,13 @@ export default function FormSessionChat({
       </div>
 
       {errorMsg && (
-        <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 text-xs font-bold text-rose-700">
+        <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 text-xs font-bold text-rose-700 shrink-0">
           {errorMsg}
         </div>
       )}
 
       {/* Quick Actions Bar */}
-      <div className="px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+      <div className="px-3 py-2 bg-white border-t border-slate-100 flex items-center gap-1.5 overflow-x-auto shrink-0">
         {role === 'student' && (
           <button
             type="button"
@@ -614,7 +654,7 @@ export default function FormSessionChat({
           e.preventDefault();
           handleSendText();
         }}
-        className="p-3 bg-white border-t border-slate-200 flex items-center gap-2"
+        className="p-3 bg-white border-t border-slate-200 flex items-center gap-2 shrink-0"
       >
         <input
           type="text"
@@ -622,7 +662,7 @@ export default function FormSessionChat({
           onChange={(e) => setTextInput(e.target.value)}
           placeholder={
             role === 'agent'
-              ? 'Ask student for OTP, preview confirmation, or update...'
+              ? 'Ask student for OTP, preview check, or send update...'
               : 'Send message, detail, or update to your expert...'
           }
           maxLength={1000}
