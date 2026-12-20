@@ -21,12 +21,14 @@ import { auth, db, agentAuth, agentDb } from '../firebase';
 import { getApiBaseUrl } from '../utils/apiBase';
 
 const STAGE_ACTIONS = [
-  { key: 'assigned', label: '1. Assigned', note: 'Expert assigned & reviewing docs.' },
-  { key: 'filling_details', label: '2. Filling Details', note: 'Personal & academic details being filled.' },
-  { key: 'docs_uploading', label: '3. Docs Upload', note: 'Photo, sign & documents uploading.' },
-  { key: 'otp_verification', label: '4. OTP / Preview', note: 'Waiting for OTP or final preview check.' },
-  { key: 'submitted', label: '5. Submitted', note: 'Application form submitted successfully!' },
+  { key: 'assigned', step: 1, label: '1. Assigned', note: 'Expert assigned & reviewing docs.' },
+  { key: 'filling_details', step: 2, label: '2. Filling Details', note: 'Personal & academic details being filled.' },
+  { key: 'docs_uploading', step: 3, label: '3. Docs Upload', note: 'Photo, sign & documents uploading.' },
+  { key: 'otp_verification', step: 4, label: '4. OTP / Preview', note: 'Waiting for OTP or final preview check.' },
+  { key: 'submitted', step: 5, label: '5. Submitted', note: 'Application form submitted successfully!' },
 ];
+
+const STAGE_STEP_MAP = Object.fromEntries(STAGE_ACTIONS.map((s) => [s.key, s.step]));
 
 const STUDENT_QUICK_REPLIES = [
   'OTP bhej diya hai ✓',
@@ -132,9 +134,7 @@ export default function FormSessionChat({
       const res = await authorizedFetch(
         `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}?${params.toString()}`,
         {
-          headers: {
-            'Cache-Control': 'no-store',
-          },
+          cache: 'no-store',
         }
       );
       const data = await res.json().catch(() => ({}));
@@ -179,11 +179,11 @@ export default function FormSessionChat({
           `${apiBase}/api/form-chat/${encodeURIComponent(bookingId)}/stream?${params.toString()}`,
           {
             method: 'GET',
+            cache: 'no-store',
             signal: sseController.signal,
             headers: {
               Accept: 'text/event-stream',
               Authorization: `Bearer ${token}`,
-              'Cache-Control': 'no-store',
             },
           }
         );
@@ -496,6 +496,9 @@ export default function FormSessionChat({
       .catch(() => {});
   };
 
+  const currentStep =
+    STAGE_STEP_MAP[session?.progressStage] || Number(session?.progressStep || 1);
+
   const stages =
     session?.stages ||
     STAGE_ACTIONS.map((s, idx) => ({
@@ -548,44 +551,58 @@ export default function FormSessionChat({
           </span>
         </div>
 
-        {/* Sleek Connected Progress Bar */}
+        {/* Sleek Forward-Only Progress Bar */}
         <div className="grid grid-cols-5 gap-1.5">
-          {stages.map((st) => (
-            <button
-              key={st.key}
-              type="button"
-              disabled={role !== 'agent' || sending}
-              onClick={() => {
-                if (role === 'agent') {
-                  const found = STAGE_ACTIONS.find((a) => a.key === st.key);
-                  handleUpdateStage(st.key, found?.note || st.title);
+          {stages.map((st) => {
+            const isLockedPast = st.step < currentStep;
+            const isDisabled = role !== 'agent' || sending || isLockedPast;
+            return (
+              <button
+                key={st.key}
+                type="button"
+                disabled={isDisabled}
+                onClick={() => {
+                  if (role === 'agent' && st.step >= currentStep) {
+                    const found = STAGE_ACTIONS.find((a) => a.key === st.key);
+                    handleUpdateStage(st.key, found?.note || st.title);
+                  }
+                }}
+                title={
+                  role !== 'agent'
+                    ? st.title
+                    : isLockedPast
+                      ? `${st.title} completed (cannot go back)`
+                      : `Advance to ${st.title}`
                 }
-              }}
-              title={role === 'agent' ? `Set stage to ${st.title}` : st.title}
-              className={`group flex flex-col items-center text-center gap-1 rounded-xl p-1.5 transition-all ${
-                role === 'agent' ? 'hover:bg-white/10 cursor-pointer' : 'cursor-default'
-              } ${st.current ? 'bg-white/15 ring-1 ring-emerald-400/60' : ''}`}
-            >
-              <div
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${
-                  st.current
-                    ? 'bg-emerald-400 text-slate-950 shadow-sm'
-                    : st.completed
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-white/15 text-slate-300'
+                className={`group flex flex-col items-center text-center gap-1 rounded-xl p-1.5 transition-all ${
+                  role === 'agent' && !isLockedPast
+                    ? 'hover:bg-white/10 cursor-pointer'
+                    : 'cursor-default'
+                } ${st.current ? 'bg-white/15 ring-1 ring-emerald-400/60' : ''} ${
+                  role === 'agent' && isLockedPast ? 'opacity-85' : ''
                 }`}
               >
-                {st.completed && !st.current ? <Check size={12} /> : st.step}
-              </div>
-              <span
-                className={`text-[10px] font-bold leading-tight ${
-                  st.current ? 'text-emerald-200' : st.completed ? 'text-white' : 'text-slate-400'
-                }`}
-              >
-                {st.title.split(' ')[0]}
-              </span>
-            </button>
-          ))}
+                <div
+                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-black transition-all ${
+                    st.current
+                      ? 'bg-emerald-400 text-slate-950 shadow-sm'
+                      : st.completed
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-white/15 text-slate-300'
+                  }`}
+                >
+                  {st.completed && !st.current ? <Check size={12} /> : st.step}
+                </div>
+                <span
+                  className={`text-[10px] font-bold leading-tight ${
+                    st.current ? 'text-emerald-200' : st.completed ? 'text-white' : 'text-slate-400'
+                  }`}
+                >
+                  {st.title.split(' ')[0]}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {role === 'agent' && (
