@@ -24,6 +24,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { auth, db } from '../firebase';
+import { validateRealEmailLocal, verifyRealEmailBeforeSignup } from '../utils/emailValidation';
 import {
   Loader2,
   CheckCircle,
@@ -601,10 +602,13 @@ export default function LiveConnect() {
   const handleLogin = async (e) => {
     e.preventDefault();
     if (!loginEmail || !password) return alert('Enter Email and Password!');
+    const normalizedEmail = loginEmail.trim().toLowerCase();
+    const emailCheck = validateRealEmailLocal(normalizedEmail);
+    if (!emailCheck.valid) return alert(emailCheck.message);
+
     setLoading(true);
     authFlowRef.current = 'login';
     try {
-      const normalizedEmail = loginEmail.trim().toLowerCase();
       const userCred = await signInWithEmailAndPassword(auth, normalizedEmail, password);
       await userCred.user.reload();
 
@@ -636,7 +640,13 @@ export default function LiveConnect() {
     authFlowRef.current = 'signup';
     const normalizedEmail = email.trim().toLowerCase();
     try {
-      const userCred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+      const emailCheck = await verifyRealEmailBeforeSignup(normalizedEmail);
+      if (!emailCheck.valid) {
+        alert(emailCheck.message);
+        return;
+      }
+
+      const userCred = await createUserWithEmailAndPassword(auth, emailCheck.normalizedEmail, password);
       await updateProfile(userCred.user, { displayName: fullName });
       await setDoc(doc(db, 'Users', userCred.user.uid), {
         uid: userCred.user.uid,

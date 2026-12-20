@@ -7,6 +7,7 @@ import {
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../firebase'; 
+import { validateRealEmailLocal, verifyRealEmailBeforeSignup } from '../utils/emailValidation';
 
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -568,13 +569,17 @@ export default function AuthVaultWeb() {
       const profileData = {
         uid: currentUser.uid,
         fullName: cleanName,
+        name: cleanName,
         email: currentUser.email || '',
         phone: cleanPhone,
         qualification,
         signupMethod: isEmailPasswordUser(currentUser) ? 'email' : 'google',
+        platform: 'web',
         role: 'student',
         documents: {},
         emailVerified: currentUser.emailVerified || false,
+        isProfileComplete: true,
+        lastActiveAt: new Date().toISOString(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
@@ -598,9 +603,12 @@ export default function AuthVaultWeb() {
 
   const handleLogin = async () => {
     if (!loginEmail || !password) return alert("Enter Email and Password!");
+    const normalizedEmail = loginEmail.trim().toLowerCase();
+    const emailCheck = validateRealEmailLocal(normalizedEmail);
+    if (!emailCheck.valid) return alert(emailCheck.message);
+
     setLoading(true);
     setResendMessage('');
-    const normalizedEmail = loginEmail.trim().toLowerCase();
     authFlowRef.current = 'login';
 
     try {
@@ -660,20 +668,30 @@ export default function AuthVaultWeb() {
     authFlowRef.current = 'signup';
 
     try {
-      const userCred = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+      const emailCheck = await verifyRealEmailBeforeSignup(normalizedEmail);
+      if (!emailCheck.valid) {
+        alert(emailCheck.message);
+        return;
+      }
+
+      const userCred = await createUserWithEmailAndPassword(auth, emailCheck.normalizedEmail, password);
 
       await updateProfile(userCred.user, { displayName: cleanName });
 
       await setDoc(doc(db, 'Users', userCred.user.uid), {
         uid: userCred.user.uid,
         fullName: cleanName,
+        name: cleanName,
         email: normalizedEmail,
         phone: cleanPhone,
         qualification,
         signupMethod: 'email',
+        platform: 'web',
         role: 'student',
         documents: {},
         emailVerified: false,
+        isProfileComplete: true,
+        lastActiveAt: new Date().toISOString(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -703,6 +721,8 @@ export default function AuthVaultWeb() {
     const targetPassword = password || resendPassword;
 
     if (!targetEmail) return alert("Email not found. Please sign up or login again.");
+    const resendEmailCheck = validateRealEmailLocal(targetEmail);
+    if (!resendEmailCheck.valid) return alert(resendEmailCheck.message);
     if (!targetPassword) return alert("Please enter your password once to resend verification link.");
     if (resendCooldown > 0) return;
 

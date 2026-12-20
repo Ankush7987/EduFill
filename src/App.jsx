@@ -10,6 +10,9 @@ import {
 } from 'react-router-dom';
 import { HelmetProvider, Helmet } from 'react-helmet-async';
 import { Loader2, AlertTriangle } from 'lucide-react';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth } from './firebase';
+import { pingWebActivity } from './utils/userActivity';
 
 import HomePage from './pages/Home';
 
@@ -188,6 +191,15 @@ const NotFoundScreen = () => (
 
 const AppRoutes = () => {
   const location = useLocation();
+
+  React.useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user && user.emailVerified) {
+        pingWebActivity('web_visit').catch(() => {});
+      }
+    });
+    return () => unsub();
+  }, []);
 
   return (
     <>

@@ -94,7 +94,11 @@ export default function AdminPanel() {
   const [loading, setLoading] = useState(true);
   
   const [registeredUsers, setRegisteredUsers] = useState([]);
+  const [mobileUsersDocs, setMobileUsersDocs] = useState([]);
+  const [unifiedServerUsers, setUnifiedServerUsers] = useState([]);
+  const [loadingUsers, setLoadingUsers] = useState(false);
   const [userSearchTerm, setUserSearchTerm] = useState('');
+  const [userPlatformFilter, setUserPlatformFilter] = useState('All');
 
   const [predictorLeads, setPredictorLeads] = useState([]);
 
@@ -263,10 +267,20 @@ export default function AdminPanel() {
     const qUsers = query(collection(db, 'Users'));
     const unsubUsers = onSnapshot(qUsers, (snapshot) => {
       const usersData = [];
-      snapshot.forEach(doc => usersData.push({ id: doc.id, ...doc.data() }));
-      usersData.sort((a, b) => (b.createdAt?.toMillis() || Date.now()) - (a.createdAt?.toMillis() || Date.now()));
+      snapshot.forEach(d => usersData.push({ id: d.id, ...d.data() }));
       setRegisteredUsers(usersData);
     });
+
+    const qMobileUsers = query(collection(db, 'users'));
+    const unsubMobileUsers = onSnapshot(
+      qMobileUsers,
+      (snapshot) => {
+        const mobData = [];
+        snapshot.forEach(d => mobData.push({ id: d.id, ...d.data() }));
+        setMobileUsersDocs(mobData);
+      },
+      () => {}
+    );
 
     const qPredictor = query(collection(db, 'Predictor_Requests'));
     const unsubPredictor = onSnapshot(qPredictor, (snapshot) => {
@@ -276,8 +290,33 @@ export default function AdminPanel() {
       setPredictorLeads(leadsData);
     });
 
-    return () => { unsubSettings(); unsubBookings.forEach(unsub => unsub()); unsubCamps(); unsubMissing(); unsubEmp(); unsubUsers(); unsubPredictor(); };
+    return () => { unsubSettings(); unsubBookings.forEach(unsub => unsub()); unsubCamps(); unsubMissing(); unsubEmp(); unsubUsers(); unsubMobileUsers(); unsubPredictor(); };
   }, [isAuthenticated]);
+
+  const fetchUnifiedUsers = async () => {
+    if (!auth.currentUser) return;
+    setLoadingUsers(true);
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch(`${API_BASE_URL}/api/profile/admin/users`, {
+        headers: { Authorization: `Bearer ${idToken}` },
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (res.ok && payload?.success && Array.isArray(payload.users)) {
+        setUnifiedServerUsers(payload.users);
+      }
+    } catch (err) {
+      console.error('Unified users fetch failed:', err);
+    } finally {
+      setLoadingUsers(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && activeTab === 'registeredUsers') {
+      fetchUnifiedUsers();
+    }
+  }, [isAuthenticated, activeTab]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -361,14 +400,49 @@ export default function AdminPanel() {
   };
 
   const deleteRegisteredUser = async (id, name) => {
-    if(window.confirm(`Delete ${name}'s account permanently?`)) { 
-      try { await deleteDoc(doc(db, "Users", id)); } catch (err) { console.error(err); } 
+    if(window.confirm(`Delete ${name || 'this user'}'s account permanently across Web, App & Auth?`)) { 
+      try {
+        if (auth.currentUser) {
+          const idToken = await auth.currentUser.getIdToken();
+          const res = await fetch(`${API_BASE_URL}/api/profile/admin/users/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${idToken}` },
+          });
+          if (res.ok) {
+            setUnifiedServerUsers((prev) => prev.filter((u) => u.id !== id && u.uid !== id));
+            return;
+          }
+        }
+        await Promise.allSettled([
+          deleteDoc(doc(db, "Users", id)),
+          deleteDoc(doc(db, "users", id)),
+        ]);
+      } catch (err) { console.error(err); } 
     }
   };
 
   const toggleUserRole = async (id, currentRole) => {
     const newRole = currentRole === 'admin' ? 'student' : 'admin';
-    try { await updateDoc(doc(db, "Users", id), { role: newRole }); } catch (error) { console.error(error); }
+    try {
+      if (auth.currentUser) {
+        const idToken = await auth.currentUser.getIdToken();
+        const res = await fetch(`${API_BASE_URL}/api/profile/admin/users/${encodeURIComponent(id)}/role`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ role: newRole }),
+        });
+        if (res.ok) {
+          setUnifiedServerUsers((prev) =>
+            prev.map((u) => (u.id === id || u.uid === id ? { ...u, role: newRole } : u))
+          );
+          return;
+        }
+      }
+      await setDoc(doc(db, "Users", id), { role: newRole }, { merge: true });
+    } catch (error) { console.error(error); }
   };
 
   const deletePredictorLead = async (id) => {
@@ -474,14 +548,155 @@ export default function AdminPanel() {
     });
   }, [bookings, activeFilter, searchQuery, dateFilter, agentFilter]);
 
+  const mergedRegisteredUsers = useMemo(() => {
+    const toIso = (val) => {
+      if (!val) return null;
+      if (typeof val === 'string') {
+        const t = Date.parse(val);
+        return Number.isNaN(t) ? null : new Date(t).toISOString();
+      }
+      if (typeof val.toDate === 'function') return val.toDate().toISOString();
+      if (typeof val._seconds === 'number') return new Date(val._seconds * 1000).toISOString();
+      return null;
+    };
+
+    const formatEdu = (obj) => {
+      if (typeof obj?.qualification === 'string' && obj.qualification.trim()) {
+        return obj.qualification.trim();
+      }
+      const edu = obj?.education;
+      if (edu && typeof edu === 'object') {
+        return [edu.qualification, edu.stream, edu.targetExam, edu.board, edu.institute, edu.year]
+          .map((v) => (typeof v === 'string' ? v.trim() : ''))
+          .filter(Boolean)
+          .join(' • ');
+      }
+      return '';
+    };
+
+    const serverMap = new Map();
+    unifiedServerUsers.forEach((u) => {
+      const id = String(u.uid || u.id || '');
+      if (id) serverMap.set(id, u);
+    });
+
+    const webMap = new Map();
+    registeredUsers.forEach((u) => webMap.set(String(u.id), u));
+
+    const mobMap = new Map();
+    mobileUsersDocs.forEach((u) => mobMap.set(String(u.id), u));
+
+    const allIds = new Set([...serverMap.keys(), ...webMap.keys(), ...mobMap.keys()]);
+    const result = [];
+
+    allIds.forEach((uid) => {
+      const srv = serverMap.get(uid) || {};
+      const web = webMap.get(uid) || {};
+      const mob = mobMap.get(uid) || {};
+
+      const joinedMobName = [mob.firstName, mob.lastName]
+        .map((v) => (typeof v === 'string' ? v.trim() : ''))
+        .filter(Boolean)
+        .join(' ')
+        .trim();
+
+      const fullName =
+        (typeof web.fullName === 'string' && web.fullName.trim()) ||
+        (typeof mob.fullName === 'string' && mob.fullName.trim()) ||
+        (typeof web.name === 'string' && web.name.trim()) ||
+        (typeof mob.name === 'string' && mob.name.trim()) ||
+        joinedMobName ||
+        (typeof srv.fullName === 'string' && srv.fullName.trim()) ||
+        'No Name';
+
+      const phone = String(web.phone || mob.phone || srv.phone || '').trim();
+      const email = String(web.email || mob.email || srv.email || '').trim().toLowerCase();
+      const qualification = formatEdu(web) || formatEdu(mob) || srv.qualification || '';
+      const documents = {
+        ...(srv.documents && typeof srv.documents === 'object' ? srv.documents : {}),
+        ...(mob.documents && typeof mob.documents === 'object' ? mob.documents : {}),
+        ...(web.documents && typeof web.documents === 'object' ? web.documents : {}),
+      };
+
+      const devicesSet = new Set(Array.isArray(srv.devices) ? srv.devices : []);
+      if (web.platform) devicesSet.add(String(web.platform).toLowerCase());
+      if (mob.platform) devicesSet.add(String(mob.platform).toLowerCase());
+      if (mob.id && !devicesSet.has('android') && !devicesSet.has('ios')) devicesSet.add('app');
+      if (web.id && web.signupMethod && !mob.id) devicesSet.add('web');
+
+      const devices = Array.from(devicesSet).filter((d) => d && d !== 'unknown');
+      const hasApp = devices.some((d) => ['app', 'android', 'ios', 'mobile'].includes(d));
+      const hasWeb = devices.includes('web');
+      const sourceType = hasApp && hasWeb ? 'both' : hasApp ? 'app' : hasWeb ? 'web' : srv.sourceType || 'unknown';
+
+      const createdAt = srv.createdAt || toIso(web.createdAt) || toIso(mob.createdAt) || null;
+      const lastActiveAt =
+        srv.lastActiveAt ||
+        toIso(web.lastActiveAt) ||
+        toIso(mob.lastActiveAt) ||
+        toIso(web.updatedAt) ||
+        toIso(mob.updatedAt) ||
+        createdAt;
+
+      result.push({
+        ...srv,
+        ...mob,
+        ...web,
+        id: uid,
+        uid,
+        fullName,
+        phone,
+        email,
+        qualification,
+        documents,
+        sourceCollection: web.id ? 'Users' : 'users',
+        sourceType,
+        devices,
+        signupMethod: web.signupMethod || mob.authProvider || mob.signupMethod || srv.signupMethod || 'email',
+        role: web.role || mob.role || srv.role || 'student',
+        emailVerified: Boolean(srv.emailVerified ?? web.emailVerified ?? mob.emailVerified ?? false),
+        isProfileComplete: Boolean(phone && fullName !== 'No Name' && mob.isProfileComplete !== false),
+        daysActive: Math.max(Number(srv.daysActive || 0), Number(web.daysActive || 0), Number(mob.daysActive || 0)),
+        currentStreak: Math.max(Number(srv.currentStreak || 0), Number(web.currentStreak || 0), Number(mob.currentStreak || 0)),
+        formsFilledCount: Math.max(Number(srv.formsFilledCount || 0), Number(web.formsFilledCount || 0), Number(mob.formsFilledCount || 0)),
+        savedExamsCount: Math.max(Number(srv.savedExamsCount || 0), Number(web.savedExamsCount || 0), Number(mob.savedExamsCount || 0)),
+        savedResultsCount: Math.max(Number(srv.savedResultsCount || 0), Number(web.savedResultsCount || 0), Number(mob.savedResultsCount || 0)),
+        paidPaymentsCount: Number(srv.paidPaymentsCount || 0),
+        lastAction: srv.lastAction || web.lastAction || mob.lastAction || '',
+        createdAt,
+        lastActiveAt,
+      });
+    });
+
+    result.sort((a, b) => {
+      const tA = Date.parse(a.lastActiveAt || a.createdAt || 0) || 0;
+      const tB = Date.parse(b.lastActiveAt || b.createdAt || 0) || 0;
+      return tB - tA;
+    });
+
+    return result;
+  }, [unifiedServerUsers, registeredUsers, mobileUsersDocs]);
+
   const filteredRegisteredUsers = useMemo(() => {
-    return registeredUsers.filter(u => 
-      !userSearchTerm || 
-      u.fullName?.toLowerCase().includes(userSearchTerm.toLowerCase()) || 
-      u.phone?.includes(userSearchTerm) ||
-      u.email?.toLowerCase().includes(userSearchTerm.toLowerCase())
-    );
-  }, [registeredUsers, userSearchTerm]);
+    const q = userSearchTerm.trim().toLowerCase();
+    return mergedRegisteredUsers.filter((u) => {
+      const matchSearch =
+        !q ||
+        u.fullName?.toLowerCase().includes(q) ||
+        u.phone?.toLowerCase().includes(q) ||
+        u.email?.toLowerCase().includes(q) ||
+        u.qualification?.toLowerCase().includes(q) ||
+        u.devices?.some((d) => d.includes(q));
+
+      if (!matchSearch) return false;
+
+      if (userPlatformFilter === 'app') return u.sourceType === 'app' || u.sourceType === 'both';
+      if (userPlatformFilter === 'web') return u.sourceType === 'web' || u.sourceType === 'both';
+      if (userPlatformFilter === 'both') return u.sourceType === 'both';
+      if (userPlatformFilter === 'incomplete') return !u.isProfileComplete;
+      return true;
+    });
+  }, [mergedRegisteredUsers, userSearchTerm, userPlatformFilter]);
 
   const clearFilters = () => { setSearchQuery(''); setDateFilter(''); setActiveFilter('All'); setAgentFilter('All'); };
   
@@ -574,24 +789,37 @@ export default function AdminPanel() {
       return;
     }
 
+    const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
     const headers = [
-      "Student Name", "Mobile", "Email", "Qualification", 
-      "Signup Method", "Role", "Registration Date"
+      "Student Name", "Mobile", "Email", "Platform", "Devices", "Signup Method",
+      "Qualification", "Profile Status", "Days Active", "Current Streak",
+      "Forms Filled", "Saved Items", "Paid Payments", "Last Action",
+      "Last Active", "Role", "Registration Date"
     ];
 
     const csvRows = filteredRegisteredUsers.map(user => {
-      let dateStr = user.createdAt && typeof user.createdAt.toDate === 'function' 
-        ? new Date(user.createdAt.toDate()).toLocaleDateString('en-IN') 
-        : 'N/A';
+      const regDateStr = user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-IN') : 'N/A';
+      const lastActStr = user.lastActiveAt ? new Date(user.lastActiveAt).toLocaleString('en-IN') : 'N/A';
 
       return [
-        `"${user.fullName || 'No Name'}"`, 
-        user.phone || 'N/A',
-        user.email || 'N/A',
-        `"${user.qualification || 'N/A'}"`,
-        user.signupMethod || 'N/A',
-        user.role || 'student',
-        `"${dateStr}"`
+        escCsv(user.fullName || 'No Name'),
+        escCsv(user.phone || 'N/A'),
+        escCsv(user.email || 'N/A'),
+        escCsv(user.sourceType || 'unknown'),
+        escCsv((user.devices || []).join(' + ') || 'N/A'),
+        escCsv(user.signupMethod || 'N/A'),
+        escCsv(user.qualification || 'N/A'),
+        escCsv(user.isProfileComplete ? 'Complete' : 'Incomplete'),
+        Number(user.daysActive || 0),
+        Number(user.currentStreak || 0),
+        Number(user.formsFilledCount || 0),
+        Number(user.savedExamsCount || 0) + Number(user.savedResultsCount || 0),
+        Number(user.paidPaymentsCount || 0),
+        escCsv(user.lastAction || 'N/A'),
+        escCsv(lastActStr),
+        escCsv(user.role || 'student'),
+        escCsv(regDateStr)
       ].join(',');
     });
 
@@ -601,7 +829,7 @@ export default function AdminPanel() {
     const url = URL.createObjectURL(blob);
     
     link.setAttribute("href", url);
-    link.setAttribute("download", `Registered_Users_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`);
+    link.setAttribute("download", `Edufills_Users_Activity_${new Date().toLocaleDateString('en-IN').replace(/\//g, '-')}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1072,9 +1300,15 @@ export default function AdminPanel() {
 
           {activeTab === 'registeredUsers' && (
             <RegisteredUsersTab 
+              allUsersCount={mergedRegisteredUsers.length}
+              allUsers={mergedRegisteredUsers}
               filteredRegisteredUsers={filteredRegisteredUsers} 
               userSearchTerm={userSearchTerm} 
               setUserSearchTerm={setUserSearchTerm} 
+              userPlatformFilter={userPlatformFilter}
+              setUserPlatformFilter={setUserPlatformFilter}
+              loadingUsers={loadingUsers}
+              refreshUsers={fetchUnifiedUsers}
               setSelectedStudent={setSelectedStudent} 
               setDocsModalOpen={setDocsModalOpen} 
               toggleUserRole={toggleUserRole} 
