@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Clock, ChevronRight, ChevronLeft, CheckCircle, XCircle, AlertCircle, Award, BarChart3, Target, PlayCircle, Trophy, Download, FileText, Loader2, Key, Eye, BookOpen, PanelRightClose, PanelRightOpen, Share2, Languages, FolderOpen, ArrowLeft, ArrowRight, GraduationCap, ShieldCheck, X } from 'lucide-react';
+import { Clock, ChevronRight, ChevronLeft, CheckCircle, XCircle, AlertCircle, Award, BarChart3, Target, PlayCircle, Trophy, Download, FileText, Loader2, Key, Eye, BookOpen, PanelRightClose, PanelRightOpen, Share2, Languages, FolderOpen, ArrowLeft, ArrowRight, GraduationCap, ShieldCheck, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useNavigate, useParams, Link } from 'react-router-dom'; 
 import { collection, query, where, getDocs } from 'firebase/firestore'; 
 import { db } from '../firebase'; 
@@ -62,6 +62,10 @@ export default function LiveTestPage() {
   
   const [selectedExamCategory, setSelectedExamCategory] = useState('All');
   const [selectedYear, setSelectedYear] = useState(null);
+  const [librarySearch, setLibrarySearch] = useState('');
+  const [librarySortBy, setLibrarySortBy] = useState('newest');
+  const [showFoldersOnly, setShowFoldersOnly] = useState(false);
+  const [libraryVisibleCount, setLibraryVisibleCount] = useState(12);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
   // 🌟 NEW FIX: Lazy loading state for heavy Markdown questions to prevent thread freezing 🌟
@@ -165,19 +169,38 @@ export default function LiveTestPage() {
     fetchPapers();
   }, [testSlug]); 
 
-  const filteredExams = useMemo(() => {
-     if (selectedExamCategory === 'All') return availablePapers;
-     return availablePapers.filter(p => (p.examName || '').toUpperCase().includes(selectedExamCategory.toUpperCase()));
-  }, [availablePapers, selectedExamCategory]);
-
-  const examCategoriesList = useMemo(() => {
-      const cats = new Set(availablePapers.map(p => p.examName || 'Other'));
-      return ['All', ...Array.from(cats)];
+  const examStats = useMemo(() => {
+    const counts = { All: availablePapers.length };
+    availablePapers.forEach((p) => {
+      const cat = (p.examName || 'Other').trim();
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    const list = [
+      'All',
+      ...Object.keys(counts)
+        .filter((k) => k !== 'All')
+        .sort((a, b) => (counts[b] || 0) - (counts[a] || 0)),
+    ];
+    return { list, counts };
   }, [availablePapers]);
+
+  const filteredExams = useMemo(() => {
+    const q = librarySearch.trim().toLowerCase();
+    return availablePapers.filter((p) => {
+      const catOk =
+        selectedExamCategory === 'All' ||
+        (p.examName || '').trim().toLowerCase() === selectedExamCategory.trim().toLowerCase();
+      if (!catOk) return false;
+      if (!q) return true;
+      return `${p.title || ''} ${p.examName || ''} ${p.year || ''}`.toLowerCase().includes(q);
+    });
+  }, [availablePapers, selectedExamCategory, librarySearch]);
+
+  const examCategoriesList = examStats.list;
 
   const groupedPapers = useMemo(() => {
     const groups = {};
-    filteredExams.forEach(paper => {
+    filteredExams.forEach((paper) => {
       const year = paper.year || 'Other';
       if (!groups[year]) groups[year] = [];
       groups[year].push(paper);
@@ -185,11 +208,41 @@ export default function LiveTestPage() {
     return groups;
   }, [filteredExams]);
 
-  const yearsList = Object.keys(groupedPapers).sort((a, b) => {
-    if (a === 'Other') return 1;
-    if (b === 'Other') return -1;
-    return parseInt(b) - parseInt(a);
-  });
+  const yearsList = useMemo(
+    () =>
+      Object.keys(groupedPapers).sort((a, b) => {
+        if (a === 'Other') return 1;
+        if (b === 'Other') return -1;
+        return (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0);
+      }),
+    [groupedPapers]
+  );
+
+  useEffect(() => {
+    setLibraryVisibleCount(12);
+  }, [selectedExamCategory, selectedYear, librarySearch, librarySortBy]);
+
+  const sortedLibraryPapers = useMemo(() => {
+    const base =
+      !librarySearch.trim() && selectedYear
+        ? groupedPapers[selectedYear] || []
+        : filteredExams;
+    const list = [...base];
+    if (librarySortBy === 'newest') {
+      list.sort((a, b) => (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0));
+    } else if (librarySortBy === 'questions') {
+      list.sort(
+        (a, b) =>
+          (b.totalQuestions || b.questions?.length || 0) -
+          (a.totalQuestions || a.questions?.length || 0)
+      );
+    } else if (librarySortBy === 'duration') {
+      list.sort((a, b) => (b.durationMins || 0) - (a.durationMins || 0));
+    } else if (librarySortBy === 'title') {
+      list.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+    }
+    return list;
+  }, [librarySearch, selectedYear, groupedPapers, filteredExams, librarySortBy]);
 
   const calculateResult = useCallback((currentAnswers = selectedAnswers, currentQuestions = questions) => {
     let correct = 0, incorrect = 0, unattempted = 0;
@@ -471,24 +524,114 @@ export default function LiveTestPage() {
           </div>
 
           <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 sm:py-10 -mt-8 sm:-mt-10 relative z-20">
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4 mb-8 bg-white p-4 rounded-[2rem] shadow-sm border border-gray-100">
-              {!selectedYear && (
-                 <div className="flex overflow-x-auto gap-2 custom-scrollbar w-full md:w-auto pb-2 md:pb-0">
-                     {examCategoriesList.map(cat => (
-                         <button 
-                             key={cat}
-                             onClick={() => setSelectedExamCategory(cat)}
-                             className={`whitespace-nowrap px-5 py-2.5 rounded-2xl font-black text-sm transition-all ${selectedExamCategory === cat ? 'bg-gray-900 text-white shadow-md' : 'bg-gray-50 text-gray-500 border border-gray-100 hover:bg-gray-100 hover:text-gray-800'}`}
-                         >
-                             {cat}
-                         </button>
-                     ))}
-                 </div>
-              )}
-              {selectedYear && (
-                  <button onClick={() => setSelectedYear(null)} className="w-full md:w-auto bg-gray-900 text-white hover:bg-black px-6 py-3 rounded-2xl font-black flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-md text-sm">
-                      <ArrowLeft size={16}/> Back to Folders
+            <div className="bg-white p-4 sm:p-5 rounded-3xl shadow-sm border border-gray-100 mb-6 space-y-3.5">
+              {/* Top Row: Search + Sort + Folder Toggle */}
+              <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                <div className="relative flex-1">
+                  <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <input
+                    type="text"
+                    value={librarySearch}
+                    onChange={(e) => setLibrarySearch(e.target.value)}
+                    placeholder="Search mock test title, NEET, JEE, SSC, 2025..."
+                    className="w-full pl-10 pr-9 py-2.5 rounded-2xl border border-gray-200 bg-gray-50 text-base sm:text-sm font-semibold text-gray-900 outline-none focus:border-indigo-500 focus:bg-white transition-colors"
+                  />
+                  {librarySearch && (
+                    <button
+                      type="button"
+                      onClick={() => setLibrarySearch('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLibrarySortBy((s) =>
+                        s === 'newest' ? 'questions' : s === 'questions' ? 'duration' : s === 'duration' ? 'title' : 'newest'
+                      )
+                    }
+                    className="px-3.5 py-2.5 rounded-2xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-black text-gray-700 flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <SlidersHorizontal size={14} />
+                    Sort:{' '}
+                    {librarySortBy === 'newest'
+                      ? 'Newest'
+                      : librarySortBy === 'questions'
+                        ? 'Most Qs'
+                        : librarySortBy === 'duration'
+                          ? 'Duration'
+                          : 'A–Z'}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFoldersOnly((v) => !v)}
+                    className={`px-3.5 py-2.5 rounded-2xl border text-xs font-black flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      showFoldersOnly
+                        ? 'bg-gray-900 border-gray-900 text-white'
+                        : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <FolderOpen size={14} />
+                    Folders
+                  </button>
+                </div>
+              </div>
+
+              {/* Exam Categories Strip with Live Counts */}
+              <div className="flex overflow-x-auto gap-2 custom-scrollbar pb-1">
+                {examCategoriesList.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      setSelectedExamCategory(cat);
+                      setSelectedYear(null);
+                    }}
+                    className={`whitespace-nowrap px-4 py-2 rounded-xl font-black text-xs sm:text-sm transition-all shrink-0 ${
+                      selectedExamCategory === cat
+                        ? 'bg-gray-900 text-white shadow-sm'
+                        : 'bg-gray-50 text-gray-600 border border-gray-200/70 hover:bg-gray-100'
+                    }`}
+                  >
+                    {cat} ({examStats.counts[cat] || 0})
+                  </button>
+                ))}
+              </div>
+
+              {/* Quick Year Filter Pills */}
+              {yearsList.length > 0 && !showFoldersOnly && (
+                <div className="flex overflow-x-auto gap-1.5 custom-scrollbar pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedYear(null)}
+                    className={`whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors shrink-0 ${
+                      !selectedYear
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    All Years ({filteredExams.length})
+                  </button>
+                  {yearsList.map((yr) => (
+                    <button
+                      key={yr}
+                      type="button"
+                      onClick={() => setSelectedYear(selectedYear === yr ? null : yr)}
+                      className={`whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors shrink-0 ${
+                        selectedYear === yr
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      }`}
+                    >
+                      {yr} ({groupedPapers[yr].length})
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -503,72 +646,96 @@ export default function LiveTestPage() {
                 <h3 className="text-xl font-black text-gray-900">No Mock Tests Available</h3>
                 <p className="text-gray-500 mt-2 font-medium">New previous year papers will be uploaded soon by the Admin.</p>
               </div>
+            ) : showFoldersOnly ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5 md:gap-6 animate-in fade-in zoom-in-95 duration-300">
+                {yearsList.map((year) => (
+                  <button
+                    key={year}
+                    type="button"
+                    onClick={() => {
+                      setShowFoldersOnly(false);
+                      setSelectedYear(year);
+                    }}
+                    className="bg-white rounded-2xl sm:rounded-[2rem] p-4 sm:p-6 shadow-sm border-2 border-transparent hover:border-indigo-100 hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 sm:gap-4 group text-left relative overflow-hidden"
+                  >
+                    <div className="absolute top-0 right-0 w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-indigo-50 to-blue-50 opacity-50 rounded-bl-full -z-10 group-hover:scale-150 transition-transform duration-500"></div>
+                    <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50/50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300 border border-indigo-100">
+                      <FolderOpen size={26} className="sm:w-8 sm:h-8" />
+                    </div>
+                    <div className="text-center">
+                      <h3 className="text-xl sm:text-2xl font-black text-gray-900 group-hover:text-indigo-600 transition-colors">{year}</h3>
+                      <p className="text-[11px] sm:text-xs font-bold text-gray-500 mt-0.5 uppercase tracking-widest">{groupedPapers[year].length} Papers</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            ) : sortedLibraryPapers.length === 0 ? (
+              <div className="text-center py-16 bg-white rounded-3xl border border-gray-100 shadow-sm">
+                <Search className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+                <h3 className="text-lg font-black text-gray-900">No Matching Mock Tests</h3>
+                <p className="text-sm text-gray-500 mt-1">Try clearing search or selecting All Exams / All Years.</p>
+              </div>
             ) : (
               <>
-                {!selectedYear && (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5 md:gap-6 animate-in fade-in zoom-in-95 duration-300">
-                        {yearsList.map(year => (
-                            <button 
-                                key={year} 
-                                onClick={() => setSelectedYear(year)}
-                                className="bg-white rounded-2xl sm:rounded-[2rem] p-4 sm:p-6 shadow-sm border-2 border-transparent hover:border-indigo-100 hover:shadow-xl hover:-translate-y-1 transition-all flex flex-col items-center justify-center gap-3 sm:gap-4 group text-left relative overflow-hidden"
-                            >
-                                <div className="absolute top-0 right-0 w-20 h-20 sm:w-24 sm:h-24 bg-gradient-to-br from-indigo-50 to-blue-50 opacity-50 rounded-bl-full -z-10 group-hover:scale-150 transition-transform duration-500"></div>
-                                <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50/50 text-indigo-600 flex items-center justify-center group-hover:bg-indigo-600 group-hover:text-white transition-colors duration-300 border border-indigo-100">
-                                    <FolderOpen size={26} className="sm:w-8 sm:h-8" />
-                                </div>
-                                <div className="text-center">
-                                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 group-hover:text-indigo-600 transition-colors">{year}</h3>
-                                    <p className="text-[11px] sm:text-xs font-bold text-gray-500 mt-0.5 uppercase tracking-widest">{groupedPapers[year].length} Papers</p>
-                                </div>
-                            </button>
-                        ))}
-                    </div>
-                )}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                  {sortedLibraryPapers.slice(0, libraryVisibleCount).map((paper) => {
+                    const testUrl = `/mock-test/${createSlug(paper.title)}`;
+                    const qCount = paper.totalQuestions || paper.questions?.length || 0;
+                    return (
+                      <div key={paper.id} className="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:border-indigo-200 transition-all flex flex-col group relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-indigo-50 to-emerald-50 opacity-50 rounded-bl-[100px] -z-10"></div>
+                        <div className="flex justify-between items-center gap-2 mb-3">
+                          <span className="bg-gray-900 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full">
+                            {paper.examName || 'Mock Test'}
+                          </span>
+                          <span className="text-gray-500 font-black text-xs bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg">{paper.year || 'N/A'}</span>
+                        </div>
+                        <Link to={testUrl} onClick={(e) => { e.preventDefault(); viewTestDetails(paper); }} className="text-lg font-black text-gray-900 mb-1.5 group-hover:text-indigo-600 transition-colors line-clamp-2 leading-snug">
+                          {paper.title}
+                        </Link>
+                        <p className="text-[11px] font-bold text-gray-400 mb-4">+4 / -1 Marking • Live CBT Mode</p>
+                        <div className="grid grid-cols-3 gap-2 mb-4 mt-auto">
+                          <div className="flex flex-col items-center justify-center bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                            <FileText size={15} className="text-indigo-500 mb-0.5"/>
+                            <span className="text-[11px] font-black text-gray-800">{qCount} Qs</span>
+                          </div>
+                          <div className="flex flex-col items-center justify-center bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                            <Clock size={15} className="text-amber-500 mb-0.5"/>
+                            <span className="text-[11px] font-black text-gray-800">{formatTime((paper.durationMins || 180) * 60)}</span>
+                          </div>
+                          <div className="flex flex-col items-center justify-center bg-gray-50 p-2.5 rounded-xl border border-gray-100">
+                            <Award size={15} className="text-emerald-500 mb-0.5"/>
+                            <span className="text-[11px] font-black text-gray-800">{qCount * 4} M</span>
+                          </div>
+                        </div>
+                        <div className="mt-auto space-y-2.5">
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <a href={paper.paperPdfUrl || '#'} target="_blank" rel="noreferrer" onClick={(e) => { if(!paper.paperPdfUrl || paper.paperPdfUrl === '#') { e.preventDefault(); alert('PDF not available'); } }} className="flex justify-center items-center gap-1.5 bg-white hover:bg-gray-50 border border-gray-200 text-gray-600 hover:text-gray-900 font-bold py-2.5 rounded-xl transition-colors text-xs active:scale-95">
+                              <Download size={13}/> PDF
+                            </a>
+                            <a href={paper.answerKeyPdfUrl || '#'} target="_blank" rel="noreferrer" onClick={(e) => { if(!paper.answerKeyPdfUrl || paper.answerKeyPdfUrl === '#') { e.preventDefault(); alert('Answer Key not available'); } }} className="flex justify-center items-center gap-1.5 bg-white hover:bg-gray-50 border border-gray-200 text-gray-600 hover:text-gray-900 font-bold py-2.5 rounded-xl transition-colors text-xs active:scale-95">
+                              <Key size={13}/> Key
+                            </a>
+                          </div>
+                          <Link to={testUrl} onClick={(e) => { e.preventDefault(); viewTestDetails(paper); }} className="w-full flex justify-center items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3.5 rounded-xl shadow-md transition-transform active:scale-95 text-sm">
+                            <PlayCircle size={17}/> Start Mock Test
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-                {selectedYear && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 animate-in slide-in-from-right-8 duration-300">
-                        {groupedPapers[selectedYear].map((paper) => {
-                          const testUrl = `/mock-test/${createSlug(paper.title)}`;
-                          return (
-                            <div key={paper.id} className="bg-white rounded-[2rem] p-6 shadow-sm border border-gray-100 hover:shadow-xl hover:border-indigo-200 transition-all flex flex-col group relative overflow-hidden">
-                                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-indigo-50 to-emerald-50 opacity-50 rounded-bl-[100px] -z-10"></div>
-                                <div className="flex justify-between items-start mb-4">
-                                  <div className="bg-gray-900 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full">
-                                      {paper.examName || 'Mock Test'}
-                                  </div>
-                                  <span className="text-gray-400 font-black text-sm bg-gray-50 border border-gray-100 px-3 py-1 rounded-lg">{paper.year || 'N/A'}</span>
-                                </div>
-                                <Link to={testUrl} onClick={(e) => { e.preventDefault(); viewTestDetails(paper); }} className="text-xl font-black text-gray-900 mb-6 group-hover:text-indigo-600 transition-colors line-clamp-2 leading-tight">
-                                    {paper.title}
-                                </Link>
-                                <div className="grid grid-cols-2 gap-3 mb-6 mt-auto">
-                                  <div className="flex flex-col items-center justify-center bg-gray-50 p-3 rounded-2xl border border-gray-100">
-                                    <FileText size={18} className="text-indigo-500 mb-1"/>
-                                    <span className="text-xs font-black text-gray-800">{paper.totalQuestions || paper.questions?.length || 0} Qs</span>
-                                  </div>
-                                  <div className="flex flex-col items-center justify-center bg-gray-50 p-3 rounded-2xl border border-gray-100">
-                                    <Clock size={18} className="text-amber-500 mb-1"/>
-                                    <span className="text-xs font-black text-gray-800">{formatTime((paper.durationMins || 180) * 60)}</span>
-                                  </div>
-                                </div>
-                                <div className="mt-auto space-y-3">
-                                  <div className="grid grid-cols-2 gap-3">
-                                      <a href={paper.paperPdfUrl || '#'} target="_blank" rel="noreferrer" onClick={(e) => { if(!paper.paperPdfUrl || paper.paperPdfUrl === '#') { e.preventDefault(); alert('PDF not available'); } }} className="flex justify-center items-center gap-1.5 bg-white hover:bg-gray-50 border-2 border-gray-100 text-gray-600 hover:text-gray-900 font-bold py-3 rounded-xl transition-colors text-xs active:scale-95">
-                                      <Download size={14}/> PDF
-                                      </a>
-                                      <a href={paper.answerKeyPdfUrl || '#'} target="_blank" rel="noreferrer" onClick={(e) => { if(!paper.answerKeyPdfUrl || paper.answerKeyPdfUrl === '#') { e.preventDefault(); alert('Answer Key not available'); } }} className="flex justify-center items-center gap-1.5 bg-white hover:bg-gray-50 border-2 border-gray-100 text-gray-600 hover:text-gray-900 font-bold py-3 rounded-xl transition-colors text-xs active:scale-95">
-                                      <Key size={14}/> Key
-                                      </a>
-                                  </div>
-                                  <Link to={testUrl} onClick={(e) => { e.preventDefault(); viewTestDetails(paper); }} className="w-full flex justify-center items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-black py-4 rounded-xl shadow-lg transition-transform active:scale-95 text-sm">
-                                      <PlayCircle size={18}/> Start Mock Test
-                                  </Link>
-                                </div>
-                            </div>
-                          )
-                        })}
-                    </div>
+                {libraryVisibleCount < sortedLibraryPapers.length && (
+                  <div className="mt-8 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setLibraryVisibleCount((c) => c + 12)}
+                      className="px-6 py-3 rounded-2xl bg-white border-2 border-indigo-200 hover:border-indigo-500 text-indigo-700 font-black text-sm shadow-sm transition-all"
+                    >
+                      Load More Papers ({Math.min(libraryVisibleCount, sortedLibraryPapers.length)} of {sortedLibraryPapers.length})
+                    </button>
+                  </div>
                 )}
               </>
             )}

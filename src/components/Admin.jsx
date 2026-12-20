@@ -34,6 +34,9 @@ import AppBannersTab from './admin/tabs/AppBannersTab';
 import NotificationsTab from './admin/tabs/NotificationsTab';
 
 import SEO from '../components/SEO';
+import { getApiBaseUrl } from '../utils/apiBase';
+
+const API_BASE_URL = getApiBaseUrl();
 
 const QUICK_PORTALS = [
   {
@@ -134,8 +137,6 @@ export default function AdminPanel() {
 
   const handlePortalRedirect = (path, openInNewTab = false) => {
     setIsMobileMenuOpen(false);
-    sessionStorage.setItem('edufill_superadmin_verified', 'true');
-    localStorage.setItem('edufill_admin_auth', 'true');
 
     if (openInNewTab) {
       window.open(path, '_blank', 'noopener,noreferrer');
@@ -165,16 +166,13 @@ export default function AdminPanel() {
 
         if (adminEmails.includes(user.email) || isFirestoreAdmin) {
           setIsAuthenticated(true);
-          sessionStorage.setItem('edufill_superadmin_verified', 'true');
         } else {
           await signOut(auth);
           setIsAuthenticated(false);
-          sessionStorage.removeItem('edufill_superadmin_verified');
           setError("❌ Access Denied! This account does not have Admin privileges.");
         }
       } else {
         setIsAuthenticated(false);
-        sessionStorage.removeItem('edufill_superadmin_verified');
       }
       setIsAuthChecking(false);
     });
@@ -288,8 +286,6 @@ export default function AdminPanel() {
     
     try {
       await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
-      localStorage.setItem('edufill_admin_auth', 'true');
-      sessionStorage.setItem('edufill_superadmin_verified', 'true');
     } catch (err) {
       console.error("Login Error:", err);
       if (err.code === 'auth/wrong-password') {
@@ -327,20 +323,37 @@ export default function AdminPanel() {
     e.preventDefault();
     setSavingEmp(true);
     try {
-      await addDoc(collection(db, 'Employees'), { 
-        name: empForm.name, 
-        pin: empForm.pin, 
-        institute: empForm.institute, 
-        role: empForm.agentRole,
-        assignedCount: 0, 
-        active: true,
-        leaves: [], 
-        breakMinutesToday: 0 
+      const currentUser = auth.currentUser;
+      if (!currentUser) {
+        throw new Error('Admin session expired. Please log in again.');
+      }
+      const idToken = await currentUser.getIdToken();
+      const response = await fetch(`${API_BASE_URL}/api/live/admin/employees`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          name: empForm.name,
+          pin: empForm.pin,
+          institute: empForm.institute,
+          role: empForm.agentRole,
+        }),
       });
-      setIsEmployeeModalOpen(false); 
-      setEmpForm({ name: '', pin: '', institute: 'Ribosome Institute', agentRole: 'Form Filling (NEET/JEE)' }); 
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.success === false) {
+        throw new Error(payload?.message || payload?.error || 'Failed to add employee.');
+      }
+      setIsEmployeeModalOpen(false);
+      setEmpForm({ name: '', pin: '', institute: 'Ribosome Institute', agentRole: 'Form Filling (NEET/JEE)' });
       alert("Employee Added Successfully!");
-    } catch (err) { console.error(err); } finally { setSavingEmp(false); }
+    } catch (err) {
+      console.error(err);
+      alert(err?.message || 'Failed to add employee.');
+    } finally {
+      setSavingEmp(false);
+    }
   };
 
   const deleteEmployee = async (id) => {

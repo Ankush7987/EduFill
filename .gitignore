@@ -1,6 +1,8 @@
 # local env files
 .env
-.env.local
+.env.*
+!.env.example
+.vercel
 
 # Logs
 logs
@@ -15,6 +17,12 @@ node_modules
 dist
 dist-ssr
 *.local
+
+# Certificates & secrets
+*.pem
+*.key
+*serviceAccount*.json
+*firebase-adminsdk*.json
 
 # Editor directories and files
 .vscode/*

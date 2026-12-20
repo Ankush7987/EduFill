@@ -105,33 +105,68 @@ function formatDate(dateValue) {
 
 function sanitizeBlogHtml(html = '') {
   if (typeof window === 'undefined' || typeof DOMParser === 'undefined') {
-    return html;
+    return String(html || '')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   }
 
   const parser = new DOMParser();
   const documentHtml = parser.parseFromString(String(html), 'text/html');
 
   documentHtml
-    .querySelectorAll('script, style, object, embed')
+    .querySelectorAll(
+      'script, style, object, embed, iframe, frame, frameset, form, input, button, textarea, select, option, base, meta, link, svg, math, template, noscript'
+    )
     .forEach((element) => element.remove());
 
+  const isSafeUrl = (rawVal, tagName, attrName) => {
+    const trimmed = String(rawVal || '').trim();
+    if (!trimmed) return false;
+    // Strip control/whitespace obfuscation before checking scheme
+    const normalized = trimmed.replace(/[\u0000-\u001F\u007F\s]+/g, '').toLowerCase();
+    if (/^(javascript|vbscript|file):/.test(normalized)) return false;
+    if (normalized.startsWith('data:')) {
+      return (
+        tagName === 'img' &&
+        attrName === 'src' &&
+        /^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=]+$/i.test(normalized)
+      );
+    }
+    return (
+      normalized.startsWith('http://') ||
+      normalized.startsWith('https://') ||
+      normalized.startsWith('/') ||
+      normalized.startsWith('#') ||
+      normalized.startsWith('mailto:') ||
+      normalized.startsWith('tel:')
+    );
+  };
+
   documentHtml.querySelectorAll('*').forEach((element) => {
+    const tagName = element.tagName.toLowerCase();
     Array.from(element.attributes).forEach((attribute) => {
       const name = attribute.name.toLowerCase();
       const value = String(attribute.value || '');
 
-      if (name.startsWith('on')) {
+      if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction' || name === 'xlink:href') {
         element.removeAttribute(attribute.name);
+        return;
       }
 
-      if ((name === 'href' || name === 'src') && /^\s*javascript:/i.test(value)) {
-        element.removeAttribute(attribute.name);
+      if (name === 'href' || name === 'src' || name === 'poster' || name === 'action') {
+        if (!isSafeUrl(value, tagName, name)) {
+          element.removeAttribute(attribute.name);
+        }
       }
 
-      if (name === 'style' && /expression\s*\(|url\s*\(\s*javascript:/i.test(value)) {
+      if (name === 'style' && /expression\s*\(|javascript:|behavior\s*:|@import|-moz-binding/i.test(value)) {
         element.removeAttribute(attribute.name);
       }
     });
+
+    if (tagName === 'a' && element.getAttribute('target') === '_blank') {
+      element.setAttribute('rel', 'noopener noreferrer');
+    }
   });
 
   return documentHtml.body.innerHTML;

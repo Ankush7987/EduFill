@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Upload, Trash2, Search, Database, FileText, Loader2, AlertCircle, RefreshCw, Filter, AlertTriangle, Sparkles, Plus, Edit, Save, X, Lock, LogOut, GraduationCap, Activity, Download, ChevronDown, MapPin, CheckCircle2, ShieldAlert, GitMerge, Copy, Replace, ShieldCheck, FileJson } from 'lucide-react';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { auth } from '../firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import { getApiBaseUrl } from '../utils/apiBase';
 import { generateCollegeDatabasePdf } from '../utils/collegePdfExport';
 import CollegeCutoffsManager from '../components/admin/CollegeCutoffsManager';
@@ -102,9 +103,16 @@ const SearchableDropdown = ({ label, value, onChange, options, placeholder, requ
   );
 };
 
+const ADMIN_EMAILS = [
+  'admin@edufill.com',
+  'officialankush84ya@gmail.com',
+  'ankushchaurasiya8@gmail.com',
+];
+
 export default function AdminDashboard() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState(null);
+  const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
   const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem(TOKEN_STORAGE_KEY) || '');
   const [authMode, setAuthMode] = useState('firebase');
   const [emailInput, setEmailInput] = useState('');
@@ -114,17 +122,50 @@ export default function AdminDashboard() {
   const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user || null);
+      if (!user) {
+        setIsFirebaseAdmin(false);
+        setAuthReady(true);
+        return;
+      }
+
+      let verifiedAdmin = false;
+      try {
+        const email = String(user.email || '').trim().toLowerCase();
+        if (email && ADMIN_EMAILS.includes(email)) {
+          verifiedAdmin = true;
+        }
+        if (!verifiedAdmin) {
+          const tokenResult = await user.getIdTokenResult().catch(() => null);
+          const claims = tokenResult?.claims || {};
+          if (claims.admin === true || claims.role === 'admin') {
+            verifiedAdmin = true;
+          }
+        }
+        if (!verifiedAdmin) {
+          const userDoc = await getDoc(doc(db, 'Users', user.uid)).catch(() => null);
+          if (userDoc?.exists() && userDoc.data()?.role === 'admin') {
+            verifiedAdmin = true;
+          }
+        }
+      } catch {
+        verifiedAdmin = false;
+      }
+
+      setIsFirebaseAdmin(verifiedAdmin);
+      if (!verifiedAdmin && !sessionStorage.getItem(TOKEN_STORAGE_KEY)) {
+        setLoginError('This signed-in account does not have Admin privileges.');
+      }
       setAuthReady(true);
     });
     return () => unsub();
   }, []);
 
-  const isAuthenticated = Boolean(firebaseUser || adminToken);
+  const isAuthenticated = Boolean((firebaseUser && isFirebaseAdmin) || adminToken);
 
   const getAuthHeaders = async (extra = {}) => {
-    if (auth.currentUser) {
+    if (auth.currentUser && isFirebaseAdmin) {
       const idToken = await auth.currentUser.getIdToken();
       return { ...extra, Authorization: `Bearer ${idToken}` };
     }

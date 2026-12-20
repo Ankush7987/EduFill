@@ -134,7 +134,9 @@ export default function TeamTab({
                   <div className="flex items-center gap-3 text-sm text-gray-600 font-medium">
                     <Hash size={16} className="text-gray-400" />
                     <span className="text-gray-400">Login PIN:</span> 
-                    <span className="font-mono font-bold text-gray-900 tracking-widest">{emp.pin}</span>
+                    <span className="font-mono font-bold text-gray-900 tracking-widest">
+                      {emp.pinHash ? '•••• (Hashed)' : emp.pin ? '•••• (Legacy)' : 'Not Set'}
+                    </span>
                   </div>
                   <div className="flex items-center gap-3 text-sm text-gray-600 font-medium">
                     {isOnline ? <Globe size={16} className="text-emerald-400" /> : <Building size={16} className="text-gray-400" />}

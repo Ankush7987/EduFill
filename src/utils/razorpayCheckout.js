@@ -3,9 +3,11 @@ import { formatApiError, getApiBaseUrl } from './apiBase';
 
 export const DEFAULT_FEE_CATEGORIES = ['General', 'OBC', 'EWS', 'SC', 'ST', 'Female / PwD'];
 
-export const IS_RAZORPAY_TEST_KEY = String(import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_')
-  .trim()
-  .startsWith('rzp_test_');
+export function isRazorpayTestKey(keyId = import.meta.env.VITE_RAZORPAY_KEY_ID) {
+  return String(keyId || '').trim().startsWith('rzp_test_');
+}
+
+export const IS_RAZORPAY_TEST_KEY = isRazorpayTestKey();
 
 export const TEST_MODE_PAYMENT_HINT =
   'Test Mode Active: Do not scan QR with a real UPI app. Inside Razorpay, choose Cards, Netbanking → Success, or UPI ID success@razorpay.';
@@ -204,6 +206,10 @@ async function launchRazorpayCheckout({
       theme: {
         color: '#059669',
       },
+      retry: {
+        enabled: true,
+        max_count: 3,
+      },
       ...(String(keyId).startsWith('rzp_test_')
         ? {
             config: {
@@ -285,7 +291,7 @@ async function launchRazorpayCheckout({
 }
 
 /**
- * Initiates a TEST MODE Razorpay payment strictly bound to server-side pricing.
+ * Initiates a Razorpay payment (Live or Test) strictly bound to server-side pricing.
  * Creates order -> opens checkout -> verifies HMAC signature -> returns verified payment.
  */
 export async function startBookingPayment({
