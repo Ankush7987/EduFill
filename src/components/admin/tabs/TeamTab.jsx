@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UserPlus, Shield, Trash2, Building, Briefcase, Hash, Filter, Globe } from 'lucide-react';
+import { UserPlus, Shield, Trash2, Building, Briefcase, Hash, Filter, Globe, Mail, Check, X, AlertTriangle } from 'lucide-react';
 
 export default function TeamTab({ 
   employees, 
@@ -7,10 +7,33 @@ export default function TeamTab({
   setEmpInstituteFilter, 
   approvedInstitutesList, 
   setIsEmployeeModalOpen, 
-  deleteEmployee 
+  deleteEmployee,
+  onUpdateEmployeeEmail
 }) {
   
   const [roleFilter, setRoleFilter] = useState('All');
+  const [editingEmailId, setEditingEmailId] = useState('');
+  const [draftEmail, setDraftEmail] = useState('');
+  const [savingEmail, setSavingEmail] = useState(false);
+
+  const startEditEmail = (emp) => {
+    setEditingEmailId(emp.id);
+    setDraftEmail(emp.email || '');
+  };
+
+  const saveEmail = async (empId) => {
+    if (!onUpdateEmployeeEmail || savingEmail) return;
+    setSavingEmail(true);
+    try {
+      await onUpdateEmployeeEmail(empId, draftEmail);
+      setEditingEmailId('');
+      setDraftEmail('');
+    } catch (err) {
+      alert(err?.message || 'Failed to save agent email.');
+    } finally {
+      setSavingEmail(false);
+    }
+  };
 
   // Filter Employees based on BOTH Institute AND Role
   const filteredEmployees = employees.filter(emp => {
@@ -131,6 +154,63 @@ export default function TeamTab({
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-gray-100">
+                  <div className="text-sm text-gray-600 font-medium">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Mail size={16} className={emp.email ? 'text-emerald-500 shrink-0' : 'text-amber-500 shrink-0'} />
+                        {emp.email ? (
+                          <span className="font-bold text-gray-900 truncate" title={emp.email}>{emp.email}</span>
+                        ) : (
+                          <span className="text-xs font-black text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                            <AlertTriangle size={12} /> Email Missing (OTP Login Disabled)
+                          </span>
+                        )}
+                      </div>
+                      {editingEmailId !== emp.id && onUpdateEmployeeEmail && (
+                        <button
+                          type="button"
+                          onClick={() => startEditEmail(emp)}
+                          className={`text-[11px] font-black px-2.5 py-1 rounded-lg border shrink-0 transition-colors ${
+                            emp.email
+                              ? 'bg-gray-50 hover:bg-gray-100 text-gray-700 border-gray-200'
+                              : 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600'
+                          }`}
+                        >
+                          {emp.email ? 'Edit' : 'Add Email'}
+                        </button>
+                      )}
+                    </div>
+
+                    {editingEmailId === emp.id && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <input
+                          type="email"
+                          value={draftEmail}
+                          onChange={(e) => setDraftEmail(e.target.value)}
+                          placeholder="agent@gmail.com"
+                          className="flex-1 min-w-0 bg-gray-50 border border-indigo-300 focus:border-indigo-500 rounded-lg px-2.5 py-1.5 text-xs font-bold text-gray-900 outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={savingEmail}
+                          onClick={() => saveEmail(emp.id)}
+                          className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                          title="Save Email"
+                        >
+                          <Check size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingEmail}
+                          onClick={() => setEditingEmailId('')}
+                          className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-600"
+                          title="Cancel"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <div className="flex items-center gap-3 text-sm text-gray-600 font-medium">
                     <Hash size={16} className="text-gray-400" />
                     <span className="text-gray-400">Login PIN:</span> 

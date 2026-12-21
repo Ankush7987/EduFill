@@ -46,6 +46,10 @@ import {
   Phone,
   Eye,
   Send,
+  Mail,
+  ShieldCheck,
+  ArrowLeft,
+  RefreshCw,
 } from 'lucide-react';
 import PaymentModal from '../components/admin/PaymentModal';
 import WalkInModal from '../components/admin/WalkInModal';
@@ -423,7 +427,25 @@ const resolveStudentVaultDocuments = async (student) => {
 // 🧩 SUB-COMPONENTS
 // ==========================================
 
-const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, loggingIn, error }) => (
+const AgentLogin = ({
+  agentName,
+  setAgentName,
+  agentEmail,
+  setAgentEmail,
+  pin,
+  setPin,
+  otpCode,
+  setOtpCode,
+  otpChallenge,
+  resendCooldown,
+  onBackToCredentials,
+  onResendOtp,
+  handleLogin,
+  handleVerifyOtp,
+  loggingIn,
+  error,
+  emailMissingNotice,
+}) => (
   <div className="min-h-screen flex items-center justify-center bg-[#07111F] p-4 relative overflow-hidden selection:bg-emerald-500/30">
     <SEO title="Agent Login | Edufills Secure Access" url="/agent" noindex={true} />
     <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.18),transparent_28%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.16),transparent_24%)]"></div>
@@ -439,65 +461,161 @@ const AgentLogin = ({ agentName, setAgentName, pin, setPin, handleLogin, logging
             <h2 className="text-2xl font-black text-white tracking-tight leading-none">
               Edu<span className="text-emerald-400">Fill</span>
             </h2>
-            <p className="text-[11px] text-slate-300 font-bold mt-1 tracking-wide">Secure Agent Terminal</p>
+            <p className="text-[11px] text-slate-300 font-bold mt-1 tracking-wide">
+              Secure Agent Terminal • 2FA Protected
+            </p>
           </div>
         </div>
         <p className="text-gray-300 text-sm mt-2 font-medium">
-          Login to manage queue, payments, documents, and live requests.
+          {otpChallenge
+            ? `Verify the 6-digit OTP sent to ${otpChallenge.maskedEmail}`
+            : 'Verify your Name, Official Email, Access PIN & Email OTP to enter.'}
         </p>
       </div>
-      <form onSubmit={handleLogin} className="p-6 sm:p-8 space-y-5">
-        {error && (
-          <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-3 rounded-xl text-sm font-bold text-center flex items-center justify-center gap-2">
-            <AlertCircle size={16} /> {error}
-          </div>
-        )}
 
-        <div>
-          <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
-            Agent ID / Name
-          </label>
-          <div className="relative">
-            <UserCircle className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+      {otpChallenge ? (
+        <form onSubmit={handleVerifyOtp} className="p-6 sm:p-8 space-y-5">
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-3 rounded-xl text-sm font-bold text-center flex items-center justify-center gap-2">
+              <AlertCircle size={16} /> {error}
+            </div>
+          )}
+
+          <div className="rounded-xl bg-emerald-500/10 border border-emerald-400/25 p-3.5 text-emerald-200 text-xs font-bold flex items-start gap-2.5">
+            <ShieldCheck size={17} className="text-emerald-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-black text-emerald-300">Email OTP Sent</p>
+              <p className="mt-0.5 text-emerald-200/85">
+                6-digit verification code aapki registered mail <strong>{otpChallenge.maskedEmail}</strong> par bheja gaya hai (valid for 5 min).
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
+              6-Digit Email OTP
+            </label>
             <input
               type="text"
+              inputMode="numeric"
+              pattern="\d{6}"
+              maxLength={6}
               required
-              autoComplete="username"
-              value={agentName}
-              onChange={(e) => setAgentName(e.target.value)}
-              className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold transition-all placeholder:text-slate-500"
-              placeholder="Enter full name"
+              autoFocus
+              value={otpCode}
+              onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="w-full bg-black/25 border border-white/15 focus:border-emerald-500 text-white rounded-xl py-3.5 px-4 outline-none font-black text-center tracking-[0.55em] text-xl transition-all placeholder:text-slate-500 placeholder:tracking-normal placeholder:font-bold"
+              placeholder="000000"
             />
           </div>
-        </div>
 
-        <div>
-          <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
-            Access PIN
-          </label>
-          <div className="relative">
-            <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input
-              type="password"
-              required
-              maxLength={12}
-              autoComplete="current-password"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-black tracking-[0.5em] text-lg transition-all placeholder:text-slate-500 placeholder:tracking-normal placeholder:font-bold"
-              placeholder="••••"
-            />
+          <button
+            disabled={loggingIn || otpCode.length !== 6}
+            type="submit"
+            className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white font-black py-4 rounded-xl shadow-lg flex justify-center items-center gap-2 transition-all active:scale-95"
+          >
+            {loggingIn ? <Loader2 size={20} className="animate-spin" /> : 'Verify OTP & Open Terminal'}
+          </button>
+
+          <div className="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              onClick={onBackToCredentials}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-white"
+            >
+              <ArrowLeft size={14} /> Change Details
+            </button>
+
+            <button
+              type="button"
+              disabled={loggingIn || resendCooldown > 0}
+              onClick={onResendOtp}
+              className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-400 hover:text-emerald-300 disabled:opacity-50"
+            >
+              <RefreshCw size={13} />
+              {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend OTP'}
+            </button>
           </div>
-        </div>
+        </form>
+      ) : (
+        <form onSubmit={handleLogin} className="p-6 sm:p-8 space-y-4">
+          {emailMissingNotice && (
+            <div className="bg-amber-500/15 border border-amber-400/35 text-amber-200 p-3.5 rounded-xl text-xs font-bold flex items-start gap-2.5">
+              <AlertCircle size={16} className="text-amber-300 shrink-0 mt-0.5" />
+              <span>{emailMissingNotice}</span>
+            </div>
+          )}
 
-        <button
-          disabled={loggingIn}
-          type="submit"
-          className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black py-4 rounded-xl shadow-lg flex justify-center items-center gap-2 transition-all active:scale-95 mt-4"
-        >
-          {loggingIn ? <Loader2 size={20} className="animate-spin" /> : 'Authenticate'}
-        </button>
-      </form>
+          {error && !emailMissingNotice && (
+            <div className="bg-red-500/10 border border-red-500/20 text-red-300 p-3 rounded-xl text-sm font-bold text-center flex items-center justify-center gap-2">
+              <AlertCircle size={16} /> {error}
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
+              Agent ID / Name
+            </label>
+            <div className="relative">
+              <UserCircle className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <input
+                type="text"
+                required
+                autoComplete="username"
+                value={agentName}
+                onChange={(e) => setAgentName(e.target.value)}
+                className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold transition-all placeholder:text-slate-500"
+                placeholder="Enter full name"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
+              Registered Email
+            </label>
+            <div className="relative">
+              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={agentEmail}
+                onChange={(e) => setAgentEmail(e.target.value)}
+                className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-bold transition-all placeholder:text-slate-500"
+                placeholder="agent@gmail.com"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-black text-slate-300 uppercase tracking-widest mb-1.5 ml-1">
+              Access PIN
+            </label>
+            <div className="relative">
+              <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+              <input
+                type="password"
+                required
+                maxLength={12}
+                autoComplete="current-password"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                className="w-full bg-black/20 border border-white/10 focus:border-emerald-500 focus:bg-black/35 text-white rounded-xl py-3.5 pl-11 pr-4 outline-none font-black tracking-[0.5em] text-lg transition-all placeholder:text-slate-500 placeholder:tracking-normal placeholder:font-bold"
+                placeholder="••••"
+              />
+            </div>
+          </div>
+
+          <button
+            disabled={loggingIn}
+            type="submit"
+            className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black py-4 rounded-xl shadow-lg flex justify-center items-center gap-2 transition-all active:scale-95 mt-4"
+          >
+            {loggingIn ? <Loader2 size={20} className="animate-spin" /> : 'Send Email OTP & Continue'}
+          </button>
+        </form>
+      )}
     </div>
   </div>
 );
@@ -512,9 +630,20 @@ export default function AgentPanel() {
   const [isInitializing, setIsInitializing] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [agentName, setAgentName] = useState('');
+  const [agentEmail, setAgentEmail] = useState('');
   const [pin, setPin] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpChallenge, setOtpChallenge] = useState(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [emailMissingNotice, setEmailMissingNotice] = useState('');
   const [error, setError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return undefined;
+    const t = window.setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendCooldown]);
   const [agentData, setAgentData] = useState(null);
 
   const [assignedStudents, setAssignedStudents] = useState([]);
@@ -1635,41 +1764,111 @@ export default function AgentPanel() {
     return () => unsub();
   }, [walkInForm.institute, todayStr]);
 
-  // ---------- Auth (Server-verified Name + PIN -> Isolated Agent Firebase Custom Token) ----------
+  // ---------- Auth (2FA: Name + Email + PIN -> Email OTP -> Isolated Agent Firebase Custom Token) ----------
+  const completeAgentSignIn = async (data) => {
+    if (!data?.customToken || !data?.agent?.id) {
+      throw new Error('Invalid agent login response.');
+    }
+
+    await signInWithCustomToken(auth, data.customToken);
+    await auth.currentUser?.getIdToken(true);
+
+    setAgentData(data.agent);
+    setIsAuthenticated(true);
+    setIsLiveOnline(
+      data.agent?.isLiveOnline === true ||
+      data.agent?.liveStatus === 'online' ||
+      data.agent?.onlineStatus === 'live'
+    );
+    setOtpChallenge(null);
+    setOtpCode('');
+    setPin('');
+    setEmailMissingNotice('');
+    localStorage.setItem('edufill_agent_session', data.agent.id);
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     loginInFlightRef.current = true;
     setLoggingIn(true);
     setError('');
+    setEmailMissingNotice('');
     try {
       const data = await liveApiFetch('/api/live/agent/login', {
         method: 'POST',
         authRequired: false,
         body: JSON.stringify({
           name: agentName.trim(),
+          email: agentEmail.trim().toLowerCase(),
           pin: pin.trim(),
         }),
       });
 
-      if (!data?.customToken || !data?.agent?.id) {
-        throw new Error('Invalid agent login response.');
+      if (data?.otpRequired && data?.challengeId) {
+        setOtpChallenge({
+          challengeId: data.challengeId,
+          maskedEmail: data.maskedEmail || agentEmail.trim(),
+        });
+        setOtpCode('');
+        setResendCooldown(Number(data.resendCooldownSeconds || 30));
+        return;
       }
 
-      await signInWithCustomToken(auth, data.customToken);
-      await auth.currentUser?.getIdToken(true);
-
-      setAgentData(data.agent);
-      setIsAuthenticated(true);
-      setIsLiveOnline(
-        data.agent?.isLiveOnline === true ||
-        data.agent?.liveStatus === 'online' ||
-        data.agent?.onlineStatus === 'live'
-      );
-      localStorage.setItem('edufill_agent_session', data.agent.id);
+      await completeAgentSignIn(data);
     } catch (err) {
-      setError(err?.message || 'Invalid Agent ID or PIN.');
+      if (err?.data?.code === 'AGENT_EMAIL_REQUIRED' || err?.code === 'AGENT_EMAIL_REQUIRED') {
+        setEmailMissingNotice(
+          err?.message ||
+            'Aapka email Admin Panel me add nahi hai. Pehle Admin Panel -> Team & Agents me jakar apna email add karwayein.'
+        );
+      } else {
+        setError(err?.message || 'Invalid Agent credentials.');
+      }
     } finally {
       loginInFlightRef.current = false;
+      setLoggingIn(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (!otpChallenge?.challengeId) return;
+    loginInFlightRef.current = true;
+    setLoggingIn(true);
+    setError('');
+    try {
+      const data = await liveApiFetch('/api/live/agent/verify-otp', {
+        method: 'POST',
+        authRequired: false,
+        body: JSON.stringify({
+          challengeId: otpChallenge.challengeId,
+          otp: otpCode.trim(),
+        }),
+      });
+      await completeAgentSignIn(data);
+    } catch (err) {
+      setError(err?.message || 'Invalid or expired OTP.');
+    } finally {
+      loginInFlightRef.current = false;
+      setLoggingIn(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!otpChallenge?.challengeId || resendCooldown > 0 || loggingIn) return;
+    setLoggingIn(true);
+    setError('');
+    try {
+      const data = await liveApiFetch('/api/live/agent/resend-otp', {
+        method: 'POST',
+        authRequired: false,
+        body: JSON.stringify({ challengeId: otpChallenge.challengeId }),
+      });
+      setResendCooldown(Number(data?.resendCooldownSeconds || 30));
+      setOtpCode('');
+    } catch (err) {
+      setError(err?.message || 'Could not resend OTP right now.');
+    } finally {
       setLoggingIn(false);
     }
   };
@@ -2649,11 +2848,25 @@ export default function AgentPanel() {
       <AgentLogin
         agentName={agentName}
         setAgentName={setAgentName}
+        agentEmail={agentEmail}
+        setAgentEmail={setAgentEmail}
         pin={pin}
         setPin={setPin}
+        otpCode={otpCode}
+        setOtpCode={setOtpCode}
+        otpChallenge={otpChallenge}
+        resendCooldown={resendCooldown}
+        onBackToCredentials={() => {
+          setOtpChallenge(null);
+          setOtpCode('');
+          setError('');
+        }}
+        onResendOtp={handleResendOtp}
         handleLogin={handleLogin}
+        handleVerifyOtp={handleVerifyOtp}
         loggingIn={loggingIn}
         error={error}
+        emailMissingNotice={emailMissingNotice}
       />
     );
   }

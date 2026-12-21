@@ -135,7 +135,7 @@ export default function AdminPanel() {
   const [isEmployeeModalOpen, setIsEmployeeModalOpen] = useState(false);
   
   const [empForm, setEmpForm] = useState({ 
-    name: '', pin: '', institute: 'Ribosome Institute', agentRole: 'Form Filling (NEET/JEE)' 
+    name: '', email: '', pin: '', institute: 'Ribosome Institute', agentRole: 'Form Filling (NEET/JEE)' 
   });
   const [savingEmp, setSavingEmp] = useState(false);
 
@@ -380,7 +380,8 @@ export default function AdminPanel() {
           Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({
-          name: empForm.name,
+          name: empForm.name.trim(),
+          email: empForm.email.trim().toLowerCase(),
           pin: empForm.pin,
           institute: empForm.institute,
           role: empForm.agentRole,
@@ -391,7 +392,7 @@ export default function AdminPanel() {
         throw new Error(payload?.message || payload?.error || 'Failed to add employee.');
       }
       setIsEmployeeModalOpen(false);
-      setEmpForm({ name: '', pin: '', institute: 'Ribosome Institute', agentRole: 'Form Filling (NEET/JEE)' });
+      setEmpForm({ name: '', email: '', pin: '', institute: 'Ribosome Institute', agentRole: 'Form Filling (NEET/JEE)' });
       alert("Employee Added Successfully!");
     } catch (err) {
       console.error(err);
@@ -399,6 +400,31 @@ export default function AdminPanel() {
     } finally {
       setSavingEmp(false);
     }
+  };
+
+  const handleUpdateEmployeeEmail = async (empId, nextEmail) => {
+    const cleanEmail = String(nextEmail || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new Error('Please enter a valid email address.');
+    }
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('Admin session expired. Please log in again.');
+    }
+    const idToken = await currentUser.getIdToken();
+    const response = await fetch(`${API_BASE_URL}/api/live/admin/employees/${encodeURIComponent(empId)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({ email: cleanEmail }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload?.success === false) {
+      throw new Error(payload?.message || payload?.error || 'Failed to update employee email.');
+    }
+    return payload;
   };
 
   const deleteEmployee = async (id) => {
@@ -951,10 +977,15 @@ export default function AdminPanel() {
               </div>
             </div>
             
-            <form onSubmit={handleAddEmployee} className="space-y-5">
+            <form onSubmit={handleAddEmployee} className="space-y-4">
               <div>
-                <label className="block text-xs font-black text-gray-500 mb-2 uppercase tracking-widest">Full Name</label>
-                <input type="text" required value={empForm.name} onChange={e => setEmpForm({...empForm, name: e.target.value})} className="w-full bg-gray-50 border-2 border-gray-200 focus:border-indigo-500 rounded-xl px-4 py-3 outline-none font-bold text-gray-700" />
+                <label className="block text-xs font-black text-gray-500 mb-1.5 uppercase tracking-widest">Full Name</label>
+                <input type="text" required value={empForm.name} onChange={e => setEmpForm({...empForm, name: e.target.value})} className="w-full bg-gray-50 border-2 border-gray-200 focus:border-indigo-500 rounded-xl px-4 py-3 outline-none font-bold text-gray-700" placeholder="Agent Full Name" />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black text-gray-500 mb-1.5 uppercase tracking-widest">Official Email (For Login OTP)</label>
+                <input type="email" required value={empForm.email} onChange={e => setEmpForm({...empForm, email: e.target.value})} className="w-full bg-gray-50 border-2 border-gray-200 focus:border-indigo-500 rounded-xl px-4 py-3 outline-none font-bold text-gray-700" placeholder="agent@gmail.com" />
               </div>
               
               <div>
@@ -1357,7 +1388,8 @@ export default function AdminPanel() {
           {activeTab === 'team' && (
             <TeamTab 
               employees={employees} empInstituteFilter={empInstituteFilter} setEmpInstituteFilter={setEmpInstituteFilter} 
-              approvedInstitutesList={approvedInstitutesList} setIsEmployeeModalOpen={setIsEmployeeModalOpen} deleteEmployee={deleteEmployee} 
+              approvedInstitutesList={approvedInstitutesList} setIsEmployeeModalOpen={setIsEmployeeModalOpen} deleteEmployee={deleteEmployee}
+              onUpdateEmployeeEmail={handleUpdateEmployeeEmail}
             />
           )}
 
