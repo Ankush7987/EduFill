@@ -1147,14 +1147,18 @@ export default function AgentPanel() {
           tokenRes?.claims?.admin ||
           ['agent', 'staff', 'admin'].includes(String(tokenRes?.claims?.role || '').toLowerCase())
         );
+        const isMfaVerified = tokenRes?.claims?.mfaVerified === true;
 
-        if (!hasStaffAccess) {
+        if (!hasStaffAccess || !isMfaVerified) {
           await firebaseSignOut(auth).catch(() => {});
           localStorage.removeItem('edufill_agent_session');
           if (active) {
             setAgentData(null);
             setIsAuthenticated(false);
             setIsLiveOnline(false);
+            if (hasStaffAccess && !isMfaVerified) {
+              setError('Security check: Please verify your login with Registered Email & Email OTP.');
+            }
           }
           return;
         }
@@ -1195,14 +1199,18 @@ export default function AgentPanel() {
             const docSnap = await getDoc(doc(db, 'Employees', claimEmpId)).catch(() => null);
             if (docSnap?.exists()) {
               const emp = docSnap.data() || {};
-              if (emp.active === false) {
+              if (emp.active === false || !String(emp.email || '').trim()) {
                 await firebaseSignOut(auth).catch(() => {});
                 localStorage.removeItem('edufill_agent_session');
                 if (active) {
                   setAgentData(null);
                   setIsAuthenticated(false);
                   setIsLiveOnline(false);
-                  setError('This agent account has been deactivated.');
+                  setError(
+                    emp.active === false
+                      ? 'This agent account has been deactivated.'
+                      : 'Aapka email Admin Panel me add nahi hai. Pehle Admin Panel -> Team & Agents me email add karwayein.'
+                  );
                 }
                 return;
               }
