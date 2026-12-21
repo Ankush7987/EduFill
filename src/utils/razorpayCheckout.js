@@ -85,7 +85,43 @@ export function matchCoreExamKey(item = {}) {
   return null;
 }
 
+function getIstDayKey(date = new Date()) {
+  const parsed = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(parsed.getTime())) return '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(parsed);
+    const byType = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    return `${byType.year}-${byType.month}-${byType.day}`;
+  } catch {
+    return parsed.toISOString().slice(0, 10);
+  }
+}
+
+export function isExamClosedOrExpired(item = {}) {
+  if (!item) return true;
+  if (item.isPublished === false) return true;
+  const st = String(item.status || '').trim().toLowerCase();
+  const dst = String(item.displayStatus || item.stageStatus || '').trim().toLowerCase();
+  if (st === 'expired' || dst === 'closed') return true;
+  const rawLast = item.lastDate || item.lastDateToApply;
+  if (rawLast) {
+    const parsed = new Date(rawLast);
+    if (!Number.isNaN(parsed.getTime())) {
+      const lastKey = getIstDayKey(parsed);
+      const todayKey = getIstDayKey(new Date());
+      if (lastKey && todayKey && lastKey < todayKey) return true;
+    }
+  }
+  return false;
+}
+
 export function isExamEnabledByControls(item = {}, controls = null) {
+  if (isExamClosedOrExpired(item)) return false;
   if (!controls) return true;
   const coreKey = matchCoreExamKey(item);
   if (!coreKey) return true;
@@ -120,7 +156,9 @@ export async function fetchPublicExamPricing() {
   if (!exRes.ok || !Array.isArray(rawList)) {
     throw new Error('Unable to load live exam fee catalog.');
   }
-  const exams = rawList.map((ex) => {
+  const exams = rawList
+    .filter((ex) => !isExamClosedOrExpired(ex))
+    .map((ex) => {
     const fb = Array.isArray(ex.feeBreakdown) ? ex.feeBreakdown : [];
     const categoryFeesPaise = {};
     for (const cat of DEFAULT_FEE_CATEGORIES) {

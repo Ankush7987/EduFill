@@ -25,6 +25,7 @@ import {
   Settings2,
   Share2,
   ShieldCheck,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -315,25 +316,33 @@ export default function PaymentsTab() {
           const match = String(txt || '').replace(/,/g, '').match(/\d+/);
           return match ? Number(match[0]) * 100 : 18000;
         };
-        const mapped = rawExams.map((ex) => {
-          const fb = Array.isArray(ex.feeBreakdown) ? ex.feeBreakdown : [];
-          const catFees = {};
-          for (const c of defaultCats) {
-            const firstWord = c.split(/[\s/]+/)[0].toLowerCase();
-            const matchedRow = fb.find((r) => String(r?.label || '').toLowerCase().includes(firstWord));
-            catFees[c] = matchedRow ? parseInrPaise(matchedRow.amount) : parseInrPaise(ex.fees || ex.applicationFee);
-          }
-          return {
-            examId: String(ex._id || ex.id || ''),
-            slug: ex.slug || '',
-            title: ex.title || ex.examName || 'Untitled Exam',
-            category: ex.category || 'Sarkari',
-            displayStatus: ex.displayStatus || 'Open',
-            isPublished: ex.isPublished !== false,
-            fillupChargePaise: 5000,
-            categoryFeesPaise: catFees,
-          };
-        });
+        const mapped = rawExams
+          .filter((ex) => {
+            if (ex.isPublished === false) return false;
+            const st = String(ex.status || '').toLowerCase();
+            const dst = String(ex.displayStatus || ex.stageStatus || '').toLowerCase();
+            if (st === 'expired' || dst === 'closed') return false;
+            return true;
+          })
+          .map((ex) => {
+            const fb = Array.isArray(ex.feeBreakdown) ? ex.feeBreakdown : [];
+            const catFees = {};
+            for (const c of defaultCats) {
+              const firstWord = c.split(/[\s/]+/)[0].toLowerCase();
+              const matchedRow = fb.find((r) => String(r?.label || '').toLowerCase().includes(firstWord));
+              catFees[c] = matchedRow ? parseInrPaise(matchedRow.amount) : parseInrPaise(ex.fees || ex.applicationFee);
+            }
+            return {
+              examId: String(ex._id || ex.id || ''),
+              slug: ex.slug || '',
+              title: ex.title || ex.examName || 'Untitled Exam',
+              category: ex.category || 'Sarkari',
+              displayStatus: ex.displayStatus || 'Open',
+              isPublished: ex.isPublished !== false,
+              fillupChargePaise: 5000,
+              categoryFeesPaise: catFees,
+            };
+          });
         applyExamCatalogToState(mapped, defaultCats, 5000);
         setExamFeesError(`Live exams loaded (${authNotice}). Deploy backend to enable saving custom fees.`);
       } else {
@@ -597,6 +606,29 @@ export default function PaymentsTab() {
       await loadExamFees();
     } catch (err) {
       showToast('error', formatApiError(err, 'Unable to save exam fee pricing.'));
+    } finally {
+      setSavingExamId('');
+    }
+  };
+
+  const handleDeleteCustomExamFee = async (examItem) => {
+    const id = String(examItem?.examId || '').trim();
+    if (!id) return;
+    setSavingExamId(id);
+    try {
+      const headers = await getAuthHeader();
+      const res = await fetch(`${API_BASE}/api/payments/dashboard/exam-fees/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || 'Unable to remove exam fee schedule.');
+      }
+      showToast('success', `Removed fee schedule for ${examItem.title}`);
+      await loadExamFees();
+    } catch (err) {
+      showToast('error', formatApiError(err, 'Failed to remove exam fee schedule.'));
     } finally {
       setSavingExamId('');
     }
@@ -1915,6 +1947,16 @@ export default function PaymentsTab() {
                     </div>
 
                     <div className="flex items-center justify-end gap-2">
+                      {String(examItem.examId || '').startsWith('custom:') && (
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleDeleteCustomExamFee(examItem)}
+                          className="inline-flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-black px-3 py-2 rounded-xl disabled:opacity-50"
+                        >
+                          <Trash2 size={13} /> Remove
+                        </button>
+                      )}
                       <button
                         type="button"
                         disabled={isSaving}
