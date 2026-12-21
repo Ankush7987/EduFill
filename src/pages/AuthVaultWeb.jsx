@@ -8,6 +8,12 @@ import {
 import { doc, setDoc, serverTimestamp, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../firebase'; 
 import { validateRealEmailLocal, verifyRealEmailBeforeSignup } from '../utils/emailValidation';
+import {
+  normalizeIndianMobileInput,
+  validateIndianMobileLocal,
+  verifyAvailablePhoneBeforeSignup,
+  claimPhoneForCurrentUser,
+} from '../utils/phoneValidation';
 
 import ReactCrop from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -70,7 +76,7 @@ const CLOUDINARY_CLOUD_NAME = 'dvocl6wvq';
 const CLOUDINARY_UPLOAD_PRESET = 'edufill_docs';
 const ALLOWED_DOCUMENT_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
 
-const normalizePhoneNumber = (value) => String(value || '').replace(/\D/g, '').slice(0, 10);
+const normalizePhoneNumber = normalizeIndianMobileInput;
 
 const encodeAvatarName = (name) => encodeURIComponent(name || 'Student');
 
@@ -545,14 +551,15 @@ export default function AuthVaultWeb() {
 
   const submitGoogleExtraDetails = async () => {
     const cleanName = fullName.trim();
-    const cleanPhone = normalizePhoneNumber(phone);
+    const phoneCheck = validateIndianMobileLocal(phone);
+    const cleanPhone = phoneCheck.normalizedPhone;
 
-    if (!cleanName || !cleanPhone || !qualification) {
+    if (!cleanName || !phone || !qualification) {
       return alert('Please fill all details!');
     }
 
-    if (cleanPhone.length !== 10) {
-      return alert('Invalid Mobile Number!');
+    if (!phoneCheck.valid) {
+      return alert(phoneCheck.message);
     }
 
     if (!auth.currentUser) {
@@ -564,6 +571,12 @@ export default function AuthVaultWeb() {
     try {
       const currentUser = auth.currentUser;
 
+      const claim = await claimPhoneForCurrentUser(cleanPhone, currentUser);
+      if (!claim.valid) {
+        alert(claim.message);
+        return;
+      }
+
       await updateProfile(currentUser, { displayName: cleanName });
 
       const profileData = {
@@ -571,7 +584,7 @@ export default function AuthVaultWeb() {
         fullName: cleanName,
         name: cleanName,
         email: currentUser.email || '',
-        phone: cleanPhone,
+        phone: claim.normalizedPhone,
         qualification,
         signupMethod: isEmailPasswordUser(currentUser) ? 'email' : 'google',
         platform: 'web',
@@ -644,10 +657,11 @@ export default function AuthVaultWeb() {
 
   const handleEmailSignup = async () => {
     const cleanName = fullName.trim();
-    const cleanPhone = normalizePhoneNumber(phone);
+    const phoneCheck = validateIndianMobileLocal(phone);
+    const cleanPhone = phoneCheck.normalizedPhone;
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (!cleanName || !normalizedEmail || !cleanPhone || !qualification || !password || !confirmPassword) {
+    if (!cleanName || !normalizedEmail || !phone || !qualification || !password || !confirmPassword) {
       return alert('Fill all fields!');
     }
 
@@ -659,8 +673,8 @@ export default function AuthVaultWeb() {
       return alert('Password must be at least 6 characters.');
     }
 
-    if (cleanPhone.length !== 10) {
-      return alert('Enter a valid 10-digit mobile number!');
+    if (!phoneCheck.valid) {
+      return alert(phoneCheck.message);
     }
 
     setLoading(true);
@@ -674,7 +688,20 @@ export default function AuthVaultWeb() {
         return;
       }
 
+      const phoneAvail = await verifyAvailablePhoneBeforeSignup(cleanPhone);
+      if (!phoneAvail.valid) {
+        alert(phoneAvail.message);
+        return;
+      }
+
       const userCred = await createUserWithEmailAndPassword(auth, emailCheck.normalizedEmail, password);
+
+      const claim = await claimPhoneForCurrentUser(phoneAvail.normalizedPhone, userCred.user);
+      if (!claim.valid) {
+        await userCred.user.delete().catch(() => {});
+        alert(claim.message);
+        return;
+      }
 
       await updateProfile(userCred.user, { displayName: cleanName });
 
@@ -683,7 +710,7 @@ export default function AuthVaultWeb() {
         fullName: cleanName,
         name: cleanName,
         email: normalizedEmail,
-        phone: cleanPhone,
+        phone: claim.normalizedPhone,
         qualification,
         signupMethod: 'email',
         platform: 'web',
@@ -805,14 +832,15 @@ export default function AuthVaultWeb() {
     e.preventDefault();
 
     const cleanName = editForm.fullName.trim();
-    const cleanPhone = normalizePhoneNumber(editForm.phone);
+    const phoneCheck = validateIndianMobileLocal(editForm.phone);
+    const cleanPhone = phoneCheck.normalizedPhone;
 
     if (!cleanName) {
       return alert('Please enter your full name.');
     }
 
-    if (cleanPhone.length !== 10) {
-      return alert('Enter a valid 10-digit mobile number.');
+    if (!phoneCheck.valid) {
+      return alert(phoneCheck.message);
     }
 
     if (!user?.uid || !auth.currentUser) {
@@ -822,6 +850,15 @@ export default function AuthVaultWeb() {
     setLoading(true);
 
     try {
+      const currentStoredPhone = normalizePhoneNumber(userData.phone || '');
+      if (cleanPhone !== currentStoredPhone) {
+        const claim = await claimPhoneForCurrentUser(cleanPhone, auth.currentUser);
+        if (!claim.valid) {
+          alert(claim.message);
+          return;
+        }
+      }
+
       const updatedProfile = {
         fullName: cleanName,
         phone: cleanPhone,

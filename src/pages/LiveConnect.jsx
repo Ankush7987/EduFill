@@ -26,6 +26,12 @@ import {
 import { auth, db } from '../firebase';
 import { validateRealEmailLocal, verifyRealEmailBeforeSignup } from '../utils/emailValidation';
 import {
+  normalizeIndianMobileInput,
+  validateIndianMobileLocal,
+  verifyAvailablePhoneBeforeSignup,
+  claimPhoneForCurrentUser,
+} from '../utils/phoneValidation';
+import {
   Loader2,
   CheckCircle,
   Search,
@@ -669,8 +675,9 @@ export default function LiveConnect() {
 
   const handleEmailSignup = async (e) => {
     e.preventDefault();
+    const phoneCheck = validateIndianMobileLocal(phone);
     if (!fullName || !email || !phone || !qualification || !password) return alert('Fill all fields!');
-    if (phone.length !== 10) return alert('Enter a valid 10-digit mobile number!');
+    if (!phoneCheck.valid) return alert(phoneCheck.message);
 
     setLoading(true);
     authFlowRef.current = 'signup';
@@ -682,13 +689,26 @@ export default function LiveConnect() {
         return;
       }
 
+      const phoneAvail = await verifyAvailablePhoneBeforeSignup(phoneCheck.normalizedPhone);
+      if (!phoneAvail.valid) {
+        alert(phoneAvail.message);
+        return;
+      }
+
       const userCred = await createUserWithEmailAndPassword(auth, emailCheck.normalizedEmail, password);
+      const claim = await claimPhoneForCurrentUser(phoneAvail.normalizedPhone, userCred.user);
+      if (!claim.valid) {
+        await userCred.user.delete().catch(() => {});
+        alert(claim.message);
+        return;
+      }
+
       await updateProfile(userCred.user, { displayName: fullName });
       await setDoc(doc(db, 'Users', userCred.user.uid), {
         uid: userCred.user.uid,
         fullName,
         email: normalizedEmail,
-        phone,
+        phone: claim.normalizedPhone,
         qualification,
         signupMethod: 'email',
         role: 'student',
@@ -744,26 +764,35 @@ export default function LiveConnect() {
 
   const submitGoogleExtraDetails = async (e) => {
     e.preventDefault();
+    const phoneCheck = validateIndianMobileLocal(phone);
     if (!phone || !qualification) return alert('Please fill all details!');
-    if (phone.length !== 10) return alert('Invalid Mobile Number!');
+    if (!phoneCheck.valid) return alert(phoneCheck.message);
+    if (!auth.currentUser) return alert('Session expired. Please login again.');
 
     setLoading(true);
     try {
+      const claim = await claimPhoneForCurrentUser(phoneCheck.normalizedPhone, auth.currentUser);
+      if (!claim.valid) {
+        alert(claim.message);
+        return;
+      }
+
       const newProfile = {
         uid: auth.currentUser.uid,
         fullName: auth.currentUser.displayName || fullName || 'Student',
         email: auth.currentUser.email || '',
-        phone,
+        phone: claim.normalizedPhone,
         qualification,
         signupMethod: 'google',
         role: 'student',
         documents: {},
+        isProfileComplete: true,
         createdAt: serverTimestamp(),
       };
       await setDoc(doc(db, 'Users', auth.currentUser.uid), newProfile, { merge: true });
       setUserData(newProfile);
       setIsProfileComplete(true);
-      setForm((prev) => ({ ...prev, name: newProfile.fullName, mobile: phone }));
+      setForm((prev) => ({ ...prev, name: newProfile.fullName, mobile: claim.normalizedPhone }));
       setCurrentScreen('login');
     } catch (error) {
       alert(error.message);
@@ -1669,7 +1698,7 @@ function AuthCard({
               maxLength="10"
               required
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
               className="input-ui"
               placeholder="10-digit mobile number"
             />
@@ -1723,7 +1752,7 @@ function AuthCard({
               required
               placeholder="Mobile Number"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
               className="input-ui"
             />
 
