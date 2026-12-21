@@ -1805,6 +1805,7 @@ export default function AgentPanel() {
       const data = await liveApiFetch('/api/live/agent/login', {
         method: 'POST',
         authRequired: false,
+        timeoutMs: 20000,
         body: JSON.stringify({
           name: agentName.trim(),
           email: agentEmail.trim().toLowerCase(),
