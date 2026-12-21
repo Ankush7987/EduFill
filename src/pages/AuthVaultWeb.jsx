@@ -417,6 +417,10 @@ export default function AuthVaultWeb() {
           formFeePaise: Number(slot.formFeePaise || 0),
           fillupChargePaise: Number(slot.fillupChargePaise || 0),
           paymentId: slot.paymentId || '',
+          assignedTo: slot.assignedTo || slot.assignedAgentName || '',
+          assignedAgentName: slot.assignedAgentName || slot.assignedTo || '',
+          assignedAgentId: slot.assignedAgentId || '',
+          acceptedAgentName: slot.acceptedAgentName || slot.assignedTo || '',
           officialRemarks: slot.officialRemarks || slot.message || '',
           createdAt: slot.createdAt || null,
         });

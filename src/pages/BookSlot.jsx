@@ -118,6 +118,22 @@ const normalizePhone = (value) => String(value || '').replace(/\D/g, '').slice(0
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase().slice(0, 120);
 const normalizeText = (value, maxLength = 300) => String(value || '').slice(0, maxLength);
 
+const cleanSlotAssignee = (val) => {
+  const s = String(val || '').trim();
+  return s.toLowerCase() === 'unassigned' ? '' : s;
+};
+
+const hasSlotExpertAssigned = (slot = {}) => {
+  const statusLow = String(slot.status || '').trim().toLowerCase();
+  return Boolean(
+    cleanSlotAssignee(slot.assignedTo) ||
+      cleanSlotAssignee(slot.assignedAgentName) ||
+      cleanSlotAssignee(slot.acceptedAgentName) ||
+      String(slot.assignedAgentId || slot.acceptedAgentId || '').trim() ||
+      ['accepted', 'confirmed', 'in progress', 'in_progress', 'arrived', 'completed', 'filled'].includes(statusLow)
+  );
+};
+
 const isActiveBookingStatus = (status) => {
   return ACTIVE_BOOKING_STATUSES.includes(String(status || '').trim());
 };
@@ -209,6 +225,100 @@ export default function BookSlot() {
     });
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    if (!authUser?.uid) return undefined;
+    const qSlots = query(collection(db, SLOT_BOOKINGS_COLLECTION), where('userId', '==', authUser.uid));
+    const unsubSlots = onSnapshot(
+      qSlots,
+      (snap) => {
+        const liveMap = new Map();
+        snap.docs.forEach((d) => {
+          liveMap.set(d.id, { docId: d.id, ...d.data() });
+        });
+        setMySlots((prev) => {
+          if (liveMap.size === 0) return prev;
+          const prevIds = new Set(prev.map((s) => String(s.docId || s.bookingId)));
+          const merged = prev.map((s) => {
+            const live = liveMap.get(String(s.docId || s.bookingId));
+            if (!live) return s;
+            return {
+              ...s,
+              status: live.status || s.status,
+              assignedTo: cleanSlotAssignee(live.assignedTo || live.assignedAgentName || live.acceptedAgentName) || s.assignedTo || '',
+              assignedAgentName: cleanSlotAssignee(live.assignedAgentName || live.assignedTo) || s.assignedAgentName || '',
+              assignedAgentId: String(live.assignedAgentId || live.acceptedAgentId || s.assignedAgentId || '').trim(),
+              tokenNumber: live.tokenNumber || s.tokenNumber || '',
+              paymentStatus: live.paymentStatus || s.paymentStatus || 'Pending',
+              paymentId: live.paymentId || s.paymentId || '',
+              documents: live.documents || live.vaultDocuments || s.documents || {},
+            };
+          });
+          // Add any newly detected docs not yet in prev
+          for (const [id, live] of liveMap.entries()) {
+            if (!prevIds.has(id) && (!live.bookingId || !prevIds.has(String(live.bookingId)))) {
+              merged.unshift({
+                docId: id,
+                bookingId: live.bookingId || id,
+                bookingCollection: SLOT_BOOKINGS_COLLECTION,
+                serviceType: 'slot',
+                examName: live.formType || live.exam || 'Slot Booking',
+                examId: live.examId || '',
+                category: live.category || 'General',
+                institute: live.institute || '',
+                tokenNumber: live.tokenNumber || '',
+                assignedTo: cleanSlotAssignee(live.assignedTo || live.assignedAgentName || live.acceptedAgentName),
+                assignedAgentName: cleanSlotAssignee(live.assignedAgentName || live.assignedTo),
+                assignedAgentId: String(live.assignedAgentId || live.acceptedAgentId || '').trim(),
+                fullName: live.fullName || '',
+                phone: live.phone || '',
+                email: live.email || '',
+                selectedDate: live.selectedDate || live.slotDate || '',
+                selectedSlot: live.selectedSlot || live.slotTime || '',
+                status: live.status || 'Pending',
+                paymentStatus: live.paymentStatus || 'Pending',
+                paymentAmount: live.paymentAmount || '',
+                paymentId: live.paymentId || '',
+                formFeePaise: Number(live.formFeePaise || 0),
+                fillupChargePaise: Number(live.fillupChargePaise || 0),
+                documents: live.documents || live.vaultDocuments || {},
+                createdAt: live.createdAt?.toDate?.()?.toISOString?.() || live.createdAt || null,
+              });
+            }
+          }
+          return merged;
+        });
+
+        setSuccessData((prev) => {
+          if (!prev) return prev;
+          const live =
+            liveMap.get(String(prev.docId || '')) ||
+            Array.from(liveMap.values()).find((x) => x.bookingId && x.bookingId === prev.bookingId);
+          if (!live) return prev;
+          return {
+            ...prev,
+            status: live.status || prev.status,
+            assignedTo: cleanSlotAssignee(live.assignedTo || live.assignedAgentName || live.acceptedAgentName) || prev.assignedTo || '',
+            assignedAgentName: cleanSlotAssignee(live.assignedAgentName || live.assignedTo) || prev.assignedAgentName || '',
+            assignedAgentId: String(live.assignedAgentId || live.acceptedAgentId || prev.assignedAgentId || '').trim(),
+            tokenNumber: live.tokenNumber || prev.tokenNumber || '',
+            paymentStatus: live.paymentStatus || prev.paymentStatus || 'Pending',
+            paymentId: live.paymentId || prev.paymentId || '',
+          };
+        });
+      },
+      () => {}
+    );
+
+    const pollTimer = setInterval(() => {
+      loadMySlots(authUser);
+    }, 10000);
+
+    return () => {
+      unsubSlots();
+      clearInterval(pollTimer);
+    };
+  }, [authUser]);
 
   const [pricingCatalogLoaded, setPricingCatalogLoaded] = useState(false);
   const [examControls, setExamControls] = useState(null);
@@ -941,13 +1051,7 @@ export default function BookSlot() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {mySlots.map((slot) => {
                   const isPaid = String(slot.paymentStatus || '').toLowerCase() === 'paid';
-                  const slotStatusLower = String(slot.status || '').toLowerCase();
-                  const hasAssignedExpert = Boolean(
-                    slot.assignedTo ||
-                      slot.assignedAgentId ||
-                      slot.acceptedAgentName ||
-                      ['in progress', 'arrived', 'completed', 'filled'].includes(slotStatusLower)
-                  );
+                  const hasAssignedExpert = hasSlotExpertAssigned(slot);
                   const slotSharedCount = Object.values(slot.documents || {}).filter(Boolean).length;
                   const totalPaise =
                     Number(slot.formFeePaise || 0) + Number(slot.fillupChargePaise || 0) ||
@@ -1148,15 +1252,43 @@ export default function BookSlot() {
               </div>
             ) : (
               <div className="mb-4 space-y-2.5">
-                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-left flex items-start gap-2.5">
-                  <Lock size={15} className="text-amber-700 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs font-black text-amber-900">Payment Unlocks After Expert Assignment</p>
-                    <p className="text-[11px] font-semibold text-amber-800 mt-0.5">
-                      Jaise hi aapke slot par expert assign hoga, &ldquo;Pay Now&rdquo; button niche aapke Booked Slots list me open ho jayega.
-                    </p>
+                {hasSlotExpertAssigned(successData) ? (
+                  <>
+                    <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-3 text-left flex items-start gap-2.5">
+                      <CheckCircle2 size={16} className="text-emerald-700 shrink-0 mt-0.5" />
+                      <div>
+                        <p className="text-xs font-black text-emerald-900">
+                          Expert Assigned{cleanSlotAssignee(successData.assignedTo) ? `: ${cleanSlotAssignee(successData.assignedTo)}` : ''} • Payment Unlocked
+                        </p>
+                        <p className="text-[11px] font-semibold text-emerald-800 mt-0.5">
+                          Aapka expert assign ho chuka hai. Ab aap fee payment complete kar sakte hain.
+                        </p>
+                      </div>
+                    </div>
+                    {payErr ? (
+                      <p className="text-xs font-bold text-red-600 text-center">{payErr}</p>
+                    ) : null}
+                    <button
+                      type="button"
+                      disabled={payBusy}
+                      onClick={handlePayForSlot}
+                      className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-sm flex items-center justify-center gap-2 shadow-sm"
+                    >
+                      <CreditCard size={16} />
+                      {payBusy ? 'Opening Razorpay...' : `Pay Now (${formatPaiseToInr(successData.amountPaise || feeBreakdown.totalPaise)})`}
+                    </button>
+                  </>
+                ) : (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-left flex items-start gap-2.5">
+                    <Lock size={15} className="text-amber-700 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-black text-amber-900">Payment Unlocks After Expert Assignment</p>
+                      <p className="text-[11px] font-semibold text-amber-800 mt-0.5">
+                        Jaise hi aapke slot par expert assign hoga, &ldquo;Pay Now&rdquo; button yahin aur niche Booked Slots me open ho jayega.
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
                 <button
                   type="button"
                   onClick={() => {
