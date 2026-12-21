@@ -363,6 +363,11 @@ const resolveStudentVaultDocuments = async (student) => {
     };
   }
 
+  // Only inspect explicitly shared booking documents — NEVER pull unshared Vault docs from Users/{uid}
+  if (student?.sharedWithAgent === false && !hasAnyDocuments(student?.documents)) {
+    return { ...student, documents: {}, vaultDocuments: {} };
+  }
+
   let liveRequestData = {};
   if (student?.liveRequestId) {
     try {
@@ -373,7 +378,12 @@ const resolveStudentVaultDocuments = async (student) => {
     }
   }
 
-  const liveDocs = normalizeDocuments(liveRequestData.documents, liveRequestData.vaultDocuments);
+  const liveSharedExplicit =
+    liveRequestData.sharedWithAgent === true ||
+    hasAnyDocuments(liveRequestData.documents);
+  const liveDocs = liveSharedExplicit
+    ? normalizeDocuments(liveRequestData.documents, liveRequestData.vaultDocuments)
+    : {};
   if (hasAnyDocuments(liveDocs)) {
     const enrichedFromLive = {
       ...student,
@@ -381,8 +391,9 @@ const resolveStudentVaultDocuments = async (student) => {
       userEmail: student?.userEmail || liveRequestData.userEmail || liveRequestData.email || '',
       documents: liveDocs,
       vaultDocuments: liveDocs,
+      sharedWithAgent: true,
       vaultUserId: student?.vaultUserId || liveRequestData.userId || liveRequestData.uid || null,
-      documentSource: 'live_request',
+      documentSource: liveRequestData.documentSource || 'student_shared',
     };
 
     if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
@@ -392,8 +403,9 @@ const resolveStudentVaultDocuments = async (student) => {
           userEmail: enrichedFromLive.userEmail || '',
           documents: liveDocs,
           vaultDocuments: liveDocs,
+          sharedWithAgent: true,
           vaultUserId: enrichedFromLive.vaultUserId || null,
-          documentSource: 'live_request',
+          documentSource: enrichedFromLive.documentSource,
         });
       } catch (error) {
         console.warn('Queue document live sync failed:', error);
@@ -404,90 +416,7 @@ const resolveStudentVaultDocuments = async (student) => {
     return enrichedFromLive;
   }
 
-  const userIdCandidates = Array.from(new Set([
-    student?.userId,
-    student?.uid,
-    student?.studentId,
-    student?.vaultUserId,
-    liveRequestData?.userId,
-    liveRequestData?.uid,
-    liveRequestData?.studentId,
-  ].filter(Boolean)));
-
-  let userDocSnap = null;
-  for (const userId of userIdCandidates) {
-    try {
-      const snap = await getDoc(doc(db, 'Users', userId));
-      if (snap.exists()) {
-        userDocSnap = snap;
-        break;
-      }
-    } catch (error) {
-      console.warn('User ID lookup failed:', error);
-    }
-  }
-
-  const emailCandidates = Array.from(new Set([
-    normalizeEmail(student?.email),
-    normalizeEmail(student?.userEmail),
-    normalizeEmail(liveRequestData?.email),
-    normalizeEmail(liveRequestData?.userEmail),
-  ].filter(Boolean)));
-
-  if (!userDocSnap && emailCandidates.length) userDocSnap = await getFirstUserByField('email', emailCandidates);
-  if (!userDocSnap && emailCandidates.length) userDocSnap = await getFirstUserByField('userEmail', emailCandidates);
-
-  const phoneCandidates = buildPhoneCandidates(
-    student?.mobile,
-    student?.phone,
-    student?.contactNo,
-    student?.whatsapp,
-    student?.whatsappNumber,
-    liveRequestData?.mobile,
-    liveRequestData?.phone,
-    liveRequestData?.contactNo,
-    liveRequestData?.whatsapp,
-    liveRequestData?.whatsappNumber
-  );
-
-  for (const phoneField of ['phone', 'mobile', 'contactNo', 'whatsapp', 'whatsappNumber']) {
-    if (userDocSnap) break;
-    userDocSnap = await getFirstUserByField(phoneField, phoneCandidates);
-  }
-
-  if (!userDocSnap || !userDocSnap.exists()) return student;
-
-  const userData = userDocSnap.data() || {};
-  const vaultDocs = normalizeDocuments(userData.documents, userData.vaultDocuments);
-  if (!hasAnyDocuments(vaultDocs)) return student;
-
-  const enrichedStudent = {
-    ...student,
-    userId: student?.userId || userDocSnap.id,
-    userEmail: student?.userEmail || userData.email || userData.userEmail || '',
-    documents: vaultDocs,
-    vaultDocuments: vaultDocs,
-    vaultUserId: userDocSnap.id,
-    documentSource: 'vault',
-  };
-
-  if (isRealFirestoreCollection(student?.collectionName) && student?.id) {
-    try {
-      await updateDoc(doc(db, student.collectionName, student.id), {
-        userId: enrichedStudent.userId,
-        userEmail: enrichedStudent.userEmail,
-        documents: vaultDocs,
-        vaultDocuments: vaultDocs,
-        vaultUserId: userDocSnap.id,
-        documentSource: 'vault',
-      });
-    } catch (error) {
-      console.warn('Queue document vault sync failed:', error);
-    }
-  }
-
-  if (cacheKey) vaultDocumentLookupCache.set(cacheKey, enrichedStudent);
-  return enrichedStudent;
+  return student;
 };
 
 // ==========================================
@@ -898,6 +827,23 @@ export default function AgentPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [assignedStudents, pendingQueueTick]
   );
+
+  // Keep open workbench student synced in real time (e.g. when student newly shares documents or completes payment)
+  useEffect(() => {
+    if (!workbenchOpen || !selectedStudent) return;
+    const latest = visibleAssignedStudents.find((item) => sameQueueStudent(item, selectedStudent));
+    if (!latest) return;
+    const nextDocs = normalizeDocuments(latest.documents, latest.vaultDocuments);
+    const prevDocs = normalizeDocuments(selectedStudent.documents, selectedStudent.vaultDocuments);
+    if (
+      JSON.stringify(nextDocs) !== JSON.stringify(prevDocs) ||
+      latest.paymentStatus !== selectedStudent.paymentStatus ||
+      latest.status !== selectedStudent.status ||
+      latest.applicationNumber !== selectedStudent.applicationNumber
+    ) {
+      setSelectedStudent((prev) => (prev ? { ...prev, ...latest, documents: nextDocs, vaultDocuments: nextDocs } : prev));
+    }
+  }, [visibleAssignedStudents, workbenchOpen, selectedStudent]);
 
   // Date counts for quick filter chips
   const dateCounts = useMemo(() => {

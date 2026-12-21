@@ -9,14 +9,34 @@ import { getApiBaseUrl } from '../utils/apiBase';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css'; 
 
-const DocumentUploader = ({ studentId, collectionName, studentName, category, onComplete, existingDocs, dbClient = db }) => {
+const DocumentUploader = ({
+  studentId,
+  collectionName,
+  studentName = 'Student',
+  category = 'General',
+  onComplete,
+  onUploadComplete,
+  saveToTarget = true,
+  existingDocs,
+  existingDocuments,
+  dbClient = db,
+}) => {
+  const mergedExistingDocs = existingDocs || existingDocuments || null;
   const [uploading, setUploading] = useState(false);
   const [progressText, setProgressText] = useState('');
   
   const cloudName = "dvocl6wvq";
   const uploadPreset = "edufill_docs";
 
-  const [files, setFiles] = useState({ profilePic: null, signature: null, tenthMarkSheet: null, domicile: null, casteCert: null });
+  const [files, setFiles] = useState({
+    profilePic: null,
+    signature: null,
+    aadharCard: null,
+    tenthMarkSheet: null,
+    twelfthMarkSheet: null,
+    domicile: null,
+    casteCert: null,
+  });
 
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [imgSrc, setImgSrc] = useState('');
@@ -205,21 +225,20 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
   };
 
   const handleUploadAll = async () => {
-    if (!existingDocs) {
-      if (!files.profilePic || !files.signature || !files.tenthMarkSheet || !files.domicile) { alert("Please select all required documents!"); return; }
-      if (category !== 'General' && !files.casteCert) { alert(`Please upload ${category === 'General (EWS)' ? 'EWS Certificate' : 'Caste Certificate'}!`); return; }
-    } else {
-      if (!files.profilePic && !files.signature && !files.tenthMarkSheet && !files.domicile && !files.casteCert) { alert("Please select at least one new document to replace the old one."); return; }
+    const anySelected = Object.values(files).some(Boolean);
+    if (!anySelected) {
+      alert("Please select at least one document to upload.");
+      return;
     }
 
     setUploading(true);
-    const finalDocsData = { ...(existingDocs || {}) }; 
-    const safeName = studentName.replace(/[^a-zA-Z0-9]/g, '_'); 
+    const finalDocsData = { ...(mergedExistingDocs || {}) }; 
+    const safeName = String(studentName || 'Student').replace(/[^a-zA-Z0-9]/g, '_') || 'Student'; 
 
     try {
       if (files.profilePic) {
         setProgressText('Preparing Perfect Profile Photo...');
-        const finalPhoto = await processPassportPhoto(files.profilePic, studentName);
+        const finalPhoto = await processPassportPhoto(files.profilePic, safeName);
         setProgressText('Uploading Profile Photo...');
         finalDocsData.profilePicUrl = await uploadToCloudinary(finalPhoto);
       }
@@ -228,10 +247,20 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
         const finalSign = await imageCompression(files.signature, { maxSizeMB: 0.1, maxWidthOrHeight: 800, useWebWorker: true });
         finalDocsData.signatureUrl = await uploadToCloudinary(finalSign);
       }
+      if (files.aadharCard) {
+        setProgressText('Processing Aadhaar Card...');
+        const aadharDoc = await processDocumentToPDF(files.aadharCard, `${safeName}_Aadhaar`);
+        finalDocsData.aadharUrl = await uploadToCloudinary(aadharDoc);
+      }
       if (files.tenthMarkSheet) {
         setProgressText('Converting 10th Marksheet...');
         const tenthDoc = await processDocumentToPDF(files.tenthMarkSheet, `${safeName}_10th`);
         finalDocsData.tenthUrl = await uploadToCloudinary(tenthDoc);
+      }
+      if (files.twelfthMarkSheet) {
+        setProgressText('Converting 12th Marksheet...');
+        const twelfthDoc = await processDocumentToPDF(files.twelfthMarkSheet, `${safeName}_12th`);
+        finalDocsData.twelfthUrl = await uploadToCloudinary(twelfthDoc);
       }
       if (files.domicile) {
         setProgressText('Processing Niwash...');
@@ -244,9 +273,14 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
         finalDocsData.casteUrl = await uploadToCloudinary(casteDoc);
       }
 
-      setProgressText('Saving to Database...');
-      await updateDoc(doc(dbClient || db, collectionName, studentId), { documents: finalDocsData });
-      onComplete(); 
+      if (saveToTarget && studentId && collectionName) {
+        setProgressText('Saving to Database...');
+        await updateDoc(doc(dbClient || db, collectionName, studentId), { documents: finalDocsData });
+      }
+      if (onUploadComplete) {
+        await onUploadComplete(finalDocsData);
+      }
+      onComplete?.(finalDocsData); 
     } catch (error) {
       console.error("Upload error: ", error);
       alert("Failed to upload. Please check your internet connection.");
@@ -255,7 +289,7 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
 
   const renderFileStatus = (file, docType) => {
     if (file) return <CheckCircle size={16} className="text-emerald-500" />;
-    if (existingDocs && existingDocs[docType]) return <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-bold">Uploaded</span>;
+    if (mergedExistingDocs && mergedExistingDocs[docType]) return <span className="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-bold">Uploaded</span>;
     return null;
   };
 
@@ -295,27 +329,29 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
         </div>
       )}
 
-      <div className={`border rounded-xl p-4 mb-6 ${existingDocs ? 'bg-amber-50 border-amber-200' : 'bg-indigo-50 border-indigo-100'}`}>
-        <h3 className={`font-bold mb-1 ${existingDocs ? 'text-amber-900' : 'text-indigo-900'}`}>
-          {existingDocs ? 'Update / Replace Documents' : 'Smart Document Upload'}
+      <div className={`border rounded-xl p-4 mb-6 ${mergedExistingDocs ? 'bg-amber-50 border-amber-200' : 'bg-indigo-50 border-indigo-100'}`}>
+        <h3 className={`font-bold mb-1 ${mergedExistingDocs ? 'text-amber-900' : 'text-indigo-900'}`}>
+          {mergedExistingDocs ? 'Update / Replace Documents' : 'Smart Document Upload'}
         </h3>
-        <p className={`text-xs ${existingDocs ? 'text-amber-700' : 'text-indigo-700'}`}>
-          {existingDocs ? 'Select only the documents you want to replace. The rest will remain safe.' : 'Upload documents safely. System will enhance photo, remove background and generate PDF automatically.'}
+        <p className={`text-xs ${mergedExistingDocs ? 'text-amber-700' : 'text-indigo-700'}`}>
+          {mergedExistingDocs ? 'Select only the documents you want to replace. The rest will remain safe.' : 'Select any documents you want to upload. System enhances photo & prepares clean PDFs automatically.'}
         </p>
       </div>
 
       <div className="space-y-4">
         {[
-          { id: 'profilePic', docKey: 'profilePicUrl', label: 'Passport Photo' + (!existingDocs ? ' *' : ''), sub: 'Auto-Enhanced & White Background', icon: <ImageIcon size={20}/>, accept: 'image/*' },
-          { id: 'signature', docKey: 'signatureUrl', label: 'Signature' + (!existingDocs ? ' *' : ''), sub: 'Crop your sign. Auto compressed', icon: <FileText size={20}/>, accept: 'image/*' },
-          { id: 'tenthMarkSheet', docKey: 'tenthUrl', label: '10th Marksheet' + (!existingDocs ? ' *' : ''), sub: 'Image/PDF (Auto converts to PDF)', icon: <FileText size={20}/>, accept: 'image/*,application/pdf' },
-          { id: 'domicile', docKey: 'domicileUrl', label: 'Niwash Praman Patra' + (!existingDocs ? ' *' : ''), sub: 'Image/PDF', icon: <FileText size={20}/>, accept: 'image/*,application/pdf' },
+          { id: 'profilePic', docKey: 'profilePicUrl', label: 'Passport Photo', sub: 'Auto-Enhanced & White Background', icon: <ImageIcon size={20}/>, accept: 'image/*' },
+          { id: 'signature', docKey: 'signatureUrl', label: 'Signature', sub: 'Crop your sign. Auto compressed', icon: <FileText size={20}/>, accept: 'image/*' },
+          { id: 'aadharCard', docKey: 'aadharUrl', label: 'Aadhaar Card', sub: 'Image/PDF', icon: <FileText size={20}/>, accept: 'image/*,application/pdf' },
+          { id: 'tenthMarkSheet', docKey: 'tenthUrl', label: '10th Marksheet', sub: 'Image/PDF (Auto converts to PDF)', icon: <FileText size={20}/>, accept: 'image/*,application/pdf' },
+          { id: 'twelfthMarkSheet', docKey: 'twelfthUrl', label: '12th Marksheet', sub: 'Image/PDF (Auto converts to PDF)', icon: <FileText size={20}/>, accept: 'image/*,application/pdf' },
+          { id: 'domicile', docKey: 'domicileUrl', label: 'Niwash Praman Patra', sub: 'Image/PDF', icon: <FileText size={20}/>, accept: 'image/*,application/pdf' },
         ].map(doc => (
           <div key={doc.id} className={`border p-3 rounded-xl transition-colors ${files[doc.id] ? 'border-emerald-200 bg-emerald-50' : 'border-gray-200 bg-white hover:border-indigo-300'}`}>
             <label className="flex items-center justify-between cursor-pointer w-full">
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg ${files[doc.id] ? 'bg-emerald-100 text-emerald-600' : (existingDocs && existingDocs[doc.docKey] ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-600')}`}>{doc.icon}</div>
-                <div><p className="font-bold text-sm text-gray-800">{doc.label}</p><p className="text-[10px] text-gray-500">{existingDocs && existingDocs[doc.docKey] ? 'Select file to replace old doc' : doc.sub}</p></div>
+                <div className={`p-2 rounded-lg ${files[doc.id] ? 'bg-emerald-100 text-emerald-600' : (mergedExistingDocs && mergedExistingDocs[doc.docKey] ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-600')}`}>{doc.icon}</div>
+                <div><p className="font-bold text-sm text-gray-800">{doc.label}</p><p className="text-[10px] text-gray-500">{mergedExistingDocs && mergedExistingDocs[doc.docKey] ? 'Select file to replace old doc' : doc.sub}</p></div>
               </div>
               <div className="flex items-center gap-3">
                 {renderFileStatus(files[doc.id], doc.docKey)}
@@ -329,12 +365,12 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
           <div className={`border p-3 rounded-xl transition-colors ${files.casteCert ? 'border-emerald-200 bg-emerald-50' : 'border-gray-200 bg-white hover:border-indigo-300'}`}>
             <label className="flex items-center justify-between cursor-pointer w-full">
               <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg ${files.casteCert ? 'bg-emerald-100 text-emerald-600' : (existingDocs && existingDocs.casteUrl ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-600')}`}><FileText size={20}/></div>
+                <div className={`p-2 rounded-lg ${files.casteCert ? 'bg-emerald-100 text-emerald-600' : (mergedExistingDocs && mergedExistingDocs.casteUrl ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-600')}`}><FileText size={20}/></div>
                 <div>
                   <p className="font-bold text-sm text-gray-800">
-                    {category === 'General (EWS)' ? 'EWS Certificate' : 'Caste Certificate'} {(!existingDocs ? ' *' : '')}
+                    {category === 'General (EWS)' ? 'EWS Certificate' : 'Caste Certificate'}
                   </p>
-                  <p className="text-[10px] text-gray-500">{existingDocs && existingDocs.casteUrl ? 'Select file to replace old doc' : `Required for ${category}`}</p>
+                  <p className="text-[10px] text-gray-500">{mergedExistingDocs && mergedExistingDocs.casteUrl ? 'Select file to replace old doc' : `Required for ${category}`}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -346,8 +382,8 @@ const DocumentUploader = ({ studentId, collectionName, studentName, category, on
         )}
       </div>
 
-      <button onClick={handleUploadAll} disabled={uploading} className={`w-full mt-6 text-white font-extrabold py-4 rounded-xl text-lg shadow-lg flex items-center justify-center gap-2 transition-all ${existingDocs ? 'bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300' : 'bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300'}`}>
-        {uploading ? <><Loader2 size={20} className="animate-spin" /> {progressText}</> : existingDocs ? <><RefreshCw size={20}/> Update Documents</> : <><UploadCloud size={24} /> Upload & Complete Registration</>}
+      <button type="button" onClick={handleUploadAll} disabled={uploading} className={`w-full mt-6 text-white font-extrabold py-4 rounded-xl text-lg shadow-lg flex items-center justify-center gap-2 transition-all ${mergedExistingDocs ? 'bg-amber-500 hover:bg-amber-600 disabled:bg-amber-300' : 'bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300'}`}>
+        {uploading ? <><Loader2 size={20} className="animate-spin" /> {progressText}</> : mergedExistingDocs ? <><RefreshCw size={20}/> Upload &amp; Update Documents</> : <><UploadCloud size={24} /> Upload Selected Documents</>}
       </button>
     </div>
   );

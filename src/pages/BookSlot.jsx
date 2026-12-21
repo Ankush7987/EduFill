@@ -22,6 +22,9 @@ import {
   HelpCircle,
   MessageSquare,
   X,
+  Upload,
+  CheckCircle,
+  Eye,
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import {
@@ -32,12 +35,14 @@ import {
   limit,
   onSnapshot,
   query,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import SEO from '../components/SEO';
 import LiveExamPicker from '../components/LiveExamPicker';
 import FormSessionChat from '../components/FormSessionChat';
+import DocumentUploader from '../components/DocumentUploader';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
 import { getApiBaseUrl } from '../utils/apiBase';
 import {
@@ -144,6 +149,14 @@ export default function BookSlot() {
   const [loadingMySlots, setLoadingMySlots] = useState(false);
   const [slotPayingId, setSlotPayingId] = useState('');
   const [receiptPayment, setReceiptPayment] = useState(null);
+  const [vaultDocuments, setVaultDocuments] = useState({});
+  const [draftSharedDocs, setDraftSharedDocs] = useState({});
+  const [draftDocsShared, setDraftDocsShared] = useState(false);
+  const [docModalTarget, setDocModalTarget] = useState(null); // { mode: 'draft' } | { mode: 'slot', slot }
+  const [saveToVaultOpt, setSaveToVaultOpt] = useState(true);
+  const [showSlotUploader, setShowSlotUploader] = useState(false);
+  const [sharingSlotDocs, setSharingSlotDocs] = useState(false);
+  const [slotDocNotice, setSlotDocNotice] = useState('');
   const [pricingCatalog, setPricingCatalog] = useState({
     categories: DEFAULT_FEE_CATEGORIES,
     defaultFillupChargePaise: 5000,
@@ -180,6 +193,7 @@ export default function BookSlot() {
           const snap = await getDoc(doc(db, 'Users', fbUser.uid));
           if (snap.exists()) {
             const u = snap.data() || {};
+            setVaultDocuments(u.documents && typeof u.documents === 'object' ? u.documents : {});
             setForm((prev) => ({
               ...prev,
               fullName: prev.fullName || u.fullName || fbUser.displayName || '',
@@ -190,6 +204,7 @@ export default function BookSlot() {
         } catch (_) {}
       } else {
         setMySlots([]);
+        setVaultDocuments({});
       }
     });
     return () => unsub();
@@ -393,6 +408,8 @@ export default function BookSlot() {
           selectedDate: form.selectedDate,
           selectedSlot: form.selectedSlot,
           message: form.message.trim() || null,
+          shareWithAgent: Boolean(draftDocsShared && Object.keys(draftSharedDocs).length > 0),
+          documents: draftDocsShared ? draftSharedDocs : {},
         }),
       });
 
@@ -781,6 +798,46 @@ export default function BookSlot() {
                   className="w-full bg-white border-2 border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 rounded-xl px-4 py-3.5 outline-none font-bold text-slate-800 transition-all resize-none"
                 />
               </div>
+
+              <div className="grid md:grid-cols-[300px_1fr] gap-3 md:gap-6 items-start">
+                <FormLabel icon={<FileText size={22} />} number="8" label="Share Documents (Optional)" />
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-black text-slate-900">
+                      {draftDocsShared && Object.keys(draftSharedDocs).length > 0
+                        ? `${Object.keys(draftSharedDocs).length} document(s) ready to share ✓`
+                        : Object.keys(vaultDocuments).length > 0
+                          ? 'Saved Vault documents available (Private until shared)'
+                          : 'Upload documents for your slot expert'}
+                    </p>
+                    <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                      Aapke Vault docs tabhi agent ko dikhenge jab aap Share karenge.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!auth.currentUser) {
+                        alert('Please sign in first to upload or share documents.');
+                        navigate('/vault');
+                        return;
+                      }
+                      setSlotDocNotice('');
+                      setShowSlotUploader(Object.keys(vaultDocuments).length === 0);
+                      setSaveToVaultOpt(Object.keys(vaultDocuments).length === 0);
+                      setDocModalTarget({ mode: 'draft' });
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shrink-0 shadow-xs"
+                  >
+                    <Upload size={14} />
+                    {draftDocsShared
+                      ? 'Update Shared Docs'
+                      : Object.keys(vaultDocuments).length > 0
+                        ? 'Share from Vault / Upload'
+                        : 'Upload & Share Docs'}
+                  </button>
+                </div>
+              </div>
             </div>
 
             <button
@@ -884,6 +941,14 @@ export default function BookSlot() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {mySlots.map((slot) => {
                   const isPaid = String(slot.paymentStatus || '').toLowerCase() === 'paid';
+                  const slotStatusLower = String(slot.status || '').toLowerCase();
+                  const hasAssignedExpert = Boolean(
+                    slot.assignedTo ||
+                      slot.assignedAgentId ||
+                      slot.acceptedAgentName ||
+                      ['in progress', 'arrived', 'completed', 'filled'].includes(slotStatusLower)
+                  );
+                  const slotSharedCount = Object.values(slot.documents || {}).filter(Boolean).length;
                   const totalPaise =
                     Number(slot.formFeePaise || 0) + Number(slot.fillupChargePaise || 0) ||
                     Number(slot.paymentAmount || 0) * 100;
@@ -922,16 +987,38 @@ export default function BookSlot() {
                         {totalPaise > 0 && <span>💰 {formatPaiseToInr(totalPaise)}</span>}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                         <span
                           className={`text-[11px] font-black ${
                             isPaid ? 'text-emerald-700' : 'text-amber-700'
                           }`}
                         >
-                          {isPaid ? 'Payment Verified ✓' : 'Payment Pending'}
+                          {isPaid
+                            ? 'Payment Verified ✓'
+                            : hasAssignedExpert
+                              ? `Expert: ${slot.assignedTo || 'Assigned'} • Pay Ready`
+                              : 'Waiting for Expert Assignment'}
                         </span>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSlotDocNotice('');
+                              setShowSlotUploader(Object.keys(vaultDocuments).length === 0);
+                              setSaveToVaultOpt(Object.keys(vaultDocuments).length === 0);
+                              setDocModalTarget({ mode: 'slot', slot });
+                            }}
+                            className={`inline-flex items-center gap-1 border font-black text-xs px-3 py-1.5 rounded-xl ${
+                              slotSharedCount > 0
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200'
+                            }`}
+                          >
+                            <Upload size={13} />
+                            {slotSharedCount > 0 ? `Docs (${slotSharedCount}) ✓` : 'Share Docs'}
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => setActiveChatSlot(slot)}
@@ -957,7 +1044,7 @@ export default function BookSlot() {
                             >
                               <Receipt size={13} /> Receipt
                             </button>
-                          ) : (
+                          ) : hasAssignedExpert ? (
                             <button
                               type="button"
                               disabled={slotPayingId === (slot.docId || slot.bookingId)}
@@ -990,6 +1077,10 @@ export default function BookSlot() {
                             >
                               <CreditCard size={13} /> {slotPayingId === (slot.docId || slot.bookingId) ? 'Opening...' : 'Pay Now'}
                             </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-800 font-black text-[11px] px-2.5 py-1.5 rounded-xl">
+                              <Lock size={11} /> Pay After Assigned
+                            </span>
                           )}
                         </div>
                       </div>
@@ -1056,24 +1147,36 @@ export default function BookSlot() {
                 )}
               </div>
             ) : (
-              <div className="mb-4 space-y-2">
+              <div className="mb-4 space-y-2.5">
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-left flex items-start gap-2.5">
+                  <Lock size={15} className="text-amber-700 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs font-black text-amber-900">Payment Unlocks After Expert Assignment</p>
+                    <p className="text-[11px] font-semibold text-amber-800 mt-0.5">
+                      Jaise hi aapke slot par expert assign hoga, &ldquo;Pay Now&rdquo; button niche aapke Booked Slots list me open ho jayega.
+                    </p>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  disabled={payBusy}
-                  onClick={handlePayForSlot}
-                  className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-sm flex items-center justify-center gap-2 shadow-lg"
+                  onClick={() => {
+                    const bookedSlotRef = {
+                      docId: successData.docId,
+                      bookingId: successData.bookingId,
+                      examName: successData.formType,
+                      category: successData.category,
+                      fullName: successData.fullName,
+                    };
+                    setSuccessData(null);
+                    setSlotDocNotice('');
+                    setShowSlotUploader(Object.keys(vaultDocuments).length === 0);
+                    setSaveToVaultOpt(Object.keys(vaultDocuments).length === 0);
+                    setDocModalTarget({ mode: 'slot', slot: bookedSlotRef });
+                  }}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm"
                 >
-                  <CreditCard size={18} />
-                  {payBusy
-                    ? 'Opening Razorpay Checkout...'
-                    : `Pay ${formatPaiseToInr(successData.amountPaise)} Now (Form + Fillup Fee)`}
+                  <Upload size={16} /> Share / Upload Documents for Expert
                 </button>
-                {IS_RAZORPAY_TEST_KEY && (
-                  <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 text-left">
-                    {TEST_MODE_PAYMENT_HINT}
-                  </p>
-                )}
-                {payErr && <p className="text-xs font-bold text-red-600">{payErr}</p>}
               </div>
             )}
 
@@ -1130,6 +1233,203 @@ export default function BookSlot() {
               counterpartName={activeChatSlot.assignedTo || 'Assigned Expert'}
               senderName={activeChatSlot.fullName || authUser?.displayName || 'Student'}
             />
+          </div>
+        </div>
+      )}
+
+      {docModalTarget && authUser && (
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white rounded-t-[2rem] sm:rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-slate-950">
+                  Share &amp; Upload Documents
+                </h3>
+                <p className="text-xs font-semibold text-slate-500 mt-0.5">
+                  {docModalTarget.mode === 'slot'
+                    ? `Slot: ${docModalTarget.slot?.examName || 'Booked Slot'} (${docModalTarget.slot?.bookingId || ''})`
+                    : 'Share saved Vault docs or upload fresh documents for your expert.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDocModalTarget(null)}
+                className="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {slotDocNotice && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                <CheckCircle size={15} /> {slotDocNotice}
+              </div>
+            )}
+
+            {Object.values(vaultDocuments || {}).filter(Boolean).length > 0 && (
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                      <Lock size={15} className="text-emerald-700" /> Saved in Your Vault
+                    </h4>
+                    <p className="text-[11px] font-semibold text-slate-600">
+                      Vault documents private rehte hain jab tak aap &ldquo;Share with Expert&rdquo; click na karein.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowSlotUploader((p) => !p)}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 text-emerald-700 text-xs font-black"
+                  >
+                    {showSlotUploader ? 'Hide Upload' : 'Upload New Docs'}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {Object.entries(vaultDocuments)
+                    .filter(([k, v]) => !k.endsWith('Meta') && typeof v === 'string' && v.startsWith('https://'))
+                    .map(([k, url]) => (
+                      <div key={k} className="bg-white rounded-xl border border-emerald-100 p-2.5 flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-800 truncate">{k.replace(/Url$/i, '')}</span>
+                        <a
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
+                        >
+                          <Eye size={12} /> View
+                        </a>
+                      </div>
+                    ))}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={sharingSlotDocs}
+                  onClick={async () => {
+                    setSharingSlotDocs(true);
+                    setSlotDocNotice('');
+                    try {
+                      if (docModalTarget.mode === 'slot') {
+                        const targetId = docModalTarget.slot?.docId || docModalTarget.slot?.bookingId;
+                        const token = await authUser.getIdToken();
+                        const res = await fetch(
+                          `${getApiBaseUrl()}/api/live/student/bookings/${encodeURIComponent(targetId)}/share-documents`,
+                          {
+                            method: 'POST',
+                            headers: {
+                              'Content-Type': 'application/json',
+                              Authorization: `Bearer ${token}`,
+                            },
+                            body: JSON.stringify({
+                              bookingCollection: 'Slot_Bookings',
+                              documents: vaultDocuments,
+                              saveToVault: false,
+                            }),
+                          }
+                        );
+                        const json = await res.json().catch(() => ({}));
+                        if (!res.ok || !json?.success) throw new Error(json?.message || 'Failed to share documents.');
+                        await loadMySlots(authUser);
+                        setSlotDocNotice('Vault documents shared with your assigned Expert & Admin ✓');
+                      } else {
+                        setDraftSharedDocs(vaultDocuments);
+                        setDraftDocsShared(true);
+                        setSlotDocNotice('Vault documents selected and ready to share on booking ✓');
+                      }
+                    } catch (err) {
+                      alert(err?.message || 'Could not share Vault documents.');
+                    } finally {
+                      setSharingSlotDocs(false);
+                    }
+                  }}
+                  className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2"
+                >
+                  {sharingSlotDocs ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle size={16} />}
+                  {sharingSlotDocs ? 'Sharing...' : 'Share Vault Docs with Expert'}
+                </button>
+              </div>
+            )}
+
+            {showSlotUploader && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                <label className="flex items-start gap-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveToVaultOpt}
+                    onChange={(e) => setSaveToVaultOpt(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-emerald-600 rounded"
+                  />
+                  <div>
+                    <p className="text-xs font-black text-indigo-950">Save document to Vault</p>
+                    <p className="text-[11px] font-semibold text-indigo-700">
+                      Tick karne par ye documents aapke Vault me bhi save honge future forms ke liye.
+                    </p>
+                  </div>
+                </label>
+
+                <DocumentUploader
+                  saveToTarget={false}
+                  studentId={authUser.uid}
+                  collectionName="Users"
+                  studentName={form.fullName || docModalTarget.slot?.fullName || authUser.displayName || 'Student'}
+                  category={form.category || docModalTarget.slot?.category || 'General'}
+                  existingDocuments={vaultDocuments}
+                  onUploadComplete={async (uploadedMap) => {
+                    if (docModalTarget.mode === 'slot') {
+                      const targetId = docModalTarget.slot?.docId || docModalTarget.slot?.bookingId;
+                      const token = await authUser.getIdToken();
+                      const res = await fetch(
+                        `${getApiBaseUrl()}/api/live/student/bookings/${encodeURIComponent(targetId)}/share-documents`,
+                        {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${token}`,
+                          },
+                          body: JSON.stringify({
+                            bookingCollection: 'Slot_Bookings',
+                            documents: uploadedMap,
+                            saveToVault: saveToVaultOpt,
+                          }),
+                        }
+                      );
+                      const json = await res.json().catch(() => ({}));
+                      if (!res.ok || !json?.success) throw new Error(json?.message || 'Share failed.');
+                      await loadMySlots(authUser);
+                    } else {
+                      setDraftSharedDocs((prev) => ({ ...prev, ...uploadedMap }));
+                      setDraftDocsShared(true);
+                      if (saveToVaultOpt) {
+                        await updateDoc(doc(db, 'Users', authUser.uid), {
+                          documents: { ...vaultDocuments, ...uploadedMap },
+                        }).catch(() => {});
+                      }
+                    }
+
+                    if (saveToVaultOpt) {
+                      const snap = await getDoc(doc(db, 'Users', authUser.uid)).catch(() => null);
+                      if (snap?.exists()) setVaultDocuments(snap.data()?.documents || {});
+                    }
+                    setSlotDocNotice(
+                      saveToVaultOpt
+                        ? 'Documents shared & saved in Vault ✓'
+                        : 'Documents shared for this slot ✓'
+                    );
+                    setShowSlotUploader(false);
+                  }}
+                />
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setDocModalTarget(null)}
+              className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-sm"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}

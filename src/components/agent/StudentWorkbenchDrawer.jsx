@@ -82,10 +82,27 @@ export default function StudentWorkbenchDrawer({
   if (!student) return null;
 
   const docsMap = normalizeDocuments(student?.documents, student?.vaultDocuments);
-  const availableDocs = DOCUMENT_ITEMS.map((item) => ({
+  const standardKeys = new Set(DOCUMENT_ITEMS.map((item) => item.key));
+  const standardDocs = DOCUMENT_ITEMS.map((item) => ({
     ...item,
     url: extractDocumentUrl(docsMap?.[item.key]),
   })).filter((d) => Boolean(d.url));
+
+  const extraDocs = Object.entries(docsMap || {})
+    .filter(([key]) => !standardKeys.has(key) && !key.endsWith('Meta'))
+    .map(([key, val]) => {
+      const url = extractDocumentUrl(val);
+      if (!url || !/^https?:\/\//i.test(url)) return null;
+      const rawLabel = typeof val === 'object' && val?.label ? val.label : key.replace(/[_-]+/g, ' ');
+      return {
+        key,
+        label: `📎 ${rawLabel}`,
+        url,
+      };
+    })
+    .filter(Boolean);
+
+  const availableDocs = [...standardDocs, ...extraDocs];
 
   const isPaid = String(student?.paymentStatus || '').toLowerCase() === 'paid';
   const feeAmount = Number(student?.paymentAmount || 0);
@@ -438,9 +455,9 @@ export default function StudentWorkbenchDrawer({
 
               {availableDocs.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center">
-                  <p className="text-xs font-bold text-slate-700">No documents attached yet</p>
+                  <p className="text-xs font-bold text-slate-700">Student has not shared documents yet</p>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    Student can share photos/screenshots directly in Live Chat or you can upload docs here.
+                    Once the student clicks &ldquo;Share Docs with Expert&rdquo; or sends screenshots in Live Chat, they appear here automatically.
                   </p>
                 </div>
               ) : (

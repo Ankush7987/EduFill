@@ -338,6 +338,8 @@ export default function LiveConnect() {
 
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [vaultDocuments, setVaultDocuments] = useState({});
+  const [sharedDocsMap, setSharedDocsMap] = useState({});
+  const [docsSharedWithAgent, setDocsSharedWithAgent] = useState(false);
 
   const reqIdRef = useRef(null);
   const stepRef = useRef('form');
@@ -825,7 +827,7 @@ export default function LiveConnect() {
     setStep('searching');
 
     try {
-      const uploadedDocs = normalizeDocuments(vaultDocuments || userData.documents || {});
+      const hasExplicitShare = Boolean(docsSharedWithAgent && Object.keys(sharedDocsMap || {}).length > 0);
       const data = await liveApiFetch('/api/live/student/request', {
         method: 'POST',
         body: JSON.stringify({
@@ -837,8 +839,9 @@ export default function LiveConnect() {
           userId: user.uid,
           userEmail: user.email,
           userPhone: userData.phone || form.mobile,
-          documents: uploadedDocs,
-          vaultDocuments: uploadedDocs,
+          shareWithAgent: hasExplicitShare,
+          documents: hasExplicitShare ? sharedDocsMap : {},
+          vaultDocuments: hasExplicitShare ? sharedDocsMap : {},
         }),
       });
 
@@ -929,9 +932,9 @@ export default function LiveConnect() {
             </button>
 
             <div className="mb-4 border-b border-gray-100 pb-4 pr-10">
-              <h3 className="text-xl font-black text-gray-900">Upload Documents</h3>
+              <h3 className="text-xl font-black text-gray-900">Share &amp; Upload Documents</h3>
               <p className="text-sm text-gray-500 font-medium">
-                Securely upload documents to your vault for the expert.
+                Share saved Vault docs with one click, or upload new documents (Vault documents stay private until you click Share).
               </p>
             </div>
 
@@ -939,9 +942,16 @@ export default function LiveConnect() {
               user={user}
               form={form}
               userData={userData}
+              requestId={requestId}
+              activeRequest={activeRequest}
               vaultDocuments={vaultDocuments}
               setVaultDocuments={setVaultDocuments}
               setUserData={setUserData}
+              sharedDocsMap={sharedDocsMap}
+              setSharedDocsMap={setSharedDocsMap}
+              docsSharedWithAgent={docsSharedWithAgent}
+              setDocsSharedWithAgent={setDocsSharedWithAgent}
+              onRefreshRequests={() => loadBackendRequests({ silent: true })}
               onClose={() => setIsUploadModalOpen(false)}
             />
           </div>
@@ -1089,6 +1099,16 @@ export default function LiveConnect() {
                     onSelectHistoryItem={setSelectedHistoryItem}
                     navigate={navigate}
                     vaultDocuments={vaultDocuments}
+                    sharedDocsCount={
+                      getUploadedDocuments(
+                        docsSharedWithAgent
+                          ? sharedDocsMap
+                          : activeRequest?.sharedWithAgent
+                            ? activeRequest?.documents
+                            : {}
+                      ).length
+                    }
+                    hasVaultDocs={getUploadedDocuments(vaultDocuments).length > 0}
                   />
                 )}
 
@@ -1098,17 +1118,9 @@ export default function LiveConnect() {
                     requestId={requestId}
                     activeRequest={activeRequest}
                     form={form}
-                    user={user}
                     feeBreakdown={feeBreakdown}
-                    onPaymentSuccess={(payment) => {
-                      setReceiptPayment(payment);
-                      loadBackendRequests({ silent: true });
-                    }}
-                    onOpenReceipt={async () => {
-                      const list = await fetchMyPayments().catch(() => []);
-                      const match = list.find((p) => String(p.bookingId) === String(requestId) && p.status === 'paid');
-                      if (match) setReceiptPayment(match);
-                    }}
+                    setIsUploadModalOpen={setIsUploadModalOpen}
+                    sharedDocsCount={getUploadedDocuments(activeRequest?.documents || (docsSharedWithAgent ? sharedDocsMap : {})).length}
                   />
                 )}
 
@@ -1142,6 +1154,15 @@ export default function LiveConnect() {
                     user={user}
                     form={form}
                     vaultDocuments={vaultDocuments}
+                    sharedDocsCount={
+                      getUploadedDocuments(
+                        activeRequest?.sharedWithAgent
+                          ? activeRequest?.documents
+                          : docsSharedWithAgent
+                            ? sharedDocsMap
+                            : {}
+                      ).length
+                    }
                     onPaymentSuccess={(payment) => {
                       setReceiptPayment(payment);
                       loadBackendRequests({ silent: true });
@@ -1194,7 +1215,7 @@ export default function LiveConnect() {
               className="rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-100 py-2 flex flex-col items-center justify-center gap-1 text-[10px] font-black"
             >
               <Upload size={17} />
-              {getUploadedDocuments(vaultDocuments).length ? 'Docs ✓' : 'Upload Docs'}
+              {(docsSharedWithAgent || activeRequest?.sharedWithAgent) ? 'Docs Shared ✓' : 'Share Docs'}
             </button>
             <button
               onClick={() => navigate('/vault')}
@@ -1305,21 +1326,44 @@ export default function LiveConnect() {
   );
 }
 
-function VaultDocumentUploadPanel({ user, form, userData, vaultDocuments, setVaultDocuments, setUserData, onClose }) {
-  const uploadedDocs = getUploadedDocuments(vaultDocuments);
-  const [showUploader, setShowUploader] = useState(uploadedDocs.length === 0);
+function VaultDocumentUploadPanel({
+  user,
+  form,
+  userData,
+  requestId,
+  activeRequest,
+  vaultDocuments,
+  setVaultDocuments,
+  setUserData,
+  sharedDocsMap,
+  setSharedDocsMap,
+  docsSharedWithAgent,
+  setDocsSharedWithAgent,
+  onRefreshRequests,
+  onClose,
+}) {
+  const uploadedVaultDocs = getUploadedDocuments(vaultDocuments);
+  const currentSharedDocs = getUploadedDocuments(
+    activeRequest?.sharedWithAgent
+      ? activeRequest?.documents || {}
+      : docsSharedWithAgent
+        ? sharedDocsMap || {}
+        : {}
+  );
+  const [showUploader, setShowUploader] = useState(uploadedVaultDocs.length === 0);
+  const [saveToVault, setSaveToVault] = useState(uploadedVaultDocs.length === 0);
+  const [sharingVault, setSharingVault] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState('');
 
   useEffect(() => {
-    if (uploadedDocs.length === 0) setShowUploader(true);
-  }, [uploadedDocs.length]);
+    if (uploadedVaultDocs.length === 0) setShowUploader(true);
+  }, [uploadedVaultDocs.length]);
 
   const refreshVaultDocuments = async () => {
     if (!user?.uid) return;
-
     try {
       const snap = await getDoc(doc(db, 'Users', user.uid));
       if (!snap.exists()) return;
-
       const data = snap.data() || {};
       const docs = normalizeDocuments(data.documents || {});
       setVaultDocuments(docs);
@@ -1329,30 +1373,88 @@ function VaultDocumentUploadPanel({ user, form, userData, vaultDocuments, setVau
     }
   };
 
+  const shareDocsToActiveOrPending = async (docsToShare, { alsoSaveToVault = false } = {}) => {
+    const normalized = normalizeDocuments(docsToShare);
+    if (Object.keys(normalized).length === 0) return;
+
+    if (requestId) {
+      await liveApiFetch(`/api/live/student/bookings/${encodeURIComponent(requestId)}/share-documents`, {
+        method: 'POST',
+        body: JSON.stringify({
+          bookingCollection: 'LiveRequest',
+          documents: normalized,
+          saveToVault: Boolean(alsoSaveToVault),
+        }),
+      });
+      await onRefreshRequests?.();
+    } else if (alsoSaveToVault && user?.uid) {
+      await updateDoc(doc(db, 'Users', user.uid), {
+        documents: normalizeDocuments({ ...(vaultDocuments || {}), ...normalized }),
+      }).catch(() => {});
+      await refreshVaultDocuments();
+    }
+
+    setSharedDocsMap(normalized);
+    setDocsSharedWithAgent(true);
+    setShareFeedback(
+      alsoSaveToVault
+        ? 'Documents shared with Expert and saved in your Vault ✓'
+        : 'Documents shared securely with your Expert ✓'
+    );
+  };
+
+  const handleShareVaultWithAgent = async () => {
+    if (sharingVault || uploadedVaultDocs.length === 0) return;
+    setSharingVault(true);
+    setShareFeedback('');
+    try {
+      await shareDocsToActiveOrPending(vaultDocuments, { alsoSaveToVault: false });
+    } catch (err) {
+      alert(err?.message || 'Unable to share Vault documents right now.');
+    } finally {
+      setSharingVault(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      {uploadedDocs.length > 0 && (
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+      {currentSharedDocs.length > 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-center gap-2.5 text-xs font-black text-emerald-800">
+          <CheckCircle size={16} className="shrink-0 text-emerald-600" />
+          <span>
+            {currentSharedDocs.length} document(s) currently shared with your assigned Expert &amp; Admin.
+          </span>
+        </div>
+      )}
+
+      {shareFeedback && (
+        <div className="rounded-xl bg-teal-50 border border-teal-200 px-3.5 py-2.5 text-xs font-bold text-teal-800">
+          {shareFeedback}
+        </div>
+      )}
+
+      {uploadedVaultDocs.length > 0 && (
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h4 className="text-base font-black text-gray-900 flex items-center gap-2">
-                <CheckCircle size={18} className="text-emerald-600" /> Uploaded Documents
+                <Lock size={17} className="text-emerald-600" /> Saved in Your Vault ({uploadedVaultDocs.length})
               </h4>
               <p className="text-xs font-bold text-gray-500 mt-0.5">
-                Ye documents aapke Vault me saved hain. Expert/Admin/Agent ko bhi yahi documents show honge.
+                Aapke Vault docs private rehte hain jab tak aap &ldquo;Share Vault Docs&rdquo; click na karein.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowUploader((prev) => !prev)}
-              className="bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 px-4 py-2 rounded-xl text-xs font-black shadow-sm"
+              className="bg-white border border-emerald-200 text-emerald-700 hover:bg-emerald-100 px-4 py-2 rounded-xl text-xs font-black shadow-sm shrink-0"
             >
-              {showUploader ? 'Hide Upload Form' : 'Replace / Add More'}
+              {showUploader ? 'Hide Upload Form' : 'Upload New / Replace'}
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {uploadedDocs.map((item) => (
+            {uploadedVaultDocs.map((item) => (
               <div key={item.key} className="bg-white border border-emerald-100 rounded-2xl p-3 shadow-sm">
                 <div className="flex items-start gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-lg shrink-0">
@@ -1360,7 +1462,7 @@ function VaultDocumentUploadPanel({ user, form, userData, vaultDocuments, setVau
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-black text-gray-900 truncate">{item.label}</p>
-                    <p className="text-[10px] font-bold text-emerald-600 mt-0.5">Uploaded ✓</p>
+                    <p className="text-[10px] font-bold text-emerald-600 mt-0.5">Saved in Vault ✓</p>
                     <div className="flex gap-2 mt-3">
                       <a
                         href={item.url}
@@ -1370,54 +1472,71 @@ function VaultDocumentUploadPanel({ user, form, userData, vaultDocuments, setVau
                       >
                         <Eye size={14} /> View
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => setShowUploader(true)}
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1"
-                      >
-                        <Upload size={14} /> Replace
-                      </button>
                     </div>
                   </div>
                 </div>
               </div>
             ))}
           </div>
+
+          <button
+            type="button"
+            disabled={sharingVault}
+            onClick={handleShareVaultWithAgent}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black py-3.5 rounded-2xl shadow-md flex items-center justify-center gap-2 text-sm"
+          >
+            {sharingVault ? <Loader2 size={17} className="animate-spin" /> : <CheckCircle size={17} />}
+            {sharingVault
+              ? 'Sharing with Expert...'
+              : currentSharedDocs.length > 0
+                ? 'Re-Share Vault Docs with Expert'
+                : 'Share Vault Docs with Expert'}
+          </button>
         </div>
       )}
 
       {showUploader && (
-        <div className="rounded-2xl border border-gray-100 bg-white p-3 sm:p-4">
-          {uploadedDocs.length > 0 && (
-            <div className="mb-4 rounded-xl bg-amber-50 border border-amber-100 p-3 text-xs font-bold text-amber-700">
-              Replace ke liye niche same document field me naya file upload karein. Upload complete hote hi old file update ho jayegi.
+        <div className="rounded-2xl border border-gray-200 bg-white p-3 sm:p-4 space-y-4">
+          <label className="flex items-start gap-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={saveToVault}
+              onChange={(e) => setSaveToVault(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-emerald-600 rounded"
+            />
+            <div className="text-left">
+              <p className="text-xs font-black text-indigo-950">Save documents to my Vault</p>
+              <p className="text-[11px] font-semibold text-indigo-700">
+                Tick karne par ye documents aapke Edufills Vault me bhi save ho jayenge taaki future forms me 1-click me share kar sakein.
+              </p>
             </div>
-          )}
+          </label>
 
           <DocumentUploader
+            saveToTarget={false}
             studentId={user.uid}
             collectionName="Users"
             studentName={form.name || userData.fullName}
-            category="Online Student"
+            category={form.category || 'Online Student'}
             existingDocuments={vaultDocuments}
-            onComplete={async () => {
-              await refreshVaultDocuments();
-              alert('Document Saved in Vault!');
+            onUploadComplete={async (uploadedMap) => {
+              await shareDocsToActiveOrPending(uploadedMap, { alsoSaveToVault: saveToVault });
+              if (saveToVault) {
+                await refreshVaultDocuments();
+              }
               setShowUploader(false);
             }}
           />
         </div>
       )}
 
-      {uploadedDocs.length > 0 && (
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black py-3.5 rounded-2xl shadow-lg"
-        >
-          Done
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onClose}
+        className="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-3.5 rounded-2xl shadow-sm"
+      >
+        Done
+      </button>
     </div>
   );
 }
@@ -1777,10 +1896,9 @@ function RequestForm({
   pastSlots = [],
   onSelectHistoryItem,
   navigate,
-  vaultDocuments,
+  sharedDocsCount = 0,
+  hasVaultDocs = false,
 }) {
-  const uploadedDocsCount = getUploadedDocuments(vaultDocuments).length;
-
   return (
     <div className="animate-in fade-in duration-500">
       <div className="flex flex-col min-[430px]:flex-row min-[430px]:justify-between min-[430px]:items-start gap-3 sm:gap-4 mb-5 sm:mb-6">
@@ -1790,15 +1908,24 @@ function RequestForm({
             Connect in Seconds
           </div>
           <h3 className="text-xl sm:text-3xl font-black text-gray-950 leading-tight">Start Live Request</h3>
-          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1">Exam &amp; category select karein, fees confirm karein aur expert se connect hon.</p>
+          <p className="text-xs sm:text-sm text-gray-500 font-medium mt-1">Exam &amp; category select karein, documents share karein aur expert se connect hon.</p>
         </div>
 
         <button
           onClick={() => setIsUploadModalOpen(true)}
           type="button"
-          className="w-full min-[430px]:w-auto bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-4 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors border border-emerald-100 shadow-sm shrink-0"
+          className={`w-full min-[430px]:w-auto px-4 py-2.5 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-colors border shadow-sm shrink-0 ${
+            sharedDocsCount > 0
+              ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+          }`}
         >
-          <Upload size={14} /> {uploadedDocsCount ? `${uploadedDocsCount} Docs Uploaded` : 'Upload Docs'}
+          <Upload size={14} />
+          {sharedDocsCount > 0
+            ? `${sharedDocsCount} Docs Ready to Share ✓`
+            : hasVaultDocs
+              ? 'Share Vault Docs'
+              : 'Upload & Share Docs'}
         </button>
       </div>
 
@@ -1946,43 +2073,11 @@ function BusyTimeoutState({ form, onBookSlot, onRetry }) {
 
 function SearchingState({
   cancelRequest,
-  requestId,
-  activeRequest,
   form,
-  user,
   feeBreakdown,
-  onPaymentSuccess,
-  onOpenReceipt,
+  setIsUploadModalOpen,
+  sharedDocsCount = 0,
 }) {
-  const [payBusy, setPayBusy] = useState(false);
-  const [payErr, setPayErr] = useState('');
-  const isPaid = String(activeRequest?.paymentStatus || '').toLowerCase() === 'paid';
-
-  const handlePayNow = async () => {
-    if (!requestId) return;
-    setPayBusy(true);
-    setPayErr('');
-    try {
-      await startBookingPayment({
-        bookingId: requestId,
-        bookingCollection: 'LiveRequest',
-        serviceType: form?.exam || 'Live Form',
-        examId: form?.examId || feeBreakdown.examId || '',
-        category: form?.category || 'General',
-        examLabel: form?.exam || 'Live Form Filling',
-        studentName: form?.name || user?.displayName || '',
-        studentEmail: user?.email || '',
-        studentPhone: form?.mobile || '',
-        onSuccess: (payment) => onPaymentSuccess?.(payment),
-        onFailure: (reason) => setPayErr(reason),
-      });
-    } catch (err) {
-      setPayErr(err?.message || 'Payment failed.');
-    } finally {
-      setPayBusy(false);
-    }
-  };
-
   return (
     <div className="text-center py-6 animate-in fade-in flex flex-col items-center space-y-5">
       <div className="relative w-28 h-28 mx-auto">
@@ -1996,7 +2091,7 @@ function SearchingState({
       <div>
         <h3 className="text-2xl font-black text-gray-900 mb-1">Finding your Expert...</h3>
         <p className="text-xs sm:text-sm text-gray-500 font-semibold">
-          Connecting your <strong>{form?.exam}</strong> ({form?.category}) request. Complete fee payment below for instant processing!
+          Connecting your <strong>{form?.exam}</strong> ({form?.category}) request to an available expert.
         </p>
       </div>
 
@@ -2004,39 +2099,26 @@ function SearchingState({
         <FeeBreakdownBox feeBreakdown={feeBreakdown} />
       </div>
 
-      {isPaid ? (
-        <div className="w-full space-y-2">
-          <div className="bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-2xl px-4 py-3 font-black text-sm flex items-center justify-center gap-2">
-            <CheckCircle size={18} /> Payment Verified ({formatPaiseToInr(feeBreakdown.totalPaise)})
-          </div>
-          <button
-            type="button"
-            onClick={onOpenReceipt}
-            className="w-full bg-white hover:bg-gray-50 text-emerald-700 border border-emerald-200 font-black py-3 rounded-xl text-xs flex items-center justify-center gap-1.5"
-          >
-            <Receipt size={15} /> View / Print Receipt
-          </button>
+      <div className="w-full rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3.5 text-left flex items-start gap-2.5">
+        <Lock size={16} className="text-amber-700 shrink-0 mt-0.5" />
+        <div>
+          <p className="text-xs font-black text-amber-900">Payment Unlocks After Expert Assignment</p>
+          <p className="text-[11px] font-semibold text-amber-800 mt-0.5">
+            Jaise hi expert aapka form accept karega, Pay Now button yahin activate ho jayega. Tab tak aap apne documents share/upload kar sakte hain.
+          </p>
         </div>
-      ) : (
-        <button
-          type="button"
-          disabled={payBusy}
-          onClick={handlePayNow}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-black py-4 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-sm"
-        >
-          <CreditCard size={18} />
-          {payBusy ? 'Opening Razorpay Checkout...' : `Pay ${formatPaiseToInr(feeBreakdown.totalPaise)} (Form + Fillup Fee)`}
-        </button>
-      )}
-      {!isPaid && IS_RAZORPAY_TEST_KEY && (
-        <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-          {TEST_MODE_PAYMENT_HINT}
-        </p>
-      )}
+      </div>
 
-      {payErr && <p className="text-xs font-bold text-red-600">{payErr}</p>}
+      <button
+        type="button"
+        onClick={() => setIsUploadModalOpen(true)}
+        className="w-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-black py-3.5 rounded-2xl flex items-center justify-center gap-2 text-xs sm:text-sm"
+      >
+        <Upload size={16} />
+        {sharedDocsCount > 0 ? `${sharedDocsCount} Documents Shared ✓ (Update)` : 'Upload / Share Documents for Expert'}
+      </button>
 
-      <button onClick={cancelRequest} className="text-gray-400 hover:text-red-500 font-bold text-xs flex items-center gap-1 pt-2">
+      <button onClick={cancelRequest} className="text-gray-400 hover:text-red-500 font-bold text-xs flex items-center gap-1 pt-1">
         <XCircle size={14} /> Cancel Search
       </button>
     </div>
@@ -2053,10 +2135,11 @@ function MatchedState({
   user,
   form,
   vaultDocuments,
+  sharedDocsCount = 0,
   onPaymentSuccess,
   onOpenReceipt,
 }) {
-  const uploadedDocsCount = getUploadedDocuments(vaultDocuments).length;
+  const uploadedDocsCount = sharedDocsCount || getUploadedDocuments(activeRequest?.sharedWithAgent ? activeRequest?.documents : {}).length;
   const [payBusy, setPayBusy] = useState(false);
   const [payNotice, setPayNotice] = useState(null);
   const cleanAgentPhone = String(agentDetails?.phone || '').replace(/\D/g, '').slice(-10);
@@ -2108,7 +2191,7 @@ function MatchedState({
           onClick={() => setIsUploadModalOpen(true)}
           className="text-xs font-black text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-100 shadow-sm px-4 py-2 rounded-xl flex items-center gap-1.5 transition-colors"
         >
-          <Upload size={16} /> {uploadedDocsCount ? `${uploadedDocsCount} Docs Uploaded` : 'Upload Docs'}
+          <Upload size={16} /> {uploadedDocsCount ? `${uploadedDocsCount} Docs Shared ✓` : 'Share / Upload Docs'}
         </button>
       </div>
 

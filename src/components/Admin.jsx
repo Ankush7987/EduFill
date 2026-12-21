@@ -1035,38 +1035,67 @@ export default function AdminPanel() {
              </div>
 
              <div className="space-y-4 overflow-y-auto flex-1 pr-2 custom-scrollbar pb-4">
-               {[ 
-                 { key: 'profilePicUrl', label: 'Passport Photo', icon: '🖼️' }, 
-                 { key: 'signatureUrl', label: 'Signature', icon: '✍️' }, 
-                 { key: 'thumbUrl', label: 'Thumb Impression', icon: '👍' }, 
-                 { key: 'aadharUrl', label: 'Aadhar Card', icon: '🪪' }, 
-                 { key: 'tenthUrl', label: '10th Marksheet', icon: '📄' }, 
-                 { key: 'twelfthUrl', label: '12th Marksheet', icon: '📄' }, 
-                 { key: 'casteUrl', label: 'Caste Certificate', icon: '📜' }, 
-                 { key: 'domicileUrl', label: 'Niwash Praman', icon: '🏠' } 
-               ].map((item) => {
-                 const url = selectedStudent.documents[item.key]; 
-                 if (!url) return null; 
-                 return (
+               {(() => {
+                 const docsSource = selectedStudent.documents || {};
+                 const standardDefs = [
+                   { key: 'profilePicUrl', label: 'Passport Photo', icon: '🖼️' },
+                   { key: 'signatureUrl', label: 'Signature', icon: '✍️' },
+                   { key: 'thumbUrl', label: 'Thumb Impression', icon: '👍' },
+                   { key: 'aadharUrl', label: 'Aadhar Card', icon: '🪪' },
+                   { key: 'tenthUrl', label: '10th Marksheet', icon: '📄' },
+                   { key: 'twelfthUrl', label: '12th Marksheet', icon: '📄' },
+                   { key: 'casteUrl', label: 'Caste Certificate', icon: '📜' },
+                   { key: 'domicileUrl', label: 'Niwash Praman', icon: '🏠' },
+                 ];
+                 const standardKeySet = new Set(standardDefs.map((d) => d.key));
+                 const extractUrl = (val) =>
+                   typeof val === 'string'
+                     ? val.trim()
+                     : typeof val === 'object' && val
+                       ? String(val.url || val.secure_url || '').trim()
+                       : '';
+                 const renderedEntries = [
+                   ...standardDefs.map((item) => ({
+                     ...item,
+                     url: extractUrl(docsSource[item.key]),
+                   })),
+                   ...Object.entries(docsSource)
+                     .filter(([k]) => !standardKeySet.has(k) && !k.endsWith('Meta'))
+                     .map(([k, val]) => {
+                       const url = extractUrl(val);
+                       if (!url || !/^https?:\/\//i.test(url)) return null;
+                       const label =
+                         typeof val === 'object' && val?.label
+                           ? val.label
+                           : k.replace(/[_-]+/g, ' ');
+                       return { key: k, label, icon: '📎', url };
+                     })
+                     .filter(Boolean),
+                 ].filter((d) => Boolean(d.url));
+
+                 if (renderedEntries.length === 0) {
+                   return (
+                     <div className="text-center py-16 bg-gray-50 rounded-3xl border border-gray-100 border-dashed">
+                       <FileText size={40} className="text-gray-300 mx-auto mb-3"/>
+                       <p className="text-gray-500 font-bold">No Documents Shared Yet</p>
+                       <p className="text-gray-400 text-sm mt-1">Student documents appear here once shared by the student or uploaded.</p>
+                     </div>
+                   );
+                 }
+
+                 return renderedEntries.map((item) => (
                    <div key={item.key} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl gap-4 hover:shadow-sm transition-shadow">
                      <span className="font-bold text-gray-800 flex items-center gap-2"><span className="text-lg">{item.icon}</span> {item.label}</span>
                      <div className="flex gap-2 w-full sm:w-auto">
-                       <a href={url} target="_blank" rel="noreferrer" className="flex-1 sm:flex-none text-center px-4 py-2 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-bold text-xs hover:border-gray-300 transition-colors shadow-sm">View</a>
+                       <a href={item.url} target="_blank" rel="noreferrer" className="flex-1 sm:flex-none text-center px-4 py-2 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-bold text-xs hover:border-gray-300 transition-colors shadow-sm">View</a>
                        <label className="flex-1 sm:flex-none text-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 transition-colors text-white rounded-xl font-bold text-xs cursor-pointer shadow-sm">
                          Replace File
                          <input type="file" className="hidden" accept="image/*,application/pdf" onChange={(e) => handleReplaceFileChange(e, item.key)} />
                        </label>
                      </div>
                    </div>
-                 )
-               })}
-               {Object.keys(selectedStudent.documents).length === 0 && (
-                 <div className="text-center py-16 bg-gray-50 rounded-3xl border border-gray-100 border-dashed">
-                   <FileText size={40} className="text-gray-300 mx-auto mb-3"/>
-                   <p className="text-gray-500 font-bold">Vault is Empty</p>
-                   <p className="text-gray-400 text-sm mt-1">No documents have been uploaded yet.</p>
-                 </div>
-               )}
+                 ));
+               })()}
              </div>
           </div>
          </div>
