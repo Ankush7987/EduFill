@@ -62,6 +62,7 @@ const QUICK_PORTALS = [
     path: '/agent',
     icon: Briefcase,
     color: 'text-violet-400',
+    newTab: true,
   },
 ];
 
@@ -142,7 +143,7 @@ export default function AdminPanel() {
   const handlePortalRedirect = (path, openInNewTab = false) => {
     setIsMobileMenuOpen(false);
 
-    if (openInNewTab) {
+    if (openInNewTab || path === '/agent') {
       window.open(path, '_blank', 'noopener,noreferrer');
     } else {
       navigate(path, { state: { fromSuperAdmin: true } });
@@ -1227,6 +1228,24 @@ export default function AdminPanel() {
 
             {QUICK_PORTALS.map((portal) => {
               const Icon = portal.icon;
+              if (portal.newTab) {
+                return (
+                  <a
+                    key={portal.path}
+                    href={portal.path}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="flex items-center justify-between rounded-xl text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent transition-all duration-200 group px-4 py-3.5 font-bold"
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon size={19} className={portal.color} />
+                      <span>{portal.label}</span>
+                    </span>
+                    <ExternalLink size={14} className="text-gray-500 group-hover:text-white" />
+                  </a>
+                );
+              }
               return (
                 <div
                   key={portal.path}
@@ -1240,14 +1259,16 @@ export default function AdminPanel() {
                     <Icon size={19} className={portal.color} />
                     <span>{portal.label}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handlePortalRedirect(portal.path, true)}
+                  <a
+                    href={portal.path}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setIsMobileMenuOpen(false)}
                     title={`Open ${portal.label} in new tab`}
                     className="p-2.5 mr-1.5 text-gray-500 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
                   >
                     <ExternalLink size={14} />
-                  </button>
+                  </a>
                 </div>
               );
             })}
@@ -1313,13 +1334,14 @@ export default function AdminPanel() {
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               {employees.filter((e) => e.active !== false && e.isLiveOnline && e.liveStatus === 'online').length} Agents Live
             </button>
-            <button
-              type="button"
-              onClick={() => handlePortalRedirect('/agent', true)}
+            <a
+              href="/agent"
+              target="_blank"
+              rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-xs"
             >
               <Briefcase size={13} /> Agent Desk
-            </button>
+            </a>
           </div>
         </header>
 

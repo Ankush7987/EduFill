@@ -957,23 +957,6 @@ export default function AgentPanel() {
     [assignedStudents, pendingQueueTick]
   );
 
-  // Keep open workbench student synced in real time (e.g. when student newly shares documents or completes payment)
-  useEffect(() => {
-    if (!workbenchOpen || !selectedStudent) return;
-    const latest = visibleAssignedStudents.find((item) => sameQueueStudent(item, selectedStudent));
-    if (!latest) return;
-    const nextDocs = normalizeDocuments(latest.documents, latest.vaultDocuments);
-    const prevDocs = normalizeDocuments(selectedStudent.documents, selectedStudent.vaultDocuments);
-    if (
-      JSON.stringify(nextDocs) !== JSON.stringify(prevDocs) ||
-      latest.paymentStatus !== selectedStudent.paymentStatus ||
-      latest.status !== selectedStudent.status ||
-      latest.applicationNumber !== selectedStudent.applicationNumber
-    ) {
-      setSelectedStudent((prev) => (prev ? { ...prev, ...latest, documents: nextDocs, vaultDocuments: nextDocs } : prev));
-    }
-  }, [visibleAssignedStudents, workbenchOpen, selectedStudent]);
-
   // Date counts for quick filter chips
   const dateCounts = useMemo(() => {
     let today = 0;
@@ -1071,6 +1054,23 @@ export default function AgentPanel() {
   const [isWalkInModalOpen, setIsWalkInModalOpen] = useState(false);
   const [docsModalOpen, setDocsModalOpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
+
+  // Keep open workbench student synced in real time (after selectedStudent state is initialized)
+  useEffect(() => {
+    if (!workbenchOpen || !selectedStudent) return;
+    const latest = visibleAssignedStudents.find((item) => sameQueueStudent(item, selectedStudent));
+    if (!latest) return;
+    const nextDocs = normalizeDocuments(latest.documents, latest.vaultDocuments);
+    const prevDocs = normalizeDocuments(selectedStudent.documents, selectedStudent.vaultDocuments);
+    if (
+      JSON.stringify(nextDocs) !== JSON.stringify(prevDocs) ||
+      latest.paymentStatus !== selectedStudent.paymentStatus ||
+      latest.status !== selectedStudent.status ||
+      latest.applicationNumber !== selectedStudent.applicationNumber
+    ) {
+      setSelectedStudent((prev) => (prev ? { ...prev, ...latest, documents: nextDocs, vaultDocuments: nextDocs } : prev));
+    }
+  }, [visibleAssignedStudents, workbenchOpen, selectedStudent]);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentData, setPaymentData] = useState({ id: '', colName: '', amount: '', method: 'Online' });
   const [savingPayment, setSavingPayment] = useState(false);
