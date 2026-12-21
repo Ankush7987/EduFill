@@ -1,18 +1,27 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
+  Check,
   CheckCircle2,
+  Code2,
+  Copy,
   Globe,
   Link2,
   Loader2,
   Plus,
   ShieldAlert,
+  Sparkles,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import AutoNotificationCard from './AutoNotificationCard';
+import {
+  parseResultJsonForForm,
+  RESULT_SAMPLE_JSON_STRING,
+} from './resultJsonHelper';
 
 const CATEGORIES = ['Board', 'Entrance', 'Sarkari', 'University', 'State'];
 const STATUSES = ['Expected', 'Out Now', 'Server Slow', 'Link Updated'];
@@ -114,6 +123,12 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
   const [sendAutoNotification, setSendAutoNotification] = useState(false);
   const [autoSuggested, setAutoSuggested] = useState(false);
   const [manualChoice, setManualChoice] = useState(null);
+  const [jsonInput, setJsonInput] = useState('');
+  const [jsonError, setJsonError] = useState('');
+  const [jsonSuccess, setJsonSuccess] = useState('');
+  const [copiedSample, setCopiedSample] = useState(false);
+  const [showJsonPanel, setShowJsonPanel] = useState(true);
+  const jsonFileInputRef = useRef(null);
 
   const initialPublished = Boolean(initialData?._id && initialData?.isPublished);
   const initialStatus = initialData?.status || 'Expected';
@@ -130,6 +145,10 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
       setSendAutoNotification(false);
       setAutoSuggested(false);
       setManualChoice(null);
+      setJsonInput('');
+      setJsonError('');
+      setJsonSuccess('');
+      setCopiedSample(false);
     }
   }, [isOpen, initialData]);
 
@@ -175,6 +194,58 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
   }, [form.officialLinks, initialData?.officialSourceDomain]);
 
   if (!isOpen) return null;
+
+  const handleApplyJson = (rawTextOverride = null) => {
+    const sourceText = typeof rawTextOverride === 'string' ? rawTextOverride : jsonInput;
+    setJsonError('');
+    setJsonSuccess('');
+    const result = parseResultJsonForForm(sourceText, form);
+    if (!result.ok) {
+      setJsonError(result.error);
+      return;
+    }
+    setForm(result.form);
+    if (result.hasExplicitSlug) {
+      setSlugEditedManually(true);
+    }
+    setErrors({});
+    setJsonSuccess('All fields auto-filled from JSON! Review details below and click Save.');
+  };
+
+  const handleJsonFileUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = String(reader.result || '');
+      setJsonInput(content);
+      handleApplyJson(content);
+    };
+    reader.onerror = () => {
+      setJsonError('Could not read the selected JSON file.');
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handleCopySampleJson = async () => {
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(RESULT_SAMPLE_JSON_STRING);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = RESULT_SAMPLE_JSON_STRING;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      setCopiedSample(true);
+      setTimeout(() => setCopiedSample(false), 2500);
+    } catch {
+      setJsonError('Copy failed. Please select and copy the sample JSON manually.');
+    }
+  };
 
   const handleTitleChange = (val) => {
     setForm((prev) => ({
@@ -314,7 +385,7 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-3 sm:p-5 bg-slate-950/75 backdrop-blur-sm">
-      <div className="bg-white rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-200 overflow-hidden">
+      <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[92vh] flex flex-col shadow-2xl border border-gray-200 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div>
@@ -337,6 +408,155 @@ export default function ResultFormModal({ isOpen, onClose, initialData, onSave, 
 
         {/* Scrollable Form */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6 bg-[#F8FAFC]">
+          {/* Quick JSON Auto-Fill + Side-by-Side Sample Format */}
+          <section className="bg-white rounded-2xl border border-emerald-200 shadow-sm overflow-hidden">
+            <div className="px-5 py-3.5 bg-gradient-to-r from-emerald-50 to-slate-50 border-b border-emerald-100 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                  <Code2 size={16} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-gray-900">Quick JSON Auto-Fill</h3>
+                  <p className="text-[11px] font-semibold text-gray-500">
+                    Paste JSON on the left to auto-fill all fields below, or copy the Sample JSON format on the right.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowJsonPanel((prev) => !prev)}
+                className="text-xs font-black text-emerald-700 hover:text-emerald-900 bg-white border border-emerald-200 px-3 py-1.5 rounded-xl"
+              >
+                {showJsonPanel ? 'Hide JSON Box' : 'Show JSON Box'}
+              </button>
+            </div>
+
+            {showJsonPanel && (
+              <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                {/* Left: Paste JSON & Auto-Fill */}
+                <div className="flex flex-col space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-gray-700">
+                      Paste Exam Result JSON
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={jsonFileInputRef}
+                        type="file"
+                        accept=".json,application/json"
+                        onChange={handleJsonFileUpload}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => jsonFileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 text-[11px] font-black text-slate-700 hover:text-emerald-700 bg-slate-100 hover:bg-emerald-50 border border-slate-200 px-2.5 py-1 rounded-lg"
+                      >
+                        <Upload size={12} /> Upload .json
+                      </button>
+                      {jsonInput.trim().length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setJsonInput('');
+                            setJsonError('');
+                            setJsonSuccess('');
+                          }}
+                          className="text-[11px] font-black text-gray-500 hover:text-red-600 px-2 py-1"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={11}
+                    value={jsonInput}
+                    onChange={(e) => {
+                      setJsonInput(e.target.value);
+                      if (jsonError) setJsonError('');
+                      if (jsonSuccess) setJsonSuccess('');
+                    }}
+                    placeholder={'Paste your Exam Result JSON here...\nExample:\n{\n  "title": "CBSE Class 12th Board Result 2026",\n  "board": "CBSE",\n  "category": "Board",\n  ...\n}'}
+                    spellCheck={false}
+                    className="flex-1 w-full rounded-xl border-2 border-gray-200 focus:border-emerald-500 bg-slate-50/70 px-3.5 py-3 text-xs font-mono text-gray-900 outline-none resize-y min-h-[220px]"
+                  />
+
+                  {jsonError && (
+                    <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-bold text-red-700">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                      <span>{jsonError}</span>
+                    </div>
+                  )}
+
+                  {jsonSuccess && (
+                    <div className="flex items-start gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800">
+                      <CheckCircle2 size={14} className="shrink-0 mt-0.5" />
+                      <span>{jsonSuccess}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => handleApplyJson()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm"
+                    >
+                      <Sparkles size={14} /> Auto-Fill All Fields
+                    </button>
+                    <span className="text-[11px] font-semibold text-gray-400">
+                      Accepts raw JSON or ```json``` block
+                    </span>
+                  </div>
+                </div>
+
+                {/* Right: Copyable Sample JSON Format */}
+                <div className="flex flex-col space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black uppercase tracking-wider text-gray-700">
+                      Sample JSON Format
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setJsonInput(RESULT_SAMPLE_JSON_STRING);
+                          setJsonError('');
+                          setJsonSuccess('');
+                        }}
+                        className="text-[11px] font-black text-emerald-700 hover:underline px-2 py-1"
+                      >
+                        Load into Paste Box
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopySampleJson}
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-black px-3 py-1.5 rounded-lg border transition-colors ${
+                          copiedSample
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-slate-900 hover:bg-black text-white border-slate-900'
+                        }`}
+                      >
+                        {copiedSample ? <Check size={12} /> : <Copy size={12} />}
+                        {copiedSample ? 'Copied JSON!' : 'Copy JSON Format'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <pre className="flex-1 rounded-xl bg-slate-950 text-emerald-300 border border-slate-800 p-3.5 text-[11px] leading-relaxed font-mono overflow-auto max-h-[275px] select-all">
+                    {RESULT_SAMPLE_JSON_STRING}
+                  </pre>
+
+                  <p className="text-[11px] font-semibold text-gray-500">
+                    Categories: <span className="font-bold text-gray-700">{CATEGORIES.join(', ')}</span> • Statuses:{' '}
+                    <span className="font-bold text-gray-700">{STATUSES.join(', ')}</span>
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+
           {/* Core Details */}
           <section className="bg-white rounded-2xl border border-gray-200 p-5 space-y-4">
             <h3 className="text-sm font-black uppercase tracking-wider text-gray-700">1. Core Result Info</h3>
