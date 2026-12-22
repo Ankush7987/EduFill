@@ -568,27 +568,31 @@ export default function Tools() {
 
           <div className="bg-white rounded-[1.5rem] border border-gray-200 p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-4">
-              <h2 className="text-xl font-black text-gray-950">Coming Soon</h2>
+              <h2 className="text-xl font-black text-gray-950">More Quick Utilities</h2>
               <span className="bg-emerald-50 text-emerald-700 border border-emerald-100 text-[10px] font-black px-2 py-1 rounded-full">
-                NEW
+                FREE
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
-                { title: 'Background Remover', text: 'Remove background in one click.', icon: Wand2 },
-                { title: 'Image Converter', text: 'Convert images to multiple formats.', icon: ImageIcon },
-                { title: 'Merge PDF', text: 'Merge multiple PDF files easily.', icon: FilePlus },
+                { title: 'Photo Background & Date', text: 'Clean white background & name/date strip.', icon: Wand2, link: '/tools/photo-date' },
+                { title: 'KB Format Resizer', text: 'Resize photos and signatures to exact KB.', icon: ImageIcon, link: '/tools/resizer' },
+                { title: 'PDF Maker & Merger', text: 'Combine document pages into one clean PDF.', icon: FilePlus, link: '/tools/pdf-maker' },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
-                  <div key={item.title} className="rounded-2xl bg-gray-50 border border-gray-100 p-4">
+                  <Link
+                    key={item.title}
+                    to={item.link}
+                    className="rounded-2xl bg-gray-50 hover:bg-white border border-gray-100 hover:border-emerald-200 p-4 transition-all block"
+                  >
                     <div className="h-12 w-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mb-3">
                       <Icon size={23} />
                     </div>
                     <h3 className="text-sm font-black text-gray-900 mb-1 leading-tight">{item.title}</h3>
                     <p className="text-xs text-gray-500 font-semibold leading-relaxed">{item.text}</p>
-                  </div>
+                  </Link>
                 );
               })}
             </div>

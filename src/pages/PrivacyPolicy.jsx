@@ -33,7 +33,7 @@ export default function PrivacyPolicy() {
           </h1>
 
           <p className="text-gray-500 text-sm font-bold mb-8 uppercase tracking-widest">
-            Last Updated: March 2026
+            Last Updated: December 2026
           </p>
 
           <div className="space-y-8 text-gray-700 leading-relaxed text-lg">
@@ -78,19 +78,47 @@ export default function PrivacyPolicy() {
               </p>
             </section>
 
-            <section>
+            <section id="dpdp-consent">
               <h2 className="text-2xl font-black mb-4 text-emerald-700">
-                4. Data Retention
+                4. Data Retention, Sensitive Documents &amp; DPDP Consent
               </h2>
 
-              <p>
-                We keep your information only for as long as required to provide the service, maintain records, resolve disputes, or comply with applicable requirements. Sensitive uploaded documents may be deleted from active processing systems after service completion when no longer required.
+              <p className="mb-3">
+                We keep your information only for as long as required to provide the service, maintain records, resolve disputes, or comply with applicable laws. Sensitive documents (photos, signatures, marksheets, ID proofs) uploaded to Scan Vault or shared during a form-filling session are transmitted over HTTPS and accessed only when you explicitly consent and share them with your assigned Edufills expert.
+              </p>
+              <p className="font-medium bg-amber-50/70 p-5 rounded-2xl border border-amber-100 text-base">
+                <strong>Notice for Minors (Under 18 Years):</strong> Under India&apos;s Digital Personal Data Protection (DPDP) Act, students under 18 years of age must register and upload academic or identity documents only with the verifiable knowledge and consent of a parent or legal guardian.
+              </p>
+            </section>
+
+            <section id="delete-account" className="bg-red-50/60 p-6 rounded-2xl border border-red-100">
+              <h2 className="text-2xl font-black mb-3 text-red-700">
+                5. Account &amp; Data Deletion
+              </h2>
+
+              <p className="mb-3 text-base">
+                You may permanently delete your Edufills account and personal data at any time through either of the following methods:
+              </p>
+              <ul className="list-disc pl-6 space-y-2 text-base font-medium mb-4">
+                <li>
+                  <strong>In-App Self-Service Deletion:</strong> Open the Edufills Android App → go to <strong>Profile → Account → Delete Account &amp; Data</strong>, re-verify your credentials, and confirm permanent deletion.
+                </li>
+                <li>
+                  <strong>Web Deletion Request (No App Required):</strong> Visit{' '}
+                  <Link to="/delete-account" className="text-red-700 font-black underline">
+                    https://edufills.com/delete-account
+                  </Link>{' '}
+                  or email <strong>support@edufills.com</strong> with your registered email address.
+                </li>
+              </ul>
+              <p className="text-sm text-gray-600 font-semibold">
+                Note: Profile info, login credentials, Scan Vault access, saved exams/results, and mobile number bindings are deleted or anonymized. Tax and payment transaction IDs may be retained strictly as mandated under applicable Indian financial regulations.
               </p>
             </section>
 
             <section className="bg-blue-50 p-6 rounded-2xl border border-blue-100 mt-10">
               <h2 className="text-xl font-black text-blue-900 mb-2">
-                5. Contact Us
+                6. Contact Us
               </h2>
 
               <p className="text-blue-800 font-medium">

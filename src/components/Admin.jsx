@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Award, CreditCard, LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
+import { Award, CreditCard, Crown, LayoutDashboard, LogOut, Settings, X, Building, FileText, Upload, AlertTriangle, FileWarning, RefreshCw, Loader2, Crop as CropIcon, RotateCw, Menu, UserPlus, Shield, Check, Headphones, Users, ShieldCheck, ShieldAlert, Trash2, Search, Sparkles, UserCog, BookOpen, Calendar, Globe, MessageSquare, Phone, Smartphone, Bell, ExternalLink, PenTool, Megaphone, Sliders, Briefcase } from 'lucide-react'; 
 import imageCompression from 'browser-image-compression';
 import { jsPDF } from 'jspdf';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
@@ -32,6 +32,7 @@ import MockTestManagerTab from './admin/tabs/MockTestManagerTab';
 import FeedbackTab from './admin/tabs/FeedbackTab'; 
 import AppBannersTab from './admin/tabs/AppBannersTab';
 import NotificationsTab from './admin/tabs/NotificationsTab';
+import ToolsSubscriptionTab from './admin/tabs/ToolsSubscriptionTab';
 
 import SEO from '../components/SEO';
 import { getApiBaseUrl } from '../utils/apiBase';
@@ -1205,6 +1206,10 @@ export default function AdminPanel() {
               <Award size={20}/> Exam Results
             </button>
 
+            <button onClick={() => { setActiveTab('toolsSubscription'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'toolsSubscription' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20 shadow-[inset_4px_0_0_0_#F59E0B]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
+              <Crown size={20}/> Smart Tools Pro
+            </button>
+
             <button onClick={() => { setActiveTab('registeredUsers'); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all duration-200 ${activeTab === 'registeredUsers' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20 shadow-[inset_4px_0_0_0_#3B82F6]' : 'text-gray-400 hover:text-gray-100 hover:bg-white/5 border border-transparent'}`}>
               <Users size={20}/> Users Database
             </button>
@@ -1367,6 +1372,8 @@ export default function AdminPanel() {
           {activeTab === 'payments' && <PaymentsTab />}
 
           {activeTab === 'examResults' && <ExamResultsTab />}
+
+          {activeTab === 'toolsSubscription' && <ToolsSubscriptionTab />}
 
           {activeTab === 'appBanners' && <AppBannersTab />}
 

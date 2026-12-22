@@ -25,6 +25,7 @@ const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsConditions = lazy(() => import('./pages/TermsConditions'));
 const RefundPolicy = lazy(() => import('./pages/RefundPolicy'));
 const Disclaimer = lazy(() => import('./pages/Disclaimer'));
+const DeleteAccount = lazy(() => import('./pages/DeleteAccount'));
 
 const CampusDrive = lazy(() => import('./pages/CampusDrive'));
 const ExamFormPage = lazy(() => import('./pages/ExamFormPage'));
@@ -219,6 +220,7 @@ const AppRoutes = () => {
             <Route path="/terms-and-conditions" element={<TermsConditions />} />
             <Route path="/refund-policy" element={<RefundPolicy />} />
             <Route path="/disclaimer" element={<Disclaimer />} />
+            <Route path="/delete-account" element={<DeleteAccount />} />
 
             <Route path="/campus-drive" element={<CampusDrive />} />
 

@@ -652,7 +652,7 @@ export default function Blogs() {
       });
       localStorage.setItem('edufill_nl_last', String(Date.now()));
       setNewsletterEmail('');
-      setNewsletterStatus({ type: 'success', message: 'Subscribed! Exam alerts coming soon.' });
+      setNewsletterStatus({ type: 'success', message: 'Subscribed! You will receive exam and admission updates.' });
     } catch (err) {
       if (import.meta.env.DEV) console.warn('Newsletter error:', err);
       setNewsletterStatus({ type: 'error', message: 'Subscription failed. Please try again.' });

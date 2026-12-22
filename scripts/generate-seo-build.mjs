@@ -305,6 +305,16 @@ const STATIC_ROUTES = [
     summary: 'Edufills is an independent student support platform and is not affiliated with any government authority.',
     image: `${SITE_URL}/seo-banner.jpg`,
   },
+  {
+    route: '/delete-account',
+    title: 'Delete Account & Data | Edufills',
+    description:
+      'Request permanent deletion of your Edufills mobile app and web account, profile details, Scan Vault documents, and personal data.',
+    keywords: 'Edufills delete account, data deletion request, privacy request',
+    h1: 'Delete Your Edufills Account & Personal Data',
+    summary: 'Self-service and web-based account & data deletion request form for Edufills users.',
+    image: `${SITE_URL}/seo-banner.jpg`,
+  },
 ];
 
 const escapeHtml = (value = '') =>

@@ -1458,9 +1458,15 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
                 ) : filteredColleges.length === 0 ? (
                   <div className={`rounded-3xl border p-8 text-center ${cardSurface}`}>
                     <AlertCircle size={32} className="mx-auto text-amber-500 mb-3" />
-                    <h3 className="font-black text-lg">No Matching Colleges Found</h3>
+                    <h3 className="font-black text-lg">
+                      {predictionResult?.totalFound === 0
+                        ? 'No Eligible Colleges Found at This Score / Rank'
+                        : 'No Matching Colleges Found'}
+                    </h3>
                     <p className={`text-xs mt-1 max-w-md mx-auto ${mutedText}`}>
-                      Try clearing District/City filters, selecting All Quotas, or switching filters.
+                      {predictionResult?.totalFound === 0
+                        ? 'Your entered marks or rank did not meet the closing cutoff of colleges in the selected filters. Try clearing State, District/City, or Course filters, or switching Quota to All Quotas.'
+                        : 'Try clearing District/City filters, selecting All Quotas, or switching filters.'}
                     </p>
                   </div>
                 ) : (
