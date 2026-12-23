@@ -118,14 +118,26 @@ export default function LiveTestPage() {
   }, [screenState, activePaper, questions, currentIndex, selectedAnswers, statusMap, timeLeft, endTime, scoreData, language]);
 
   useEffect(() => {
+    const CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6-hour browser cache to conserve Firestore free read quota
     const fetchPapers = async () => {
-      const cachedPapers = sessionStorage.getItem('eduFill_CachedPapers');
-      const cacheTime = sessionStorage.getItem('eduFill_CacheTime');
-      
+      let cachedPapers = null;
+      let cacheTime = null;
+      try {
+        cachedPapers = localStorage.getItem('eduFill_CachedPapers') || sessionStorage.getItem('eduFill_CachedPapers');
+        cacheTime = localStorage.getItem('eduFill_CacheTime') || sessionStorage.getItem('eduFill_CacheTime');
+      } catch (_) {}
+
       let fetchedPapers = [];
 
-      if (cachedPapers && cacheTime && (Date.now() - Number(cacheTime) < 1800000)) {
-        fetchedPapers = JSON.parse(cachedPapers);
+      if (cachedPapers && cacheTime && (Date.now() - Number(cacheTime) < CACHE_TTL_MS)) {
+        try {
+          fetchedPapers = JSON.parse(cachedPapers);
+        } catch (_) {
+          fetchedPapers = [];
+        }
+      }
+
+      if (fetchedPapers.length > 0) {
         setAvailablePapers(fetchedPapers);
         setIsLoadingDB(false);
       } else {
@@ -143,8 +155,15 @@ export default function LiveTestPage() {
              return yearB - yearA;
           });
           
-          sessionStorage.setItem('eduFill_CachedPapers', JSON.stringify(fetchedPapers));
-          sessionStorage.setItem('eduFill_CacheTime', String(Date.now()));
+          try {
+            localStorage.setItem('eduFill_CachedPapers', JSON.stringify(fetchedPapers));
+            localStorage.setItem('eduFill_CacheTime', String(Date.now()));
+          } catch (_) {
+            try {
+              sessionStorage.setItem('eduFill_CachedPapers', JSON.stringify(fetchedPapers));
+              sessionStorage.setItem('eduFill_CacheTime', String(Date.now()));
+            } catch (_) {}
+          }
           
           setAvailablePapers(fetchedPapers);
         } catch (error) {
