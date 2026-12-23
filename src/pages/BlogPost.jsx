@@ -15,16 +15,9 @@ import {
 } from 'lucide-react';
 import SEO from '../components/SEO';
 import Footer from '../components/Footer';
+import { getApiBaseUrl } from '../utils/apiBase';
 
-const LOCAL_API_BASE_URL = 'http://localhost:5000';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname)
-    ? LOCAL_API_BASE_URL
-    : '')
-).replace(/\/$/, '');
+const API_BASE_URL = getApiBaseUrl();
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 const fallbackImage = 'https://placehold.co/1200x700/EFF6FF/0F766E?text=Edufills+Blog';

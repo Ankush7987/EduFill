@@ -50,18 +50,11 @@ import {
 import { db } from '../firebase';
 import Footer from '../components/Footer';
 import Header from '../components/home/Header';
+import { getApiBaseUrl } from '../utils/apiBase';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
-const LOCAL_API = 'http://localhost:5000';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  (typeof window !== 'undefined' &&
-  ['localhost', '127.0.0.1'].includes(window.location.hostname)
-    ? LOCAL_API : '')
-).replace(/\/$/, '');
+const API_BASE_URL = getApiBaseUrl();
 
 const SITE_URL  = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 const SITE_NAME = 'Edufills';
@@ -104,8 +97,10 @@ const isoDate = (v) => {
   return Number.isNaN(d.getTime()) ? '' : d.toISOString();
 };
 
-const getAuthorFirstName = (a) =>
-  (typeof a === 'string' ? a.trim().split(' ')[0] : '') || 'Edufills';
+const getAuthorFirstName = (a) => {
+  const name = typeof a === 'object' && a ? a.name : a;
+  return (typeof name === 'string' ? name.trim().split(' ')[0] : '') || 'Edufills';
+};
 
 const isValidEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
@@ -145,8 +140,8 @@ function normBlog(b = {}) {
     coverImageAlt: b.coverImageAlt || b.title || '',
     ogImage:      b.ogImage     || b.coverImage || '',
     category:     b.category    || 'Exam Updates',
-    author:       b.author      || 'Edufills Team',
-    authorUrl:    b.authorUrl   || '',
+    author:       (typeof b.author === 'object' && b.author ? b.author.name : b.author) || 'Edufills Team',
+    authorUrl:    b.authorUrl || (typeof b.author === 'object' && b.author ? b.author.url : '') || '',
     publishedAt:  b.publishedAt || b.createdAt || null,
     createdAt:    b.createdAt   || b.updatedAt || null,
     updatedAt:    b.updatedAt   || b.createdAt || null,
@@ -552,20 +547,6 @@ export default function Blogs() {
     }
   }, []);
 
-  const fetchSide = useCallback(async (signal) => {
-    try {
-      const p = { page: 1, limit: 5, status: 'Published' };
-      const [tRes, eRes] = await Promise.all([
-        axios.get(apiUrl('/api/blogs'), { signal, params: p }),
-        axios.get(apiUrl('/api/blogs'), { signal, params: { ...p, limit: 4 } }),
-      ]);
-      setTrendingPosts(normPage(tRes.data).blogs.slice(0, 5));
-      setEditorsPicks( normPage(eRes.data).blogs.slice(0, 4));
-    } catch (e) {
-      if (e.name !== 'CanceledError' && e.code !== 'ERR_CANCELED') console.warn('Side load skipped', e.message);
-    }
-  }, []);
-
   const fetchPage = useCallback(async ({ page = 1, append = false, signal } = {}) => {
     append ? setPageLoading(true) : setLoading(true);
     setErrorMessage('');
@@ -580,6 +561,9 @@ export default function Blogs() {
           status:   'Published',
         },
       });
+      if (!data || typeof data === 'string') {
+        throw new Error('Invalid non-JSON response received from blogs API.');
+      }
       const result = normPage(data);
       setBlogs((prev) => {
         const next   = append ? [...prev, ...result.blogs] : result.blogs;
@@ -587,15 +571,23 @@ export default function Blogs() {
         return Array.from(unique.values());
       });
       setPagination({ page: result.page, total: result.total, totalPages: result.totalPages, hasMore: result.hasMore });
-      if (!append) setFeaturedArticle(result.blogs[0] || null);
+      if (!append) {
+        setFeaturedArticle(result.blogs[0] || null);
+        if (page === 1 && activeCategory === 'All' && !debouncedSearch.trim()) {
+          setTrendingPosts((prev) => (prev.length ? prev : result.blogs.slice(0, 5)));
+          setEditorsPicks((prev) => (prev.length ? prev : result.blogs.slice(0, 4)));
+        }
+      }
     } catch (e) {
       if (e.name !== 'CanceledError' && e.code !== 'ERR_CANCELED') {
         console.error('Blog fetch failed:', e);
-        setErrorMessage('Could not load articles. Please check your connection and try again.');
+        setErrorMessage('Could not load articles right now. Please check your connection and tap Retry.');
       }
     } finally {
-      setLoading(false);
-      setPageLoading(false);
+      if (!signal?.aborted) {
+        setLoading(false);
+        setPageLoading(false);
+      }
     }
   }, [activeCategory, debouncedSearch]);
 
@@ -603,9 +595,8 @@ export default function Blogs() {
     window.scrollTo(0, 0);
     const ctrl = new AbortController();
     fetchMeta(ctrl.signal);
-    fetchSide(ctrl.signal);
     return () => ctrl.abort();
-  }, [fetchMeta, fetchSide]);
+  }, [fetchMeta]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -757,8 +748,15 @@ export default function Blogs() {
         <div className="lg:col-span-8 flex flex-col gap-9 sm:gap-12 min-w-0">
 
           {errorMessage && (
-            <div role="alert" className="bg-red-50 border border-red-100 text-red-700 rounded-2xl p-4 font-bold text-sm">
-              {errorMessage}
+            <div role="alert" className="bg-red-50 border border-red-100 text-red-700 rounded-2xl p-4 font-bold text-sm flex flex-wrap items-center justify-between gap-3">
+              <span>{errorMessage}</span>
+              <button
+                type="button"
+                onClick={() => fetchPage({ page: 1, append: false })}
+                className="px-4 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black transition-colors"
+              >
+                Retry
+              </button>
             </div>
           )}
 

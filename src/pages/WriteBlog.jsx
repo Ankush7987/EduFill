@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import axios from 'axios';
+import { getApiBaseUrl } from '../utils/apiBase';
 import {
   Archive,
   BarChart3,
@@ -29,11 +30,7 @@ import {
   X,
 } from 'lucide-react';
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_BACKEND_URL ||
-  (import.meta.env.DEV ? 'http://localhost:5000' : '')
-).replace(/\/$/, '');
+const API_BASE_URL = getApiBaseUrl();
 
 const blogApi = axios.create({
   baseURL: `${API_BASE_URL}/api/blogs`,

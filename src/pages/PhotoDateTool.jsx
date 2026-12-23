@@ -10,10 +10,9 @@ import imageCompression from 'browser-image-compression';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css'; 
 import SEO from '../components/SEO';
+import { getApiBaseUrl } from '../utils/apiBase';
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'https://edufill-server.onrender.com'
-).replace(/\/$/, '');
+const API_BASE_URL = getApiBaseUrl();
 
 const blobToBase64 = (blob) =>
   new Promise((resolve, reject) => {
