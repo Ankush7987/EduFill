@@ -123,7 +123,7 @@ export default function HeroSection() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-br from-white via-[#F3FAFF] to-[#EEF7FF] border-b border-blue-50">
+    <section className="relative overflow-hidden edufill-hero-soft border-b border-gray-200/80">
       
       <style>
         {`

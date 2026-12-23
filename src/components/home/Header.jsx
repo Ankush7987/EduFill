@@ -17,8 +17,10 @@ import {
   Maximize,
   Menu,
   MessageSquare,
+  Moon,
   ShieldCheck,
   Sparkles,
+  Sun,
   Tent,
   X,
   Zap,
@@ -26,12 +28,26 @@ import {
 } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from '../../firebase';
+import { getReadingTheme, subscribeReadingTheme, toggleReadingTheme } from '../../utils/theme';
 
 export default function Header({ currentUser, onOpenFeedback }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authUser, setAuthUser] = useState(currentUser || null);
+  const [readingTheme, setReadingTheme] = useState(() => getReadingTheme());
+
+  useEffect(() => {
+    return subscribeReadingTheme((nextTheme) => {
+      setReadingTheme(nextTheme);
+    });
+  }, []);
+
+  const isNightMode = readingTheme === 'night';
+  const handleToggleReadingTheme = () => {
+    const next = toggleReadingTheme();
+    setReadingTheme(next);
+  };
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
@@ -91,11 +107,22 @@ export default function Header({ currentUser, onOpenFeedback }) {
               </button>
             </div>
 
-            <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-blue-50 border border-emerald-100 p-3.5 mb-5">
-              <p className="text-[11px] font-black text-emerald-700 uppercase tracking-widest mb-1">Privacy-First Platform</p>
-              <p className="text-xs font-bold text-gray-800 leading-relaxed">
-                Exam form filling, college predictor, mock tests &amp; student tools in one place.
-              </p>
+            <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-blue-50 border border-emerald-100 p-3.5 mb-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-black text-emerald-700 uppercase tracking-widest mb-0.5">Eye-Care Reading Mode</p>
+                <p className="text-xs font-bold text-gray-800 leading-snug">
+                  {isNightMode ? 'Night Comfort Active' : 'Calm Soft Day Active'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleToggleReadingTheme}
+                aria-label={isNightMode ? 'Switch to Calm Day mode' : 'Switch to Night Comfort mode'}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-gray-200 text-xs font-black text-gray-800 shadow-sm shrink-0"
+              >
+                {isNightMode ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} className="text-indigo-500" />}
+                <span>{isNightMode ? 'Day' : 'Night'}</span>
+              </button>
             </div>
 
             <p className="px-1 text-[11px] font-black uppercase tracking-widest text-gray-400 mb-2">Explore</p>
@@ -224,7 +251,17 @@ export default function Header({ currentUser, onOpenFeedback }) {
             </div>
           </nav>
 
-          <div className="hidden lg:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleToggleReadingTheme}
+              title={isNightMode ? 'Switch to Calm Day Mode' : 'Switch to Night Comfort Mode'}
+              aria-label={isNightMode ? 'Switch to Calm Day Mode' : 'Switch to Night Comfort Mode'}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full border border-gray-200 bg-gray-50 hover:bg-gray-100 text-xs font-black text-gray-700 transition-colors"
+            >
+              {isNightMode ? <Sun size={14} className="text-amber-500" /> : <Moon size={14} className="text-indigo-500" />}
+              <span>{isNightMode ? 'Day' : 'Night'}</span>
+            </button>
             <a href="https://wa.me/919752519051" target="_blank" rel="noreferrer" className="flex items-center gap-2 text-sm font-bold text-gray-700 hover:text-emerald-600 transition-colors">
               <HelpCircle size={16} className="text-gray-500" /> Support
             </a>
@@ -244,9 +281,19 @@ export default function Header({ currentUser, onOpenFeedback }) {
             </button>
           </div>
 
-          <button onClick={() => setMobileMenuOpen(true)} className="lg:hidden w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center bg-white shadow-sm" aria-label="Open menu">
-            <Menu size={20} />
-          </button>
+          <div className="lg:hidden flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleReadingTheme}
+              aria-label={isNightMode ? 'Switch to Calm Day Mode' : 'Switch to Night Comfort Mode'}
+              className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center bg-white text-gray-700 shadow-sm"
+            >
+              {isNightMode ? <Sun size={17} className="text-amber-500" /> : <Moon size={17} className="text-indigo-500" />}
+            </button>
+            <button onClick={() => setMobileMenuOpen(true)} className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center bg-white shadow-sm" aria-label="Open menu">
+              <Menu size={20} />
+            </button>
+          </div>
         </div>
       </header>
 

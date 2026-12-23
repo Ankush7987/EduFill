@@ -35,6 +35,7 @@ import SEO from './SEO';
 import Header from './home/Header';
 import { getApiBaseUrl } from '../utils/apiBase';
 import { calculateEstimatedRankFromMarks } from '../utils/predictorMath';
+import { getReadingTheme, setReadingTheme, subscribeReadingTheme } from '../utils/theme';
 
 const DEFAULT_EXAMS = ['NEET', '12th Board Marks'];
 const DEFAULT_CATEGORIES = ['General', 'OBC', 'EWS', 'SC', 'ST'];
@@ -374,7 +375,13 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
   const navigate = useNavigate();
   const apiBase = useMemo(() => getApiBaseUrl(), []);
 
-  const [isDark, setIsDark] = useState(false);
+  const [isDark, setIsDark] = useState(() => getReadingTheme() === 'night');
+
+  useEffect(() => {
+    return subscribeReadingTheme((nextTheme) => {
+      setIsDark(nextTheme === 'night');
+    });
+  }, []);
 
   // Core Form States
   const [mode, setMode] = useState('rank'); // 'rank' | 'marks'
@@ -957,7 +964,11 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
               )}
               <button
                 type="button"
-                onClick={() => setIsDark((d) => !d)}
+                onClick={() => {
+                  const nextIsDark = !isDark;
+                  setIsDark(nextIsDark);
+                  setReadingTheme(nextIsDark ? 'night' : 'day');
+                }}
                 className="inline-flex items-center gap-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 px-2.5 sm:px-3 py-1 text-[11px] sm:text-xs font-bold min-h-[30px]"
                 title="Toggle Dark / Light Theme"
               >

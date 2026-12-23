@@ -334,7 +334,7 @@ export default function Tools() {
       <Header currentUser={null} onOpenFeedback={() => {}} />
 
       {/* Hero */}
-      <section className="relative bg-gradient-to-b from-white to-[#f7fafc] border-b border-gray-100 overflow-hidden">
+      <section className="relative edufill-hero-soft border-b border-gray-200/80 overflow-hidden">
         <div className="absolute left-10 top-24 h-60 w-60 rounded-full bg-emerald-100/60 blur-3xl" />
         <div className="absolute right-16 top-20 h-72 w-72 rounded-full bg-blue-100/70 blur-3xl" />
 

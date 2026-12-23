@@ -426,7 +426,7 @@ export default function BlogPost() {
 
           {safeContent ? (
             <article
-              className="w-full max-w-full break-words text-base md:text-lg text-gray-600 leading-relaxed font-medium
+              className="edufill-article-prose w-full max-w-full break-words text-[16px] md:text-[17.5px] text-gray-700 leading-[1.82] font-medium
               [&_h2]:text-2xl [&_h2]:md:text-3xl [&_h2]:font-black [&_h2]:text-gray-900 [&_h2]:mt-10 [&_h2]:mb-4
               [&_h3]:text-xl [&_h3]:md:text-2xl [&_h3]:font-bold [&_h3]:text-gray-900 [&_h3]:mt-8 [&_h3]:mb-3
               [&_p]:mb-6 [&_p]:break-words
