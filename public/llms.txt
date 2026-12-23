@@ -1,0 +1,27 @@
+# Edufills
+
+> Edufills (https://edufills.com) is an independent Indian student assistance platform providing expert-guided online exam form filling, a multi-year NEET/12th College Predictor, verified exam alerts, official exam result links, online mock tests, and free student document preparation tools.
+
+## Core Services & Public URLs
+- Home & Platform Overview: https://edufills.com/
+- College Predictor (NEET & Class 12th Cutoffs 2022-2026): https://edufills.com/college-predictor
+- Latest Exam Alerts & Form Deadlines: https://edufills.com/exams
+- Official Exam Result Links & Instructions: https://edufills.com/results
+- Online Mock Tests: https://edufills.com/mock-test
+- Student Document Tools Hub: https://edufills.com/tools
+- Passport Photo & Name-Date Generator: https://edufills.com/tools/photo-date
+- Photo & Signature Resizer (KB/Dimensions): https://edufills.com/tools/resizer
+- Image to PDF Maker: https://edufills.com/tools/pdf-maker
+- PDF Compressor: https://edufills.com/tools/pdf-compressor
+- Guided Form Slot Booking: https://edufills.com/book-slot
+- Live Expert Form Connect: https://edufills.com/live-connect
+- Education Guides & Blogs: https://edufills.com/blogs
+
+## Platform Facts & Boundaries
+- Geography & Language: India (English & Hinglish student guidance).
+- Independent Non-Government Entity: Edufills is an independent private platform and is NOT affiliated with NTA, UPSC, SSC, NMC, MCC, or any central or state government authority. Official exam portals are linked directly on exam and result pages.
+- Data & Privacy: Explicit user consent, non-government disclaimer, and privacy controls are documented at https://edufills.com/privacy-policy and https://edufills.com/disclaimer.
+
+## Crawling & Extended Reference
+- Full Service & Tool Reference: https://edufills.com/llms-full.txt
+- XML Sitemap: https://edufills.com/sitemap.xml

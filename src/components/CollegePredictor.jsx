@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowUpDown,
@@ -39,6 +39,29 @@ import { calculateEstimatedRankFromMarks } from '../utils/predictorMath';
 const DEFAULT_EXAMS = ['NEET', '12th Board Marks'];
 const DEFAULT_CATEGORIES = ['General', 'OBC', 'EWS', 'SC', 'ST'];
 const DEFAULT_QUOTAS = ['All Quotas', 'All India', 'Home State', 'Deemed / Paid', 'NRI'];
+
+const PREDICTOR_FAQS = [
+  {
+    question: 'How does the Edufills 5-Year College Predictor work?',
+    answer:
+      'Edufills compares your entered Rank or Marks against stored 5-year category and quota cutoff records (2022-2026), computes a 5-year average closing cutoff, and classifies eligible colleges as Safe, Target, or Dream along with TOUGHER, EASIER, or STABLE competition trends.',
+  },
+  {
+    question: 'What is the difference between Safe, Target, and Dream colleges?',
+    answer:
+      'Safe colleges fall comfortably within historical closing ranks/marks, Target colleges sit close to recent closing trends where focused counselling choices matter, and Dream colleges represent selected or aspirational options near higher cutoff thresholds.',
+  },
+  {
+    question: 'Can I predict colleges using expected marks instead of an All India Rank?',
+    answer:
+      'Yes. Switch to the Marks / Number-wise tab and enter your expected score; Edufills maps your score against its stored historical rank-marks curve before filtering colleges matching your exam, category, quota, state, and city filters.',
+  },
+  {
+    question: 'Are cutoff trends and official college website links included?',
+    answer:
+      'Yes. Clicking any predicted college card opens its 2022-2026 yearly cutoff table, 5-year average, and a direct Visit College Website button pointing to the stored official institution URL. Always verify final seat allotment rules with MCC or your state counselling portal.',
+  },
+];
 
 const SAFETY_STYLES = {
   Safe: {
@@ -883,6 +906,35 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
         description="Predict Safe, Target & Dream colleges with 5-year historical cutoffs (2022–2026), competition trend badges, and direct official college links."
         keywords="NEET College Predictor 2026, 5 year cutoff predictor, Safe Target Dream colleges, Rank wise Marks wise college predictor"
         url="/college-predictor"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'College Predictor', url: '/college-predictor' },
+        ]}
+        schema={[
+          {
+            '@context': 'https://schema.org',
+            '@type': 'SoftwareApplication',
+            name: 'Edufills 5-Year College Predictor',
+            applicationCategory: 'EducationalApplication',
+            operatingSystem: 'Web, Android',
+            url: 'https://edufills.com/college-predictor',
+            description:
+              'Rank-wise and Marks-wise college cutoff predictor covering 2022-2026 counselling records with Safe, Target, and Dream classification.',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: PREDICTOR_FAQS.map((faq) => ({
+              '@type': 'Question',
+              name: faq.question,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: faq.answer,
+              },
+            })),
+          },
+        ]}
       />
 
       <Header />
@@ -1510,6 +1562,65 @@ export default function CollegePredictor({ autoFillMobile = '', autoFillName = '
             )}
           </div>
         </div>
+
+        {/* Visible AEO FAQ & Counselling Cross-Links (100% parity with FAQPage JSON-LD) */}
+        <section
+          aria-label="College Predictor Frequently Asked Questions"
+          className={`mt-8 rounded-3xl border p-5 sm:p-7 ${cardSurface}`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+            <div>
+              <h2 className="text-lg sm:text-xl font-black tracking-tight">
+                Quick Answers &amp; Predictor Guide
+              </h2>
+              <p className={`text-xs mt-1 ${mutedText}`}>
+                Understand how 5-year cutoffs, rank estimates, and official links work before counselling.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <Link
+                to="/exams"
+                className="px-3 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 hover:underline"
+              >
+                Exam Alerts
+              </Link>
+              <Link
+                to="/mock-test"
+                className="px-3 py-1.5 rounded-xl bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 hover:underline"
+              >
+                PYQ Mock Tests
+              </Link>
+              <Link
+                to="/book-slot"
+                className="px-3 py-1.5 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 hover:underline"
+              >
+                Book Form Slot
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {PREDICTOR_FAQS.map((faq) => (
+              <article
+                key={faq.question}
+                className={`rounded-2xl border p-4 ${
+                  isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-gray-50/70 border-gray-200'
+                }`}
+              >
+                <h3 className="text-sm font-black leading-snug mb-1.5">{faq.question}</h3>
+                <p className={`text-xs leading-relaxed ${mutedText}`}>{faq.answer}</p>
+              </article>
+            ))}
+          </div>
+
+          <p className={`text-[11px] mt-4 pt-3 border-t ${isDark ? 'border-slate-800' : 'border-gray-200'} ${mutedText}`}>
+            Note: Edufills is an independent platform (not affiliated with MCC, NMC, NTA, or any government body). Cutoff predictions are historical guidance estimates —{' '}
+            <Link to="/disclaimer" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+              read full disclaimer
+            </Link>
+            .
+          </p>
+        </section>
       </main>
 
       {/* College Details Modal rendered via React Portal above all stacking contexts */}

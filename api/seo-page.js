@@ -73,10 +73,11 @@ function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, 
   html = replaceMetaTag(html, 'property', 'og:title', title);
   html = replaceMetaTag(html, 'property', 'og:description', safeDesc);
   html = replaceMetaTag(html, 'property', 'og:image', safeImage);
-  html = replaceMetaTag(html, 'property', 'twitter:url', canonicalUrl);
-  html = replaceMetaTag(html, 'property', 'twitter:title', title);
-  html = replaceMetaTag(html, 'property', 'twitter:description', safeDesc);
-  html = replaceMetaTag(html, 'property', 'twitter:image', safeImage);
+  html = replaceMetaTag(html, 'name', 'twitter:card', 'summary_large_image');
+  html = replaceMetaTag(html, 'name', 'twitter:url', canonicalUrl);
+  html = replaceMetaTag(html, 'name', 'twitter:title', title);
+  html = replaceMetaTag(html, 'name', 'twitter:description', safeDesc);
+  html = replaceMetaTag(html, 'name', 'twitter:image', safeImage);
 
   const canonicalRegex = /<link\s+rel=["']canonical["'][^>]*>/i;
   const canonicalTag = `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`;
@@ -112,14 +113,61 @@ async function fetchJsonWithTimeout(url, timeoutMs = 3500) {
   }
 }
 
+const formatSlugTitle = (slug = '') =>
+  String(slug)
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .trim();
+
 export default async function handler(req, res) {
   const INDEX_HTML = await loadIndexTemplate();
   const type = String(req.query?.type || '').toLowerCase();
   const slug = String(req.query?.slug || '').trim();
 
-  if (!slug || !['blog', 'exam', 'result'].includes(type)) {
+  if (!slug || !['blog', 'exam', 'result', 'mock'].includes(type)) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(INDEX_HTML);
+  }
+
+  if (type === 'mock') {
+    const cleanTitle = formatSlugTitle(slug) || 'PYQ Live Mock Test';
+    const canonicalUrl = `${SITE_URL}/mock-test/${encodeURIComponent(slug)}`;
+    const title = `${cleanTitle} — Free NTA CBT Mock Test | Edufills`;
+    const description = `Practice ${cleanTitle} in a timed CBT mock test interface with instant scorecard, negative marking accuracy, and step-by-step solutions on Edufills.`;
+    const html = injectHeadMeta(INDEX_HTML, {
+      title,
+      description,
+      keywords: `${cleanTitle}, mock test, PYQ practice, NEET JEE CUET mock test, Edufills`,
+      canonicalUrl,
+      image: `${SITE_URL}/seo-banner.jpg`,
+      type: 'website',
+      robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: `${cleanTitle} | Edufills Mock Test Engine`,
+          applicationCategory: 'EducationalApplication',
+          operatingSystem: 'Web, Android',
+          url: canonicalUrl,
+          description,
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+            { '@type': 'ListItem', position: 2, name: 'Live Mock Tests', item: `${SITE_URL}/mock-test` },
+            { '@type': 'ListItem', position: 3, name: cleanTitle, item: canonicalUrl },
+          ],
+        },
+      ],
+      noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(cleanTitle)} — Live Mock Test</h1><p>${escapeHtml(description)}</p><p><a href="/mock-test">All Mock Tests</a> | <a href="/college-predictor">College Predictor</a> | <a href="/exams">Exam Alerts</a></p></main>`,
+    });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
+    return res.status(200).send(html);
   }
 
   const endpoint =
@@ -205,7 +253,7 @@ export default async function handler(req, res) {
         type: 'article',
         robots: 'index, follow, max-image-preview:large, max-snippet:-1',
         jsonLd,
-        noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p><a href="/results">View all Edufills Exam Results</a></p></main>`,
+        noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p>Conducting Board: ${escapeHtml(item.board || 'Official Board')} | Status: ${escapeHtml(item.status || 'Active')} | Official Source: ${escapeHtml(item.officialSourceDomain || 'Verified Official Portal')}</p><p><a href="/results">View all Edufills Exam Results</a> | <a href="/exams">Latest Exams</a> | <a href="/college-predictor">College Predictor</a></p></main>`,
       });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -223,6 +271,10 @@ export default async function handler(req, res) {
         : item.seoKeywords || (Array.isArray(item.tags) ? item.tags.join(', ') : '');
       const image = item.ogImage || item.coverImage || `${SITE_URL}/seo-banner.jpg`;
       const authorName = typeof item.author === 'object' ? item.author?.name || 'Edufills Experts' : item.author || 'Edufills Experts';
+      const isOrgAuthor = /edufill|team|editorial|staff|expert/i.test(authorName);
+      const faqItems = Array.isArray(item.faqItems)
+        ? item.faqItems.filter((f) => f && String(f.question || '').trim() && String(f.answer || '').trim())
+        : [];
 
       const jsonLd = [
         {
@@ -234,7 +286,11 @@ export default async function handler(req, res) {
           url: canonicalUrl,
           datePublished: item.publishedAt || item.createdAt,
           dateModified: item.updatedAt || item.publishedAt || item.createdAt,
-          author: { '@type': 'Person', name: authorName },
+          author: {
+            '@type': isOrgAuthor ? 'Organization' : 'Person',
+            name: authorName,
+            ...(isOrgAuthor ? { url: SITE_URL } : {}),
+          },
           publisher: {
             '@type': 'Organization',
             name: 'Edufills',
@@ -242,6 +298,22 @@ export default async function handler(req, res) {
             logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
           },
         },
+        ...(faqItems.length > 0
+          ? [
+              {
+                '@context': 'https://schema.org',
+                '@type': 'FAQPage',
+                mainEntity: faqItems.map((faq) => ({
+                  '@type': 'Question',
+                  name: String(faq.question).trim(),
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: String(faq.answer).trim(),
+                  },
+                })),
+              },
+            ]
+          : []),
         {
           '@context': 'https://schema.org',
           '@type': 'BreadcrumbList',
@@ -253,6 +325,10 @@ export default async function handler(req, res) {
         },
       ];
 
+      const noscriptFaq = faqItems.length > 0
+        ? `<h2>Frequently Asked Questions</h2><ul>${faqItems.slice(0, 6).map((f) => `<li><strong>${escapeHtml(f.question)}</strong>: ${escapeHtml(f.answer)}</li>`).join('')}</ul>`
+        : '';
+
       const html = injectHeadMeta(INDEX_HTML, {
         title,
         description,
@@ -262,7 +338,7 @@ export default async function handler(req, res) {
         type: 'article',
         robots: item.noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1',
         jsonLd,
-        noscriptHtml: `<article style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p><a href="/blogs">Browse all Edufills articles</a></p></article>`,
+        noscriptHtml: `<article style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>By ${escapeHtml(authorName)}</p><p>${escapeHtml(description)}</p>${noscriptFaq}<p><a href="/blogs">Browse all Edufills articles</a> | <a href="/exams">Exam Alerts</a> | <a href="/college-predictor">College Predictor</a></p></article>`,
       });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -281,19 +357,37 @@ export default async function handler(req, res) {
       `Check ${item.title} important dates, application fee, age limit, vacancies and eligibility.`;
     const image = item.ogImage || `${SITE_URL}/seo-banner.jpg`;
 
+    const isSarkariJob =
+      String(item.category || '').toLowerCase() === 'sarkari' ||
+      (Array.isArray(item.category) && item.category.some((c) => String(c).toLowerCase() === 'sarkari'));
+    const orgName = item.conductingBody || item.board || item.department || 'Conducting Authority';
+
+    const primarySchema = isSarkariJob
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'JobPosting',
+          title: item.title,
+          description,
+          hiringOrganization: { '@type': 'Organization', name: orgName },
+          datePosted: item.postDate || item.createdAt,
+          ...(item.lastDate ? { validThrough: item.lastDate } : {}),
+          employmentType: 'FULL_TIME',
+          url: canonicalUrl,
+          jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressCountry: 'IN' } },
+        }
+      : {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: title,
+          description,
+          url: canonicalUrl,
+          inLanguage: 'en-IN',
+          about: { '@type': 'Thing', name: item.title },
+          publisher: { '@type': 'Organization', name: 'Edufills', url: SITE_URL },
+        };
+
     const jsonLd = [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'JobPosting',
-        title: item.title,
-        description,
-        hiringOrganization: { '@type': 'Organization', name: item.conductingBody || item.department || 'Edufills' },
-        datePosted: item.postDate || item.createdAt,
-        ...(item.lastDate ? { validThrough: item.lastDate } : {}),
-        employmentType: 'FULL_TIME',
-        url: canonicalUrl,
-        jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressCountry: 'IN' } },
-      },
+      primarySchema,
       {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
@@ -308,13 +402,13 @@ export default async function handler(req, res) {
     const html = injectHeadMeta(INDEX_HTML, {
       title,
       description,
-      keywords: item.keywords || `${item.title}, ${item.conductingBody || item.department || ''}, Edufills`,
+      keywords: item.keywords || `${item.title}, ${orgName}, Edufills`,
       canonicalUrl,
       image,
       type: 'article',
       robots: item.robots || 'index, follow, max-image-preview:large, max-snippet:-1',
       jsonLd,
-      noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p><a href="/exams">View all latest exams</a></p></main>`,
+      noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p>Conducting Body: ${escapeHtml(orgName)}${item.lastDate ? ` | Last Date: ${escapeHtml(String(item.lastDate).slice(0, 10))}` : ''}</p><p><a href="/exams">View all latest exams</a> | <a href="/college-predictor">College Predictor</a> | <a href="/book-slot">Book Form Filling Slot</a></p></main>`,
     });
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

@@ -503,6 +503,38 @@ export default function ExamDetails() {
         canonical={canonicalUrl}
         image={exam.ogImage || `${SITE_URL}/seo-banner.jpg`}
         type="article"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Latest Exams', url: '/exams' },
+          { name: exam.title, url: `/exam/${cleanSlug}` },
+        ]}
+        schema={
+          String(primaryCat || '').toLowerCase() === 'sarkari'
+            ? {
+                '@context': 'https://schema.org',
+                '@type': 'JobPosting',
+                title: exam.title,
+                description:
+                  exam.metaDescription ||
+                  overviewText ||
+                  `Dates, fees, eligibility & official link for ${exam.title}.`,
+                hiringOrganization: {
+                  '@type': 'Organization',
+                  name: bodyName || 'Conducting Authority',
+                },
+                datePosted: exam.postDate || exam.createdAt,
+                ...(exam.lastDate || exam.lastDateToApply
+                  ? { validThrough: exam.lastDate || exam.lastDateToApply }
+                  : {}),
+                employmentType: 'FULL_TIME',
+                url: canonicalUrl,
+                jobLocation: {
+                  '@type': 'Place',
+                  address: { '@type': 'PostalAddress', addressCountry: 'IN' },
+                },
+              }
+            : null
+        }
       />
 
       <Header currentUser={authUser} />
@@ -916,7 +948,10 @@ export default function ExamDetails() {
                 </>
               ) : (
                 'Always verify details on the official exam portal.'
-              )}
+              )}{' '}
+              <Link to="/disclaimer" className="text-emerald-700 font-bold hover:underline">
+                Full Disclaimer
+              </Link>
             </p>
           </div>
         </section>

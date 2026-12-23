@@ -62,7 +62,7 @@ const BLOGS_PER_PAGE        = 12;
 const NEWSLETTER_COLLECTION = 'Newsletter_Subscribers';
 const SUBSCRIBE_COOLDOWN_MS = 30_000;
 const DEFAULT_OG_IMAGE      = `${SITE_URL}/og-blog-listing.jpg`;
-const FALLBACK_IMAGE        = 'https://placehold.co/800x500/EFF6FF/0F766E?text=Edufills+Blog';
+const FALLBACK_IMAGE        = '/default-blog.jpg';
 
 const apiUrl = (path) => `${API_BASE_URL}${path}`;
 
@@ -252,6 +252,7 @@ function BlogListingSEO({ blogs, pagination, activeCategory, searchTerm }) {
   const orgSchema = {
     '@context': 'https://schema.org',
     '@type':    'Organization',
+    '@id':      `${SITE_URL}/#organization`,
     name:        SITE_NAME,
     url:         SITE_URL,
     logo:        `${SITE_URL}/logo.png`,

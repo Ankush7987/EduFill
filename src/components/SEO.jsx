@@ -101,22 +101,6 @@ export default function SEO({
     ],
   };
 
-  const websiteSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    '@id': `${SITE_URL}/#website`,
-    name: 'Edufills',
-    alternateName: ['Edufill', 'EduFills'],
-    url: SITE_URL,
-    inLanguage: 'en-IN',
-    publisher: { '@id': `${SITE_URL}/#organization` },
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: `${SITE_URL}/exams?search={search_term_string}`,
-      'query-input': 'required name=search_term_string',
-    },
-  };
-
   const webpageSchema = !noindex
     ? {
         '@context': 'https://schema.org',
@@ -175,7 +159,6 @@ export default function SEO({
     ? []
     : [
         organizationSchema,
-        websiteSchema,
         webpageSchema,
         breadcrumbSchema,
         ...customSchemas,

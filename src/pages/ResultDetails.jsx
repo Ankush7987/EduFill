@@ -157,7 +157,22 @@ export default function ResultDetails() {
             ? `Check ${result.title} by ${result.board}. Official source: ${result.officialSourceDomain}. Required credentials and step-by-step instructions.`
             : 'Check official exam result links and instructions on Edufills.'
         }
-        url={`/results/${idOrSlug || ''}`}
+        keywords={
+          result
+            ? `${result.title}, ${result.board || ''}, exam result, official result link, Edufills`
+            : 'exam results, official result link, Edufills'
+        }
+        url={`/results/${result?.slug || idOrSlug || ''}`}
+        type="article"
+        breadcrumbs={
+          result
+            ? [
+                { name: 'Home', url: '/' },
+                { name: 'Exam Results', url: '/results' },
+                { name: result.title, url: `/results/${result.slug || idOrSlug || ''}` },
+              ]
+            : undefined
+        }
       />
 
       <Header currentUser={authUser} />
@@ -446,7 +461,10 @@ export default function ResultDetails() {
                 <div className="bg-white rounded-3xl border border-gray-200 p-4 flex items-start gap-3">
                   <ShieldAlert size={18} className="text-gray-500 shrink-0 mt-0.5" />
                   <p className="text-[11px] font-medium text-gray-600 leading-relaxed">
-                    <strong>Disclaimer:</strong> Edufills redirects you directly to official board/university websites. We do not scrape, store, or process roll numbers or personal result data.
+                    <strong>Disclaimer:</strong> Edufills redirects you directly to official board/university websites. We do not scrape, store, or process roll numbers or personal result data.{' '}
+                    <Link to="/disclaimer" className="text-emerald-700 font-bold hover:underline">
+                      Read Disclaimer
+                    </Link>
                   </p>
                 </div>
               </div>

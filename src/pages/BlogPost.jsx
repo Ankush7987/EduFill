@@ -317,7 +317,7 @@ export default function BlogPost() {
     articleSection: blog.category,
     keywords: blog.seoKeywords || blog.tags.join(', '),
     author: {
-      '@type': 'Person',
+      '@type': /edufill|team|editorial|staff|expert/i.test(blog.author || '') ? 'Organization' : 'Person',
       name: blog.author,
       ...(blog.authorUrl ? { url: blog.authorUrl } : {}),
     },

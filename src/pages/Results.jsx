@@ -152,16 +152,49 @@ export default function Results() {
     }
   };
 
+  const RESULTS_FAQS = useMemo(
+    () => [
+      {
+        question: 'Where do the result buttons on Edufills redirect?',
+        answer:
+          'Every result card and detail page on Edufills links directly to the conducting board, commission, or university official HTTPS website (such as .gov.in, .nic.in, or official .ac.in portals) and displays the exact officialSourceDomain.',
+      },
+      {
+        question: 'What details should I keep ready before checking my exam result?',
+        answer:
+          'Keep your Roll Number, Application/Registration Number, Date of Birth, and Admit Card handy. Each Edufills result detail page lists the required credentials specific to that examination.',
+      },
+      {
+        question: 'Why does an official result server load slowly right after declaration?',
+        answer:
+          'High simultaneous student traffic on board or NTA servers often causes temporary slowdowns on declaration day. When alternate official mirror servers are published by the authority, Edufills lists them clearly on the result detail page.',
+      },
+    ],
+    []
+  );
+
   const resultsSchema = useMemo(
     () => ({
       '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: 'Latest Exam Results 2026 | Edufills',
-      url: `${SITE_URL}/results`,
-      description:
-        'Check latest CBSE, NTA, SSC, State Board, Sarkari and University exam results via verified official .gov.in and .nic.in portal links on Edufills.',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: 'Latest Exam Results 2026 | Edufills',
+          url: `${SITE_URL}/results`,
+          description:
+            'Check latest CBSE, NTA, SSC, State Board, Sarkari and University exam results via verified official .gov.in and .nic.in portal links on Edufills.',
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: RESULTS_FAQS.map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+          })),
+        },
+      ],
     }),
-    []
+    [RESULTS_FAQS]
   );
 
   const hasActiveFilters = category !== 'All' || statusFilter !== 'All' || Boolean(debouncedSearch);
@@ -173,6 +206,10 @@ export default function Results() {
         description="Track declared and upcoming Board, NEET, JEE, CUET, SSC, Railway, University and State exam results with direct official server links and step-by-step guides."
         url="/results"
         keywords="exam results 2026, board results, sarkari result links, CBSE result, NTA result, university result, official result link, Edufills"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Exam Results', url: '/results' },
+        ]}
         schema={resultsSchema}
       />
 
@@ -529,8 +566,41 @@ export default function Results() {
             </>
           )}
 
+          {/* Visible AEO FAQ + Next-Step Links */}
+          <section
+            aria-label="Exam Results Frequently Asked Questions"
+            className="mt-10 rounded-3xl bg-white border border-gray-200 p-5 sm:p-6 shadow-sm space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-black text-gray-900">
+                Checking Exam Results — Common Questions
+              </h2>
+              <div className="flex flex-wrap gap-2 text-xs font-black">
+                <Link to="/college-predictor" className="text-emerald-700 hover:underline">
+                  College Predictor
+                </Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/exams" className="text-emerald-700 hover:underline">
+                  Upcoming Exams
+                </Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/tools" className="text-emerald-700 hover:underline">
+                  Document Tools
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {RESULTS_FAQS.map((faq) => (
+                <article key={faq.question} className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  <h3 className="text-xs sm:text-sm font-black text-gray-900 mb-1.5">{faq.question}</h3>
+                  <p className="text-xs text-gray-600 font-medium leading-relaxed">{faq.answer}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
           {/* Official-Source Non-Government Disclaimer */}
-          <div className="mt-10 rounded-3xl bg-white border border-gray-200 p-4 sm:p-5 flex items-start gap-3 shadow-sm">
+          <div className="mt-6 rounded-3xl bg-white border border-gray-200 p-4 sm:p-5 flex items-start gap-3 shadow-sm">
             <div className="w-9 h-9 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <ShieldAlert size={18} />
             </div>
@@ -538,7 +608,10 @@ export default function Results() {
               <p className="font-black text-gray-900 mb-0.5 flex items-center gap-1.5">
                 Official Source Disclaimer <Info size={13} className="text-gray-400" />
               </p>
-              Edufills is an independent student support platform and is not affiliated with any government board or examination body. We only link to official exam websites (such as <code>.gov.in</code>, <code>.nic.in</code>, or <code>.ac.in</code>) and never store your roll numbers or marksheets without your consent.
+              Edufills is an independent student support platform and is not affiliated with any government board or examination body. We only link to official exam websites (such as <code>.gov.in</code>, <code>.nic.in</code>, or <code>.ac.in</code>) and never store your roll numbers or marksheets without your consent.{' '}
+              <Link to="/disclaimer" className="font-bold text-emerald-700 hover:underline">
+                Read Full Disclaimer
+              </Link>
             </div>
           </div>
         </section>
