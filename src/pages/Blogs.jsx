@@ -671,7 +671,7 @@ export default function Blogs() {
       <Header currentUser={null} onOpenFeedback={() => {}} />
 
       {/* ── Hero ── */}
-      <section className="bg-gradient-to-br from-[#F0F7FF] via-white to-emerald-50 pt-6 sm:pt-10 md:pt-12 pb-8 sm:pb-14 md:pb-16 relative overflow-hidden border-b border-blue-50">
+      <section className="edufill-hero-soft pt-6 sm:pt-10 md:pt-12 pb-8 sm:pb-14 md:pb-16 relative overflow-hidden border-b border-gray-200/80">
         <div className="hidden sm:block absolute inset-0 pointer-events-none" aria-hidden="true">
           <div className="absolute top-10 left-[8%] w-24 h-24 bg-emerald-200/40 rounded-full blur-3xl" />
           <div className="absolute bottom-0 right-[12%] w-40 h-40 bg-blue-300/30 rounded-full blur-3xl" />

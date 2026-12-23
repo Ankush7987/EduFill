@@ -13,6 +13,7 @@ import { Loader2, AlertTriangle } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth } from './firebase';
 import { pingWebActivity } from './utils/userActivity';
+import { syncThemeForRoute } from './utils/theme';
 
 import HomePage from './pages/Home';
 
@@ -141,6 +142,7 @@ const ScrollToTop = () => {
   const { pathname } = useLocation();
 
   React.useEffect(() => {
+    syncThemeForRoute(pathname);
     window.scrollTo({
       top: 0,
       left: 0,

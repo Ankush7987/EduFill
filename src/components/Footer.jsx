@@ -84,7 +84,7 @@ export default function Footer() {
           {/* Brand */}
           <div className="lg:col-span-4">
             <Link to="/" className="mb-5 inline-flex items-center gap-3">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white shadow-lg shadow-emerald-900/20">
+              <span className="edufill-logo-pill flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 shadow-lg shadow-emerald-900/20">
                 <img
                   src="/edufill-brand-logo.svg?v=2"
                   alt="Edufills Logo"

@@ -38,6 +38,20 @@
     <meta name="twitter:image" content="https://edufills.com/seo-banner.jpg" />
 
     <meta name="google-adsense-account" content="ca-pub-8298718650080371">
+    <script>
+      (function () {
+        try {
+          var p = (window.location.pathname || '/').toLowerCase();
+          var excluded = ['/admin', '/admin-secret-panel', '/agent', '/write-blog', '/exam-results-admin'].some(function (prefix) {
+            return p === prefix || p.indexOf(prefix + '/') === 0;
+          });
+          if (!excluded && window.localStorage.getItem('edufill_reading_theme') === 'night') {
+            document.documentElement.classList.add('edufill-night');
+            document.documentElement.dataset.readingTheme = 'night';
+          }
+        } catch (e) {}
+      })();
+    </script>
 
     <script type="application/ld+json">
       {

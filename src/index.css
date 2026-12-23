@@ -2,15 +2,315 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --ef-canvas: #edf2ee;
+  --ef-surface: #f7f9f6;
+  --ef-surface-glass: rgba(247, 249, 246, 0.94);
+  --ef-surface-soft: rgba(247, 249, 246, 0.86);
+  --ef-subtle: #e5ece7;
+  --ef-border-subtle: #d5dfd8;
+  --ef-border-default: #c5d1c9;
+  --ef-ink-strong: #182430;
+  --ef-ink-body: #324150;
+  --ef-ink-muted: #506172;
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  html.edufill-night {
+    color-scheme: dark;
   }
 
   body {
     overflow-x: clip;
+    background-color: var(--ef-canvas);
+    color: var(--ef-ink-body);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
+}
+
+/* Default Calm Eye-Comfort Light Mode: eliminates glaring #FFFFFF & icy white canvases */
+.bg-\[\#F8FAFC\],
+.bg-\[\#f7fafc\],
+.bg-\[\#F7FAFC\],
+.bg-\[\#F4F7F9\],
+.bg-\[\#fafcfb\],
+.bg-\[\#F8F9FB\],
+.min-h-screen.bg-gray-50 {
+  background-color: var(--ef-canvas) !important;
+}
+
+.bg-white {
+  background-color: var(--ef-surface) !important;
+}
+
+.bg-white\/95,
+.bg-white\/90 {
+  background-color: var(--ef-surface-glass) !important;
+}
+
+.bg-white\/80 {
+  background-color: var(--ef-surface-soft) !important;
+}
+
+.hover\:bg-white:hover {
+  background-color: var(--ef-surface) !important;
+}
+
+.bg-gray-50:not(.min-h-screen),
+.bg-slate-50:not(.min-h-screen),
+.bg-gray-50\/70,
+.bg-gray-50\/90,
+.bg-gray-50\/60 {
+  background-color: var(--ef-subtle) !important;
+}
+
+.border-gray-100,
+.border-slate-100,
+.border-white {
+  border-color: var(--ef-border-subtle) !important;
+}
+
+.border-gray-200,
+.border-slate-200 {
+  border-color: var(--ef-border-default) !important;
+}
+
+.text-gray-950,
+.text-gray-900,
+.text-slate-900,
+.text-\[\#0f172a\] {
+  color: var(--ef-ink-strong) !important;
+}
+
+.text-gray-800,
+.text-slate-800 {
+  color: #243240 !important;
+}
+
+.text-gray-700,
+.text-slate-700,
+.text-gray-600,
+.text-slate-600 {
+  color: var(--ef-ink-body) !important;
+}
+
+/* Soft calm hero backdrop for light hero banners */
+.edufill-hero-soft {
+  background-image: linear-gradient(135deg, #ecf2ee 0%, #e4eee9 52%, #e3ecf2 100%) !important;
+}
+
+/* Logo pill always keeps a soft clean backing */
+.edufill-logo-pill {
+  background-color: #f4f7f4 !important;
+}
+
+/* Night / Eye-Care Dark Reading Mode (student-facing portal) */
+html.edufill-night body {
+  background-color: #0b121e;
+  color: #cbd5e1;
+}
+
+html.edufill-night .bg-\[\#F8FAFC\],
+html.edufill-night .bg-\[\#f7fafc\],
+html.edufill-night .bg-\[\#F7FAFC\],
+html.edufill-night .bg-\[\#F4F7F9\],
+html.edufill-night .bg-\[\#fafcfb\],
+html.edufill-night .bg-\[\#F8F9FB\],
+html.edufill-night .min-h-screen.bg-gray-50 {
+  background-color: #0b121e !important;
+  color: #cbd5e1;
+}
+
+html.edufill-night .bg-white {
+  background-color: #131d2d !important;
+  color: #dce5f2;
+}
+
+html.edufill-night .bg-white\/95,
+html.edufill-night .bg-white\/90,
+html.edufill-night .bg-white\/80 {
+  background-color: rgba(19, 29, 45, 0.94) !important;
+}
+
+html.edufill-night .hover\:bg-white:hover {
+  background-color: #182538 !important;
+}
+
+html.edufill-night .bg-gray-50:not(.min-h-screen),
+html.edufill-night .bg-slate-50:not(.min-h-screen),
+html.edufill-night .bg-gray-100,
+html.edufill-night .bg-slate-100,
+html.edufill-night .bg-gray-50\/70,
+html.edufill-night .bg-gray-50\/90,
+html.edufill-night .bg-gray-50\/60 {
+  background-color: #1a2639 !important;
+}
+
+html.edufill-night .hover\:bg-gray-50:hover,
+html.edufill-night .hover\:bg-gray-100:hover,
+html.edufill-night .hover\:bg-slate-50:hover {
+  background-color: #213047 !important;
+}
+
+html.edufill-night .edufill-hero-soft {
+  background-image: linear-gradient(135deg, #0c1524 0%, #101e2e 55%, #0d2122 100%) !important;
+  border-color: #1f2e42 !important;
+}
+
+html.edufill-night .border-gray-100,
+html.edufill-night .border-gray-200,
+html.edufill-night .border-slate-100,
+html.edufill-night .border-slate-200,
+html.edufill-night .border-blue-50,
+html.edufill-night .border-blue-100,
+html.edufill-night .border-emerald-100,
+html.edufill-night .border-emerald-200,
+html.edufill-night .border-amber-100,
+html.edufill-night .border-purple-100,
+html.edufill-night .border-rose-100,
+html.edufill-night .border-orange-100,
+html.edufill-night .border-teal-100,
+html.edufill-night .border-white {
+  border-color: #26354a !important;
+}
+
+html.edufill-night .text-gray-950,
+html.edufill-night .text-gray-900,
+html.edufill-night .text-slate-900,
+html.edufill-night .text-\[\#0f172a\],
+html.edufill-night .text-gray-800,
+html.edufill-night .text-slate-800 {
+  color: #e6edf6 !important;
+}
+
+html.edufill-night .text-gray-700,
+html.edufill-night .text-slate-700,
+html.edufill-night .text-gray-600,
+html.edufill-night .text-slate-600 {
+  color: #c0cdde !important;
+}
+
+html.edufill-night .text-gray-500,
+html.edufill-night .text-slate-500,
+html.edufill-night .text-gray-400,
+html.edufill-night .text-slate-400 {
+  color: #93a4ba !important;
+}
+
+html.edufill-night .bg-emerald-50,
+html.edufill-night .bg-emerald-50\/55,
+html.edufill-night .bg-emerald-50\/70,
+html.edufill-night .hover\:bg-emerald-50:hover,
+html.edufill-night .bg-teal-50 {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html.edufill-night .bg-blue-50,
+html.edufill-night .bg-indigo-50,
+html.edufill-night .hover\:bg-blue-50:hover,
+html.edufill-night .bg-cyan-50 {
+  background-color: rgba(59, 130, 246, 0.14) !important;
+}
+
+html.edufill-night .bg-purple-50,
+html.edufill-night .bg-purple-50\/40 {
+  background-color: rgba(168, 85, 247, 0.14) !important;
+}
+
+html.edufill-night .bg-amber-50,
+html.edufill-night .bg-orange-50,
+html.edufill-night .bg-orange-50\/45,
+html.edufill-night .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+html.edufill-night .bg-rose-50,
+html.edufill-night .bg-rose-50\/45,
+html.edufill-night .bg-red-50 {
+  background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+html.edufill-night .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+}
+html.edufill-night .bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.22) !important;
+}
+html.edufill-night .bg-purple-100 {
+  background-color: rgba(168, 85, 247, 0.22) !important;
+}
+html.edufill-night .bg-orange-100,
+html.edufill-night .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+}
+html.edufill-night .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.22) !important;
+}
+
+html.edufill-night .text-emerald-700,
+html.edufill-night .text-emerald-800 {
+  color: #34d399 !important;
+}
+html.edufill-night .text-blue-700,
+html.edufill-night .text-blue-600 {
+  color: #60a5fa !important;
+}
+html.edufill-night .text-purple-700,
+html.edufill-night .text-purple-800 {
+  color: #c084fc !important;
+}
+html.edufill-night .text-amber-700,
+html.edufill-night .text-amber-900,
+html.edufill-night .text-orange-700 {
+  color: #fbbf24 !important;
+}
+html.edufill-night .text-rose-700,
+html.edufill-night .text-red-600,
+html.edufill-night .text-red-800 {
+  color: #fb7185 !important;
+}
+html.edufill-night .text-teal-700 {
+  color: #2dd4bf !important;
+}
+
+html.edufill-night input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.edufill-night textarea,
+html.edufill-night select {
+  background-color: #182334 !important;
+  color: #e6edf6 !important;
+  border-color: #2d3e56 !important;
+}
+
+html.edufill-night input::placeholder,
+html.edufill-night textarea::placeholder {
+  color: #7e91aa !important;
+}
+
+html.edufill-night .edufill-article-prose h2,
+html.edufill-night .edufill-article-prose h3,
+html.edufill-night .edufill-article-prose h4,
+html.edufill-night .edufill-article-prose strong {
+  color: #e6edf6 !important;
+}
+
+html.edufill-night .edufill-article-prose p,
+html.edufill-night .edufill-article-prose li {
+  color: #c2cede !important;
+}
+
+html.edufill-night .edufill-article-prose blockquote {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  color: #d6e4f2 !important;
 }
 
 /* Markdown Tables and Text Styling */
@@ -33,20 +333,35 @@
 }
 
 .markdown-body th, .markdown-body td {
-  border: 1px solid #e5e7eb;
+  border: 1px solid #d5dfd8;
   padding: 0.5rem 0.85rem;
   text-align: left;
 }
 
 .markdown-body th {
-  background-color: #f9fafb;
+  background-color: #e5ece7;
   font-weight: 800;
-  color: #374151;
+  color: #243240;
 }
 
 .markdown-body strong {
   font-weight: 800;
-  color: #111827;
+  color: #182430;
+}
+
+html.edufill-night .markdown-body th,
+html.edufill-night .markdown-body td {
+  border-color: #2a3a52;
+  color: #cbd5e1;
+}
+
+html.edufill-night .markdown-body th {
+  background-color: #1a2639;
+  color: #e6edf6;
+}
+
+html.edufill-night .markdown-body strong {
+  color: #f1f5f9;
 }
 
 .no-scrollbar::-webkit-scrollbar {
