@@ -99,6 +99,22 @@ export default function About() {
               <p className="text-sm text-gray-500">Dedicated support for student queries.</p>
             </div>
           </section>
+
+          <section className="mt-10 rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm text-slate-700 space-y-3">
+            <h2 className="text-base font-black text-slate-900">
+              Platform Transparency &amp; Official Source Standards
+            </h2>
+            <p className="leading-relaxed">
+              Edufills is an <strong>independent student assistance platform</strong> and is not affiliated with NTA, UPSC, SSC, NMC, MCC, or any central or state government organization. All exam schedules, fee breakdowns, and result portals published on Edufills link directly to verified conducting authority HTTPS domains so students can confirm official notices firsthand.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1 text-xs font-bold">
+              <Link to="/exams" className="text-emerald-700 hover:underline">Latest Exam Alerts</Link>
+              <Link to="/results" className="text-emerald-700 hover:underline">Official Result Links</Link>
+              <Link to="/college-predictor" className="text-emerald-700 hover:underline">College Predictor</Link>
+              <Link to="/disclaimer" className="text-slate-700 hover:underline">Non-Government Disclaimer</Link>
+              <Link to="/privacy-policy" className="text-slate-700 hover:underline">Privacy Policy</Link>
+            </div>
+          </section>
         </main>
       </div>
     </>

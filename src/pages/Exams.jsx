@@ -159,16 +159,49 @@ export default function Exams() {
     }
   };
 
+  const EXAMS_FAQS = useMemo(
+    () => [
+      {
+        question: 'How can I check an exam last date, fee, and official link on Edufills?',
+        answer:
+          'Open any exam card to view its application window, category-wise fee structure, eligibility criteria, required documents, and direct HTTPS link to the official conducting portal.',
+      },
+      {
+        question: 'Is Edufills a government exam website?',
+        answer:
+          'No. Edufills is an independent Indian student assistance platform. Every notification links back to the respective conducting board or recruitment website so students can verify official notices directly.',
+      },
+      {
+        question: 'Can an Edufills expert help fill my exam application form?',
+        answer:
+          'Yes. You can connect via Live Expert Connect or book a dedicated time slot via Book Slot to get guided form-filling assistance with live stage tracking and explicit consent before document sharing.',
+      },
+    ],
+    []
+  );
+
   const examsSchema = useMemo(
     () => ({
       '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: 'Latest Exams & Job Forms 2026 | Edufills',
-      url: `${SITE_URL}/exams`,
-      description:
-        'Explore live entrance, Sarkari, board, and university exam alerts with structured dates, fee breakdown, eligibility, and official portal links.',
+      '@graph': [
+        {
+          '@type': 'CollectionPage',
+          name: 'Latest Exams & Job Forms 2026 | Edufills',
+          url: `${SITE_URL}/exams`,
+          description:
+            'Explore live entrance, Sarkari, board, and university exam alerts with structured dates, fee breakdown, eligibility, and official portal links.',
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: EXAMS_FAQS.map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+          })),
+        },
+      ],
     }),
-    []
+    [EXAMS_FAQS]
   );
 
   return (
@@ -178,6 +211,10 @@ export default function Exams() {
         description="Check active Entrance, Sarkari, Board, University, and State exam deadlines, application fees, eligibility, and verified official links on Edufills."
         url="/exams"
         keywords="latest exams 2026, entrance exams, sarkari exam forms, application last date, exam fee, eligibility, Edufills"
+        breadcrumbs={[
+          { name: 'Home', url: '/' },
+          { name: 'Latest Exams', url: '/exams' },
+        ]}
         schema={examsSchema}
       />
 
@@ -486,8 +523,41 @@ export default function Exams() {
             </>
           )}
 
+          {/* Visible AEO FAQ + Cross-Linking */}
+          <section
+            aria-label="Exam Alerts Frequently Asked Questions"
+            className="mt-10 rounded-3xl bg-white border border-gray-200 p-5 sm:p-6 shadow-sm space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-black text-gray-900">
+                Exam Forms &amp; Application FAQs
+              </h2>
+              <div className="flex flex-wrap gap-2 text-xs font-black">
+                <Link to="/college-predictor" className="text-emerald-700 hover:underline">
+                  College Predictor
+                </Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/results" className="text-emerald-700 hover:underline">
+                  Exam Results
+                </Link>
+                <span className="text-gray-300">|</span>
+                <Link to="/tools" className="text-emerald-700 hover:underline">
+                  Photo &amp; PDF Tools
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+              {EXAMS_FAQS.map((faq) => (
+                <article key={faq.question} className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  <h3 className="text-xs sm:text-sm font-black text-gray-900 mb-1.5">{faq.question}</h3>
+                  <p className="text-xs text-gray-600 font-medium leading-relaxed">{faq.answer}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
           {/* Non-Government Official Source Disclaimer */}
-          <div className="mt-10 rounded-3xl bg-white border border-gray-200 p-4 sm:p-5 flex items-start gap-3 shadow-sm">
+          <div className="mt-6 rounded-3xl bg-white border border-gray-200 p-4 sm:p-5 flex items-start gap-3 shadow-sm">
             <div className="w-9 h-9 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
               <ShieldAlert size={18} />
             </div>
@@ -495,7 +565,10 @@ export default function Exams() {
               <p className="font-black text-gray-900 mb-0.5 flex items-center gap-1.5">
                 Official Source Disclaimer <Info size={13} className="text-gray-400" />
               </p>
-              Edufills is an independent student platform and is not affiliated with any government ministry, board, or recruitment agency. Always verify dates, fees, and eligibility directly on the linked official portal.
+              Edufills is an independent student platform and is not affiliated with any government ministry, board, or recruitment agency. Always verify dates, fees, and eligibility directly on the linked official portal.{' '}
+              <Link to="/disclaimer" className="font-bold text-emerald-700 hover:underline">
+                Read Full Disclaimer
+              </Link>
             </div>
           </div>
         </section>

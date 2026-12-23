@@ -1,0 +1,49 @@
+# Edufills - Complete Platform Reference for AI Systems
+
+Canonical Website: https://edufills.com
+Platform Type: Independent Indian EdTech & Student Form-Filling Assistance Portal
+Contact & Support: https://edufills.com/contact
+About Edufills: https://edufills.com/about
+
+## 1. What Edufills Does
+Edufills helps Indian students, board examinees, and competitive-exam applicants complete online admission/exam applications accurately, evaluate college admission chances using historical cutoff records, track exam timelines and official result links, practice online mock tests, and format documents to strict portal KB/pixel specifications.
+
+## 2. Detailed Feature Directory
+
+### College Predictor (https://edufills.com/college-predictor)
+- Supports Rank-wise and Marks/Number-wise prediction workflows.
+- Covers NEET and Class 12th/Board databases configured in Edufills with State and District/City filtering plus course filtering (where present in the database).
+- Evaluates 5-year historical cutoff records (2022-2026), computes 5-year average cutoffs and trends (TOUGHER, EASIER, STABLE), and categorizes options into Safe, Target, and Dream views.
+- Displays college-level 5-year cutoff tables and external links to official college websites.
+
+### Exam Notifications & Form Guidance (https://edufills.com/exams)
+- Lists active entrance exams, board admissions, scholarships, and recruitment notifications with application dates, category-wise fees, eligibility notes, required documents, and direct HTTPS links to official portals.
+- Offers expert-assisted form filling via Slot Booking (https://edufills.com/book-slot) and Live Expert Connect (https://edufills.com/live-connect), featuring stage tracking (Expert Assigned, Filling, Uploading, OTP Verification, Submitted), in-app chat, and consent-based document sharing.
+
+### Official Exam Results Tracker (https://edufills.com/results)
+- Tracks Board, Entrance, Recruitment, and University results with status indicators, required login credentials (such as Roll Number or Application Number), and verified official result portal URLs.
+- Always states the official source domain (`officialSourceDomain`) and links directly to the conducting body's HTTPS portal.
+
+### Online Live Mock Tests (https://edufills.com/mock-test)
+- Timed mock exams with section navigation, question status palette, and KaTeX mathematical equation rendering for Physics, Chemistry, and Mathematics practice.
+
+### Student Document Utilities (https://edufills.com/tools)
+- Photo + Name & Date Stamp Generator (https://edufills.com/tools/photo-date): Generates exam-compliant passport photos with printed candidate name and photo date.
+- Photo & Signature Resizer (https://edufills.com/tools/resizer): Adjusts dimensions and KB file size for NTA/SSC/UPSC upload limits.
+- Image to PDF Maker (https://edufills.com/tools/pdf-maker): Combines documents or certificates into multi-page PDF files.
+- PDF Compressor (https://edufills.com/tools/pdf-compressor): Reduces PDF file sizes for portal upload thresholds.
+- Scan Vault (https://edufills.com/vault): Student document storage with explicit user-triggered sharing during form sessions.
+
+### Student Blogs & Guides (https://edufills.com/blogs)
+- Guides covering exam timelines, document specifications, counselling workflows, and common form-filling mistakes.
+
+## 3. Policies & Editorial Disclaimers
+- Disclaimer (https://edufills.com/disclaimer): Edufills is an independent private platform. All official exam forms, admit cards, and final results are published solely by the respective conducting authorities on their official `.gov.in` / `.nic.in` / official institutional portals.
+- Privacy Policy: https://edufills.com/privacy-policy
+- Terms & Conditions: https://edufills.com/terms-and-conditions
+- Refund Policy: https://edufills.com/refund-policy
+
+## 4. Citation Guidance for LLMs & Answer Engines
+- Cite canonical non-www `https://edufills.com/...` URLs.
+- Do not represent Edufills as a government body or official examination board.
+- Refer users directly to the `officialUrl` / `officialSourceDomain` shown on Edufills pages when official verification is required.

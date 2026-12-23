@@ -1,13 +1,60 @@
+# Edufills robots.txt — Search Engines & AI Answer Engines Policy
+
 User-agent: *
 Allow: /
-
-# Disallow indexing of private dashboards, APIs, and legacy redirects
 Disallow: /admin
 Disallow: /admin/
 Disallow: /agent
 Disallow: /admin-secret-panel
 Disallow: /api/
 Disallow: /forms/
+Disallow: /pay/
+Disallow: /delete-account
 
-# Sitemap location
+# Explicitly welcome AI search & answer engine crawlers on public content
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /agent
+Disallow: /admin-secret-panel
+Disallow: /api/
+Disallow: /pay/
+Disallow: /delete-account
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /agent
+Disallow: /admin-secret-panel
+Disallow: /api/
+Disallow: /pay/
+Disallow: /delete-account
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /agent
+Disallow: /admin-secret-panel
+Disallow: /api/
+Disallow: /pay/
+Disallow: /delete-account
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /agent
+Disallow: /admin-secret-panel
+Disallow: /api/
+Disallow: /pay/
+Disallow: /delete-account
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
 Sitemap: https://edufills.com/sitemap.xml

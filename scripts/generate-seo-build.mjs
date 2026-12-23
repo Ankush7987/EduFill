@@ -347,10 +347,11 @@ function injectRouteSeo(baseHtml, routeMeta) {
   html = replaceMetaTag(html, 'property', 'og:title', routeMeta.title);
   html = replaceMetaTag(html, 'property', 'og:description', routeMeta.description);
   html = replaceMetaTag(html, 'property', 'og:image', routeMeta.image);
-  html = replaceMetaTag(html, 'property', 'twitter:url', canonicalUrl);
-  html = replaceMetaTag(html, 'property', 'twitter:title', routeMeta.title);
-  html = replaceMetaTag(html, 'property', 'twitter:description', routeMeta.description);
-  html = replaceMetaTag(html, 'property', 'twitter:image', routeMeta.image);
+  html = replaceMetaTag(html, 'name', 'twitter:card', 'summary_large_image');
+  html = replaceMetaTag(html, 'name', 'twitter:url', canonicalUrl);
+  html = replaceMetaTag(html, 'name', 'twitter:title', routeMeta.title);
+  html = replaceMetaTag(html, 'name', 'twitter:description', routeMeta.description);
+  html = replaceMetaTag(html, 'name', 'twitter:image', routeMeta.image);
 
   const canonicalRegex = /<link\s+rel=["']canonical["'][^>]*>/i;
   const canonicalTag = `<link rel="canonical" href="${escapeHtml(canonicalUrl)}" />`;
@@ -359,9 +360,10 @@ function injectRouteSeo(baseHtml, routeMeta) {
     : html.replace('</head>', `    ${canonicalTag}\n  </head>`);
 
   const noscriptBlock = `<noscript>
-      <main style="padding: 24px; max-width: 960px; margin: 0 auto; font-family: sans-serif;">
+      <main style="padding: 24px; max-width: 960px; margin: 0 auto; font-family: sans-serif; line-height: 1.6;">
         <h1>${escapeHtml(routeMeta.h1)}</h1>
         <p>${escapeHtml(routeMeta.summary)}</p>
+        <p><strong>Platform Notice:</strong> Edufills is an independent student assistance portal in India (not affiliated with NTA, UPSC, SSC, or any government body). Always verify final notices on official conducting portals linked inside each page.</p>
         <nav aria-label="Edufills Links">
           <a href="/">Home</a> |
           <a href="/exams">Latest Exams</a> |
@@ -369,9 +371,10 @@ function injectRouteSeo(baseHtml, routeMeta) {
           <a href="/blogs">Blogs</a> |
           <a href="/college-predictor">College Predictor</a> |
           <a href="/mock-test">Mock Tests</a> |
-          <a href="/tools">Tools</a> |
+          <a href="/tools">Document Tools</a> |
           <a href="/offline-camp">Offline Camp</a> |
-          <a href="/book-slot">Book Slot</a>
+          <a href="/book-slot">Book Slot</a> |
+          <a href="/disclaimer">Disclaimer</a>
         </nav>
       </main>
     </noscript>`;

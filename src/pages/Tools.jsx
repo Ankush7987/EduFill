@@ -18,7 +18,6 @@ import {
   SlidersHorizontal,
   Download,
   UserCheck,
-  Star,
   LayoutGrid,
   Camera,
   CalendarDays,
@@ -216,6 +215,27 @@ export default function Tools() {
     window.scrollTo(0, 0);
   }, []);
 
+  const TOOLS_FAQS = useMemo(
+    () => [
+      {
+        question: 'Can I add my Name and Date of Photo for NEET, SSC, or UPSC forms?',
+        answer:
+          'Yes. The Name & Date on Photo tool formats passport-size photographs with crisp printed candidate name and photo date strips ready for Indian exam portals.',
+      },
+      {
+        question: 'How do I resize my photo or signature to exact KB limits like 10 KB–200 KB?',
+        answer:
+          'Use the Photo & Signature Resizer to adjust pixel dimensions and target file size in KB before uploading to NTA, SSC, UPSC, or university admission portals.',
+      },
+      {
+        question: 'Are Image to PDF Maker and PDF Compressor safe for sensitive documents?',
+        answer:
+          'Yes. These utilities are designed for student exam form preparation without adding promotional watermarks, and Edufills never publishes your uploaded personal files.',
+      },
+    ],
+    []
+  );
+
   const toolsSchema = useMemo(() => ({
     '@context': 'https://schema.org',
     '@graph': [
@@ -246,8 +266,16 @@ export default function Tools() {
           },
         })),
       },
+      {
+        '@type': 'FAQPage',
+        mainEntity: TOOLS_FAQS.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+        })),
+      },
     ],
-  }), []);
+  }), [TOOLS_FAQS]);
 
   const categoryCounts = useMemo(() => {
     return CATEGORIES.reduce((acc, category) => {
@@ -635,14 +663,31 @@ export default function Tools() {
             </div>
           </div>
 
+          {/* Visible AEO FAQ & Cross-Links */}
+          <div className="mb-8 rounded-3xl border border-gray-200 bg-white p-6 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <h2 className="text-lg font-black text-gray-900">
+                Document Preparation FAQs
+              </h2>
+              <div className="flex flex-wrap gap-3 text-xs font-black">
+                <Link to="/exams" className="text-emerald-700 hover:underline">Latest Exam Forms</Link>
+                <Link to="/college-predictor" className="text-emerald-700 hover:underline">College Predictor</Link>
+                <Link to="/book-slot" className="text-emerald-700 hover:underline">Book Form Slot</Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {TOOLS_FAQS.map((faq) => (
+                <article key={faq.question} className="rounded-2xl bg-slate-50 border border-slate-200 p-4">
+                  <h3 className="text-xs sm:text-sm font-black text-gray-900 mb-1.5">{faq.question}</h3>
+                  <p className="text-xs text-gray-600 font-medium leading-relaxed">{faq.answer}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+
           <div className="mt-5 flex flex-col sm:flex-row items-center justify-center gap-2 text-gray-700 font-bold text-sm">
             <ShieldCheck size={18} className="text-emerald-600" />
-            <span>Trusted by 50,000+ Students Across India</span>
-            <span className="hidden sm:inline mx-2">|</span>
-            <span className="text-yellow-500 flex items-center gap-0.5">
-              {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={15} fill="currentColor" />)}
-            </span>
-            <span>4.8/5</span>
+            <span>Built for Indian Exam Portal Specifications • Privacy-First Processing • Free Student Utilities</span>
           </div>
         </section>
       </main>
