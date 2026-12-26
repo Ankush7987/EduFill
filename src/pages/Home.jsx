@@ -287,10 +287,10 @@ export default function HomePage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans relative selection:bg-emerald-200 pb-24 lg:pb-0 overflow-x-hidden">
       <SEO
-        title="Edufills | India's #1 Online Form Filling, College Predictor & PYQ Mock Tests"
-        description="Edufills helps students fill NEET, JEE, CUET and college admission forms online with privacy-first expert support, secure in-app chat, slot booking, college predictor and live PYQ mock tests."
+        title="Edufills | Online Form Filling & College Predictor"
+        description="Edufills helps students fill NEET, JEE, CUET and college admission forms online with privacy-first expert support, exam alerts, official result links, college predictor and PYQ mock tests."
         url="/"
-        keywords="Edufills, Edufill, online form filling, NEET form filling, JEE form filling, CUET form filling, secure form filling, cyber cafe alternative, college predictor, PYQ mock test, campus drive"
+        keywords="Edufills, Edufill, online form filling, NEET form filling, JEE form filling, CUET form filling, secure form filling, college predictor, PYQ mock test"
         image={`${SITE_URL}/seo-banner.jpg`}
         schema={homeSchema}
       />

@@ -125,20 +125,22 @@ export default function Footer() {
             </div>
 
             {/* ERROR-FREE CUSTOM SOCIAL ICONS */}
-            <div className="mt-6 flex items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               {[
-                { icon: <YoutubeIcon size={17} />, href: 'https://www.youtube.com/channel/UCJ7CAoqsawF-6fTI4Z9q1uQ' },
-                { icon: <TwitterIcon size={17} />, href: 'https://x.com/EduFills' },
-                { icon: <LinkedinIcon size={17} />, href: 'https://www.linkedin.com/company/edufills/?viewAsMember=true' },
-                { icon: <InstagramIcon size={17} />, href: 'https://www.instagram.com/edufills?igsh=dDl4NHg5NTZmaG83' },
-              ].map((item, index) => (
+                { icon: <YoutubeIcon size={17} />, href: 'https://youtube.com/@edufills', label: 'Edufills YouTube' },
+                { icon: <InstagramIcon size={17} />, href: 'https://www.instagram.com/edufills/', label: 'Edufills Instagram' },
+                { icon: <MessageCircle size={17} />, href: 'https://whatsapp.com/channel/0029VbE7RxoDzgTD2CJJkv1R', label: 'Edufills WhatsApp Channel' },
+                { icon: <TwitterIcon size={17} />, href: 'https://x.com/EduFills', label: 'Edufills X' },
+                { icon: <LinkedinIcon size={17} />, href: 'https://www.linkedin.com/company/edufills/', label: 'Edufills LinkedIn' },
+              ].map((item) => (
                 <a
-                  key={index}
+                  key={item.label}
                   href={item.href}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-slate-300 transition hover:border-emerald-400/40 hover:bg-emerald-500/15 hover:text-emerald-300"
-                  aria-label="Edufills social link"
+                  aria-label={item.label}
+                  title={item.label}
                 >
                   {item.icon}
                 </a>
@@ -228,6 +230,19 @@ export default function Footer() {
           <MiniFooterFeature icon={<ShieldCheck size={18} />} title="Secure Form Filling" desc="Privacy-first expert support" />
           <MiniFooterFeature icon={<Building2 size={18} />} title="Campus Drive" desc="For schools & institutes" />
           <MiniFooterFeature icon={<BriefcaseBusiness size={18} />} title="Student Tools" desc="Predictor, mock tests & more" />
+        </div>
+
+        {/* Verified Official Exam Authority References */}
+        <div className="mt-6 flex flex-wrap items-center justify-center md:justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-3 text-xs text-slate-400">
+          <span className="font-bold text-slate-300">
+            Official Conducting Portals (Independent Reference):
+          </span>
+          <div className="flex flex-wrap items-center gap-4 font-semibold">
+            <a href="https://exams.nta.ac.in/" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline-offset-2 hover:underline">NTA Exams</a>
+            <a href="https://mcc.nic.in/" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline-offset-2 hover:underline">MCC Counselling</a>
+            <a href="https://upsc.gov.in/" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline-offset-2 hover:underline">UPSC</a>
+            <a href="https://ssc.gov.in/" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-300 underline-offset-2 hover:underline">SSC</a>
+          </div>
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-center md:flex-row md:text-left">

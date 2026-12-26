@@ -93,7 +93,12 @@ function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, 
   }
 
   if (noscriptHtml) {
-    html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, `<noscript>${noscriptHtml}</noscript>`);
+    if (/<div id="root">[\s\S]*?<\/div>/i.test(html)) {
+      html = html.replace(/<div id="root">[\s\S]*?<\/div>/i, `<div id="root">${noscriptHtml}</div>`);
+    }
+    if (/<noscript>[\s\S]*?<\/noscript>/i.test(html)) {
+      html = html.replace(/<noscript>[\s\S]*?<\/noscript>/i, `<noscript>${noscriptHtml}</noscript>`);
+    }
   }
 
   return html;

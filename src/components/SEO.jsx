@@ -32,7 +32,7 @@ function normalizeSchema(schema) {
 }
 
 export default function SEO({
-  title = "Edufills | India's #1 Online Form Filling & Exam Portal",
+  title = 'Edufills | Online Form Filling & Exam Portal',
   description = 'Edufills helps students fill NEET, JEE, CUET & govt exam forms online with privacy-first expert support, exam results, college predictor, mock tests and document tools.',
   keywords = 'Edufills, Edufill, exam form filling, NEET form, JEE form, CUET form, latest jobs, exam results, exam updates, college predictor, mock tests',
   url = '/',
@@ -94,10 +94,12 @@ export default function SEO({
       availableLanguage: ['English', 'Hindi'],
     },
     sameAs: [
-      'https://www.instagram.com/edufills',
+      'https://www.instagram.com/edufills/',
+      'https://youtube.com/@edufills',
+      'https://www.facebook.com/share/1FiUwkaVKV/',
+      'https://whatsapp.com/channel/0029VbE7RxoDzgTD2CJJkv1R',
       'https://x.com/EduFills',
       'https://www.linkedin.com/company/edufills/',
-      'https://www.youtube.com/channel/UCJ7CAoqsawF-6fTI4Z9q1uQ',
     ],
   };
 
