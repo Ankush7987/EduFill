@@ -109,7 +109,7 @@ const TRUST_POINTS = [
   {
     icon: <ShieldCheck size={22} />,
     title: 'Privacy First',
-    desc: 'Encrypted Vault docs aur clear receipt.',
+    desc: 'Vault docs aur clear receipt.',
   },
   {
     icon: <FileText size={22} />,
@@ -931,7 +931,7 @@ export default function LiveConnect() {
     <div className="min-h-screen bg-[#F7FAFC] flex flex-col font-sans relative overflow-x-clip selection:bg-emerald-200/70 pb-12 lg:pb-0">
       <SEO
         title="Live Form Expert | Privacy-First Online Form Filling | Edufills"
-        description="Connect instantly with Edufills verified live form experts for NEET, JEE, CUET & college admission form filling with encrypted in-app chat, OTP safety, and document support."
+        description="Connect instantly with Edufills verified live form experts for NEET, JEE, CUET & college admission form filling with private in-app chat, AES-256-GCM OTP protection, and document support."
         keywords="live form expert, online form filling expert, NEET form filling help, JEE form expert, privacy-first form filling, Edufills, Edufill"
         url="/live-connect"
         breadcrumbs={[

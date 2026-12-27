@@ -1682,7 +1682,7 @@ export default function AuthVaultWeb() {
                       <ShieldCheck size={20}/>
                     </div>
                     <div>
-                      <h4 className="text-sm font-black text-gray-900 mb-1">Encrypted Storage</h4>
+                      <h4 className="text-sm font-black text-gray-900 mb-1">HTTPS &amp; Consent-Gated</h4>
                       <p className="text-[10px] font-semibold text-gray-500">Bank-level 256-bit encryption keeps your data secure.</p>
                     </div>
                   </div>
