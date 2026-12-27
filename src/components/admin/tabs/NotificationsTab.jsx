@@ -26,12 +26,9 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db } from '../../../firebase';
+import { getApiBaseUrl } from '../../../utils/apiBase';
 
-const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL ||
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.DEV ? 'http://localhost:5000' : '')
-).replace(/\/$/, '');
+const API_BASE = getApiBaseUrl();
 
 const NOTIFICATION_TYPES = [
   { id: 'exam', label: 'Exam Alert' },

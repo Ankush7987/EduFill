@@ -1,9 +1,11 @@
 const PROD_API_URL = 'https://edufill-server.onrender.com';
 const LOCAL_API_URL = 'http://localhost:5000';
+const PROD_HOSTNAMES = new Set(['edufills.com', 'www.edufills.com']);
 
 /**
  * Resolves backend API base URL consistently across local dev/preview and production.
  * Strips trailing slashes and any accidental `/api` suffix so callers can append `/api/...`.
+ * Preview / non-production hosts NEVER silently fall back to PROD_API_URL when env vars are missing.
  */
 export function getApiBaseUrl() {
   const configured = (
@@ -29,7 +31,20 @@ export function getApiBaseUrl() {
     return LOCAL_API_URL;
   }
 
-  return PROD_API_URL;
+  if (
+    typeof window !== 'undefined' &&
+    (PROD_HOSTNAMES.has(window.location.hostname.toLowerCase()) ||
+      import.meta.env.VITE_ALLOW_PROD_API_FALLBACK === 'true')
+  ) {
+    return PROD_API_URL;
+  }
+
+  if (typeof console !== 'undefined') {
+    console.error(
+      'Preview API configuration missing: set VITE_API_BASE_URL in Vercel Preview environment variables (production fallback is blocked on non-production domains).'
+    );
+  }
+  return '';
 }
 
 /**
