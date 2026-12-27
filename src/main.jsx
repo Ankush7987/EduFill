@@ -4,9 +4,6 @@ import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./index.css";
 
-// Global Math CSS imported once for the whole app
-import "katex/dist/katex.min.css";
-
 const rootElement = document.getElementById("root");
 
 if (!rootElement) {

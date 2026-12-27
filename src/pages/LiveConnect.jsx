@@ -1052,7 +1052,7 @@ export default function LiveConnect() {
 
           <p className="text-xs min-[380px]:text-sm sm:text-lg text-gray-600 font-semibold leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-4 sm:mb-7">
             Expert aapka form aapke Document Vault ke saath bina line me lage error-free fill karega.
-            Live status aur confirmation aapko yahin aur Vault me milenge.
+            Live status aur confirmation aapko yahin aur Vault me milenge. <span className="inline-block font-black text-emerald-700">(&#8377;50 Service Fee + Official Exam Fee)</span>
           </p>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-3xl mx-auto lg:mx-0 mb-2 sm:mb-7">

@@ -168,7 +168,7 @@ export default function HeroSection() {
                   {item.icon}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight">{item.title}</h3>
+                  <p className="text-[11px] sm:text-xs font-black text-gray-900 leading-tight">{item.title}</p>
                   <p className="hidden sm:block text-[10px] text-gray-500 font-semibold leading-relaxed mt-1">{item.desc}</p>
                 </div>
               </div>

@@ -1,25 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { addDoc, collection, doc, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 
 import { db, auth } from '../firebase';
 import SEO from '../components/SEO';
-import Chatbot from '../components/Chatbot';
 import Footer from '../components/Footer.jsx';
 
 import Header from '../components/home/Header';
-import FeedbackModal from '../components/home/FeedbackModal';
-import CounsellingModal from '../components/home/CounsellingModal';
-import CounsellingPlansSection from '../components/home/CounsellingPlansSection';
 import HeroSection from '../components/home/HeroSection';
 import ProductCardsSection from '../components/home/ProductCardsSection';
 import TrustStrip from '../components/home/TrustStrip';
-import HowItWorksSection from '../components/home/HowItWorksSection';
-import ExamSlotSection from '../components/home/ExamSlotSection';
-import LatestResultsSection from '../components/home/LatestResultsSection';
-import StatsSection from '../components/home/StatsSection';
-import FaqFeedbackCtaSection from '../components/home/FaqFeedbackCtaSection';
+
+const Chatbot = lazy(() => import('../components/Chatbot'));
+const FeedbackModal = lazy(() => import('../components/home/FeedbackModal'));
+const CounsellingModal = lazy(() => import('../components/home/CounsellingModal'));
+const CounsellingPlansSection = lazy(() => import('../components/home/CounsellingPlansSection'));
+const HowItWorksSection = lazy(() => import('../components/home/HowItWorksSection'));
+const ExamSlotSection = lazy(() => import('../components/home/ExamSlotSection'));
+const LatestResultsSection = lazy(() => import('../components/home/LatestResultsSection'));
+const StatsSection = lazy(() => import('../components/home/StatsSection'));
+const FaqFeedbackCtaSection = lazy(() => import('../components/home/FaqFeedbackCtaSection'));
 
 import { defaultContentFallback, examLayoutConfig, faqs } from '../data/homeData';
 import { sanitizeText, scrollToSelector } from '../data/homeUtils';
@@ -295,20 +296,22 @@ export default function HomePage() {
         schema={homeSchema}
       />
 
-      <CounsellingModal
-        isOpen={isCounsellingModalOpen}
-        onClose={() => setIsCounsellingModalOpen(false)}
-      />
+      <Suspense fallback={null}>
+        <CounsellingModal
+          isOpen={isCounsellingModalOpen}
+          onClose={() => setIsCounsellingModalOpen(false)}
+        />
 
-      <FeedbackModal
-        isOpen={feedbackOpen}
-        type={feedbackType}
-        form={feedbackForm}
-        loading={feedbackLoading}
-        onClose={closeFeedback}
-        onSubmit={handleFeedbackSubmit}
-        onChange={setFeedbackForm}
-      />
+        <FeedbackModal
+          isOpen={feedbackOpen}
+          type={feedbackType}
+          form={feedbackForm}
+          loading={feedbackLoading}
+          onClose={closeFeedback}
+          onSubmit={handleFeedbackSubmit}
+          onChange={setFeedbackForm}
+        />
+      </Suspense>
 
       <Header currentUser={currentUser} onOpenFeedback={openFeedback} />
 
@@ -348,22 +351,26 @@ export default function HomePage() {
         <HeroSection />
         <ProductCardsSection onGoToProduct={goToProduct} />
         <TrustStrip />
-        <HowItWorksSection />
-        <ExamSlotSection exams={finalExamsData} onOpenExamPage={handleOpenExamPage} />
-        <LatestResultsSection />
-        <CounsellingPlansSection onOpenCounselling={() => setIsCounsellingModalOpen(true)} />
-        <StatsSection />
-        <FaqFeedbackCtaSection
-          openFAQ={openFAQ}
-          setOpenFAQ={setOpenFAQ}
-          onOpenFeedback={openFeedback}
-        />
+        <Suspense fallback={<div className="min-h-[320px]" aria-hidden="true" />}>
+          <HowItWorksSection />
+          <ExamSlotSection exams={finalExamsData} onOpenExamPage={handleOpenExamPage} />
+          <LatestResultsSection />
+          <CounsellingPlansSection onOpenCounselling={() => setIsCounsellingModalOpen(true)} />
+          <StatsSection />
+          <FaqFeedbackCtaSection
+            openFAQ={openFAQ}
+            setOpenFAQ={setOpenFAQ}
+            onOpenFeedback={openFeedback}
+          />
+        </Suspense>
       </main>
 
       <Footer />
 
       <div data-edufill-chatbot-offset>
-        {Chatbot ? <Chatbot /> : null}
+        <Suspense fallback={null}>
+          <Chatbot />
+        </Suspense>
       </div>
 
       <style>{`

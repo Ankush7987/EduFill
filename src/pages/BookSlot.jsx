@@ -741,6 +741,9 @@ export default function BookSlot() {
               <p className="text-sm sm:text-base md:text-lg text-slate-600 font-semibold leading-relaxed max-w-2xl">
                 Fill your details and choose an available time slot for expert form-filling support.
               </p>
+              <div className="mt-4 inline-flex items-center gap-2 rounded-2xl border border-emerald-200 bg-white/90 px-4 py-2 text-xs sm:text-sm font-black text-emerald-800 shadow-sm">
+                Transparent Fee: &#8377;50 Service Fee + Official Exam Fee
+              </div>
             </div>
 
             <div className="hidden lg:block relative h-52">

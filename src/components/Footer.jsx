@@ -88,8 +88,11 @@ export default function Footer() {
                 <img
                   src="/edufill-brand-logo.svg?v=2"
                   alt="Edufills Logo"
+                  width="40"
+                  height="40"
                   className="h-10 w-10 object-contain"
                   loading="lazy"
+                  decoding="async"
                 />
               </span>
               <span className="text-3xl font-black tracking-tight text-white">

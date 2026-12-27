@@ -11,7 +11,7 @@ export default function StatsSection() {
           <div className="flex items-center justify-center lg:justify-start gap-3">
             <div className="flex -space-x-3">
               {[3, 8, 12, 22].map((img) => (
-                <img key={img} src={`https://i.pravatar.cc/80?img=${img}`} alt="Student" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white" />
+                <img key={img} src={`https://i.pravatar.cc/80?img=${img}`} alt="Student" width="40" height="40" loading="lazy" decoding="async" className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white" />
               ))}
             </div>
             <span className="text-xs font-black bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full">+25K</span>
