@@ -57,14 +57,6 @@ export default function ProductCardsSection({ onGoToProduct }) {
             <article
               key={card.title}
               onClick={() => handleCardOpen(card)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleCardOpen(card);
-                }
-              }}
               className={`relative cursor-pointer rounded-[1.35rem] sm:rounded-[1.7rem] border shadow-sm hover:shadow-xl transition-all duration-300 flex ${
                 isFeaturedMobile
                   ? 'col-span-2 sm:col-span-1 flex-row sm:flex-col items-center sm:text-center gap-4 sm:gap-0 p-4 sm:p-6 min-h-0 sm:min-h-[285px]'

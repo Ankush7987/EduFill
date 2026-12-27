@@ -1,0 +1,44 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "Edufills",
+    "documentationUrl": "https://edufills.com/llms.txt"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:edufills.com:docs:llms-overview",
+      "displayName": "Edufills Platform Overview (llms.txt)",
+      "type": "text/markdown",
+      "url": "https://edufills.com/llms.txt",
+      "description": "Concise markdown directory of Edufills student form-filling services, college predictor, exam alerts, official results, mock tests, and free document tools.",
+      "representativeQueries": [
+        "What services does Edufills offer for NEET and JEE students?",
+        "Where can students resize photos or compress PDFs on Edufills?",
+        "Is Edufills an official government portal or independent platform?"
+      ]
+    },
+    {
+      "identifier": "urn:air:edufills.com:docs:llms-full",
+      "displayName": "Edufills Complete Platform Reference (llms-full.txt)",
+      "type": "text/markdown",
+      "url": "https://edufills.com/llms-full.txt",
+      "description": "Comprehensive reference documenting Edufills features, safety boundaries, independent disclaimer rules, and canonical URLs.",
+      "representativeQueries": [
+        "How does Edufills College Predictor categorize Safe Target Dream colleges?",
+        "How does Edufills handle consent and official exam sources?"
+      ]
+    },
+    {
+      "identifier": "urn:air:edufills.com:api:public-catalog",
+      "displayName": "Edufills Public Read-Only Student Information API",
+      "type": "application/openapi+json",
+      "url": "https://edufills.com/openapi.json",
+      "description": "Read-only OpenAPI 3.1 specification for fetching published exam notifications, official exam result links, educational blogs, and college cutoff directories.",
+      "representativeQueries": [
+        "List active exam alerts and official application URLs on Edufills",
+        "Fetch latest published exam result details from Edufills API",
+        "Query NEET and Class 12th college cutoff metadata"
+      ]
+    }
+  ]
+}

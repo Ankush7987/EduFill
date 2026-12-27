@@ -32,12 +32,7 @@ export default function ExamSlotSection({ exams, onOpenExamPage }) {
               <article
                 key={exam.id}
                 onClick={() => onOpenExamPage(exam)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') onOpenExamPage(exam);
-                }}
-                className="relative bg-gray-50 hover:bg-white rounded-[1.25rem] sm:rounded-[1.5rem] p-4 sm:p-5 border border-gray-100 hover:border-emerald-200 hover:shadow-lg transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 flex flex-col"
+                className="relative bg-gray-50 hover:bg-white rounded-[1.25rem] sm:rounded-[1.5rem] p-4 sm:p-5 border border-gray-100 hover:border-emerald-200 hover:shadow-lg transition-all cursor-pointer flex flex-col"
               >
                 <div className="flex items-start justify-between gap-2 mb-3 sm:mb-4">
                   <div className={`w-11 h-11 sm:w-14 sm:h-14 rounded-2xl ${exam.lightBg} ${exam.textColor} flex items-center justify-center shrink-0`}>
@@ -75,9 +70,10 @@ export default function ExamSlotSection({ exams, onOpenExamPage }) {
                     event.stopPropagation();
                     onOpenExamPage(exam);
                   }}
+                  aria-label={`Apply or view details for ${exam.title}`}
                   className="text-emerald-600 font-black text-xs sm:text-sm inline-flex items-center gap-1.5 hover:text-emerald-700"
                 >
-                  Apply / View Details <ArrowRight size={14} />
+                  Apply / View Details <ArrowRight size={14} aria-hidden="true" />
                 </button>
               </article>
             );

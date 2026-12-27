@@ -78,7 +78,15 @@ export default function Chatbot() {
                 <p className="text-[10px] text-emerald-100 flex items-center gap-1"><span className="w-1.5 h-1.5 bg-green-300 rounded-full animate-pulse"></span> Online</p>
               </div>
             </div>
-            <button onClick={() => setIsOpen(false)} className="hover:bg-white/20 p-1.5 rounded-full transition-colors"><X size={18} /></button>
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              aria-label="Close EduBot chat"
+              title="Close EduBot chat"
+              className="hover:bg-white/20 p-1.5 rounded-full transition-colors"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
           </div>
 
           <div className="flex-1 p-4 overflow-y-auto bg-gray-50 space-y-4">
@@ -121,17 +129,30 @@ export default function Chatbot() {
               rows={Math.min(input.split('\n').length || 1, 4)}
               style={{ minHeight: '44px', maxHeight: '120px' }}
             />
-            <button type="submit" disabled={isLoading || !input.trim()} className="bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-300 text-white p-2.5 rounded-full transition-all flex-shrink-0 mb-0.5">
-              <Send size={18} />
+            <button
+              type="submit"
+              disabled={isLoading || !input.trim()}
+              aria-label="Send message"
+              title="Send message"
+              className="bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-300 text-white p-2.5 rounded-full transition-all flex-shrink-0 mb-0.5"
+            >
+              <Send size={18} aria-hidden="true" />
             </button>
           </form>
         </div>
       )}
 
       {!isOpen && (
-        <button onClick={() => setIsOpen(true)} className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:scale-105 active:scale-95 text-white p-4 rounded-full shadow-2xl transition-all flex items-center justify-center relative">
-          <MessageSquare size={26} />
-          <span className="absolute -top-1 -right-1 flex h-4 w-4">
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          aria-label="Open EduBot AI Chat Assistant"
+          title="Open EduBot AI Chat Assistant"
+          className="bg-gradient-to-r from-emerald-500 to-teal-500 hover:scale-105 active:scale-95 text-white p-4 rounded-full shadow-2xl transition-all flex items-center justify-center relative"
+        >
+          <MessageSquare size={26} aria-hidden="true" />
+          <span className="sr-only">Open EduBot AI Chat Assistant</span>
+          <span className="absolute -top-1 -right-1 flex h-4 w-4" aria-hidden="true">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
             <span className="relative inline-flex rounded-full h-4 w-4 bg-red-500 border-2 border-white"></span>
           </span>

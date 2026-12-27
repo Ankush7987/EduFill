@@ -1,27 +1,33 @@
 # Edufills
 
-> Edufills (https://edufills.com) is an independent Indian student assistance platform providing expert-guided online exam form filling, a multi-year NEET/12th College Predictor, verified exam alerts, official exam result links, online mock tests, and free student document preparation tools.
+> Edufills (https://edufills.com) is an independent Indian student assistance platform providing expert-guided online exam form filling, a multi-year NEET/Class 12th College Predictor, verified exam alerts, official exam result links, online mock tests, and free student document preparation tools.
 
-## Core Services & Public URLs
-- Home & Platform Overview: https://edufills.com/
-- College Predictor (NEET & Class 12th Cutoffs 2022-2026): https://edufills.com/college-predictor
-- Latest Exam Alerts & Form Deadlines: https://edufills.com/exams
-- Official Exam Result Links & Instructions: https://edufills.com/results
-- Online Mock Tests: https://edufills.com/mock-test
-- Student Document Tools Hub: https://edufills.com/tools
-- Passport Photo & Name-Date Generator: https://edufills.com/tools/photo-date
-- Photo & Signature Resizer (KB/Dimensions): https://edufills.com/tools/resizer
-- Image to PDF Maker: https://edufills.com/tools/pdf-maker
-- PDF Compressor: https://edufills.com/tools/pdf-compressor
-- Guided Form Slot Booking: https://edufills.com/book-slot
-- Live Expert Form Connect: https://edufills.com/live-connect
-- Education Guides & Blogs: https://edufills.com/blogs
+## Core Services
+- [Home & Platform Overview](https://edufills.com/): Main portal for guided form filling, alerts, predictor, mock tests, and tools.
+- [College Predictor (NEET & Class 12th)](https://edufills.com/college-predictor): Multi-year cutoff analysis (2022-2026) with Safe, Target, and Dream college views.
+- [Latest Exam Alerts & Deadlines](https://edufills.com/exams): Active entrance, board, recruitment, and scholarship form dates with official portal links.
+- [Official Exam Result Links](https://edufills.com/results): Result statuses, required login credentials, and verified conducting-authority result URLs.
+- [Online Mock Tests (PYQ CBT)](https://edufills.com/mock-test): Timed entrance exam previous-year question mock tests with scorecards.
+- [Book Guided Form Slot](https://edufills.com/book-slot): Schedule an online or camp-assisted exam application slot with transparent fee details.
+- [Live Expert Form Connect](https://edufills.com/live-connect): Connect with an expert for step-by-step guided application filing and encrypted chat.
+- [Student Blogs & Guides](https://edufills.com/blogs): Articles covering exam rules, counselling schedules, and form-filling checklists.
 
-## Platform Facts & Boundaries
-- Geography & Language: India (English & Hinglish student guidance).
-- Independent Non-Government Entity: Edufills is an independent private platform and is NOT affiliated with NTA, UPSC, SSC, NMC, MCC, or any central or state government authority. Official exam portals are linked directly on exam and result pages.
-- Data & Privacy: Explicit user consent, non-government disclaimer, and privacy controls are documented at https://edufills.com/privacy-policy and https://edufills.com/disclaimer.
+## Student Document Tools
+- [Document Tools Hub](https://edufills.com/tools): Overview of free browser-based student utilities for exam portal uploads.
+- [Photo & Name-Date Generator](https://edufills.com/tools/photo-date): Create exam-ready passport photos with printed candidate name and photo date.
+- [Photo & Signature Resizer](https://edufills.com/tools/resizer): Resize images and compress to exact portal KB/pixel targets.
+- [Image to PDF Maker](https://edufills.com/tools/pdf-maker): Merge marksheets and certificates into clean multi-page PDF documents.
+- [PDF Compressor](https://edufills.com/tools/pdf-compressor): Compress PDF files to satisfy strict admission portal upload limits.
 
-## Crawling & Extended Reference
-- Full Service & Tool Reference: https://edufills.com/llms-full.txt
-- XML Sitemap: https://edufills.com/sitemap.xml
+## Platform Facts & Policies
+- [About Edufills](https://edufills.com/about): Platform background, student-first workflow, and independent non-government status.
+- [Non-Government Disclaimer](https://edufills.com/disclaimer): Edufills is NOT affiliated with NTA, UPSC, SSC, NMC, MCC, or any government body; official `.gov.in` / `.nic.in` portals are always linked directly.
+- [Privacy Policy](https://edufills.com/privacy-policy): Consent-first data handling, vault sharing rules, and DPDP Act compliance.
+- [Terms & Conditions](https://edufills.com/terms-and-conditions): Platform terms of service and guided form-filling scope.
+- [Refund Policy](https://edufills.com/refund-policy): Transparent cancellation and refund rules.
+
+## Optional
+- [Full AI Reference](https://edufills.com/llms-full.txt): Extended markdown documentation of Edufills features, safety boundaries, and citation rules.
+- [Agentic Resource Discovery Manifest](https://edufills.com/.well-known/ard.json): Machine-readable ARD catalog listing Edufills public documentation and read-only API specs.
+- [Public Read-Only OpenAPI Spec](https://edufills.com/openapi.json): OpenAPI 3.1 schema for public exam alerts, results, blogs, and college predictor endpoints.
+- [XML Sitemap](https://edufills.com/sitemap.xml): Canonical list of indexable public URLs.

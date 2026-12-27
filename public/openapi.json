@@ -1,0 +1,151 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Edufills Public Read-Only API",
+    "version": "1.0.0",
+    "description": "Public read-only endpoints for active Indian exam alerts, official result trackers, student guides, and college cutoff metadata hosted by Edufills (independent student assistance platform).",
+    "contact": {
+      "name": "Edufills Support",
+      "url": "https://edufills.com/contact"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.edufills.com",
+      "description": "Production API Server"
+    }
+  ],
+  "paths": {
+    "/api/exams": {
+      "get": {
+        "operationId": "listPublicExams",
+        "summary": "List published exam alerts and form deadlines",
+        "responses": {
+          "200": {
+            "description": "Array of published exam notifications with official portal links."
+          }
+        }
+      }
+    },
+    "/api/exams/{idOrSlug}": {
+      "get": {
+        "operationId": "getPublicExamDetail",
+        "summary": "Get full details for a single exam alert by ID or slug",
+        "parameters": [
+          {
+            "name": "idOrSlug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exam notification metadata, important dates, and official URL."
+          }
+        }
+      }
+    },
+    "/api/results": {
+      "get": {
+        "operationId": "listPublicResults",
+        "summary": "List published exam result announcements",
+        "responses": {
+          "200": {
+            "description": "Array of published exam results with official source domains."
+          }
+        }
+      }
+    },
+    "/api/results/{idOrSlug}": {
+      "get": {
+        "operationId": "getPublicResultDetail",
+        "summary": "Get official result portal links and required credentials for an exam result",
+        "parameters": [
+          {
+            "name": "idOrSlug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exam result details and verified HTTPS links."
+          }
+        }
+      }
+    },
+    "/api/blogs": {
+      "get": {
+        "operationId": "listPublicBlogs",
+        "summary": "List published educational articles and form guides",
+        "responses": {
+          "200": {
+            "description": "Paginated list of published blog posts."
+          }
+        }
+      }
+    },
+    "/api/blogs/{idOrSlug}": {
+      "get": {
+        "operationId": "getPublicBlogPost",
+        "summary": "Get a single published blog article by ID or slug",
+        "parameters": [
+          {
+            "name": "idOrSlug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Full blog post content and metadata."
+          }
+        }
+      }
+    },
+    "/api/colleges/meta": {
+      "get": {
+        "operationId": "getCollegePredictorMeta",
+        "summary": "Get supported exams, states, districts, and courses for the College Predictor",
+        "responses": {
+          "200": {
+            "description": "Filter metadata for NEET and Class 12th college prediction."
+          }
+        }
+      }
+    },
+    "/api/colleges/directory": {
+      "get": {
+        "operationId": "getCollegeDirectory",
+        "summary": "Query filtered college admission cutoffs",
+        "responses": {
+          "200": {
+            "description": "Matching colleges with multi-year cutoff records."
+          }
+        }
+      }
+    },
+    "/api/colleges/cutoff-detail/{id}": {
+      "get": {
+        "operationId": "getCollegeCutoffDetail",
+        "summary": "Get 5-year historical cutoff trend details for a college",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Historical cutoff table and official college website URL."
+          }
+        }
+      }
+    }
+  }
+}
