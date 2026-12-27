@@ -1,55 +1,30 @@
 # Edufills robots.txt — Search Engines & AI Answer Engines Policy
+# Private/transactional HTML routes rely on X-Robots-Tag / meta noindex instead of robots blocking.
 
 User-agent: *
 Allow: /
-Disallow: /admin
-Disallow: /admin/
-Disallow: /agent
-Disallow: /admin-secret-panel
 Disallow: /api/
-Disallow: /forms/
-Disallow: /pay/
-Disallow: /delete-account
 
 # Explicitly welcome AI search & answer engine crawlers on public content
 User-agent: OAI-SearchBot
 Allow: /
-Disallow: /admin
-Disallow: /agent
-Disallow: /admin-secret-panel
 Disallow: /api/
-Disallow: /pay/
-Disallow: /delete-account
 
 User-agent: GPTBot
 Allow: /
-Disallow: /admin
-Disallow: /agent
-Disallow: /admin-secret-panel
 Disallow: /api/
-Disallow: /pay/
-Disallow: /delete-account
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /api/
 
 User-agent: ClaudeBot
 Allow: /
-Disallow: /admin
-Disallow: /agent
-Disallow: /admin-secret-panel
 Disallow: /api/
-Disallow: /pay/
-Disallow: /delete-account
 
 User-agent: PerplexityBot
 Allow: /
-Disallow: /admin
-Disallow: /agent
-Disallow: /admin-secret-panel
 Disallow: /api/
-Disallow: /pay/
-Disallow: /delete-account
 
 User-agent: Google-Extended
 Allow: /

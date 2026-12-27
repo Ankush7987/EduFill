@@ -2087,10 +2087,11 @@ export default function AuthVaultWeb() {
   return (
     <div className="min-h-screen flex font-sans selection:bg-indigo-500/30">
       <SEO
-        title="Edufills Student Document Vault | Secure Exam Document Locker"
-        description="Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates securely in Edufills Document Vault for fast exam form filling."
+        title="Edufills Student Document Vault | Exam Document Locker"
+        description="Store your passport photo, signature, 10th & 12th marksheets, Aadhaar, caste & domicile certificates in Edufills Document Vault for fast exam form filling."
         keywords="Edufills document vault, Edufill document vault, student document locker, exam form document storage, secure marksheet vault"
         url="/vault"
+        noindex={true}
         breadcrumbs={[
           { name: 'Home', url: '/' },
           { name: 'Student Vault', url: '/vault' },

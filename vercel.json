@@ -16,6 +16,22 @@
       "destination": "https://edufill-server.onrender.com/sitemap.xml"
     },
     {
+      "source": "/exams",
+      "destination": "/api/seo-page?route=exams"
+    },
+    {
+      "source": "/results",
+      "destination": "/api/seo-page?route=results"
+    },
+    {
+      "source": "/blogs",
+      "destination": "/api/seo-page?route=blogs"
+    },
+    {
+      "source": "/mock-test",
+      "destination": "/api/seo-page?route=mock-test"
+    },
+    {
       "source": "/blog/:slug",
       "destination": "/api/seo-page?type=blog&slug=:slug"
     },
@@ -40,8 +56,56 @@
       "destination": "/api/seo-page?type=mock&slug=:slug"
     },
     {
-      "source": "/(.*)",
+      "source": "/vault",
       "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/agent",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin-secret-panel",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pay/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/delete-account",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/forms/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/apply/:examId",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/predictor",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/slot-booking",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/booking",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/api/seo-page?route=notfound"
     }
   ],
   "headers": [
@@ -53,6 +117,12 @@
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
         { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
         { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+      ]
+    },
+    {
+      "source": "/vault",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
       ]
     },
     {
@@ -81,6 +151,12 @@
     },
     {
       "source": "/pay/(.*)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+      ]
+    },
+    {
+      "source": "/forms/(.*)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
       ]
