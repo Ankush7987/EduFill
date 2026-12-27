@@ -4,8 +4,9 @@ import { UploadCloud, CheckCircle, FileText, Image as ImageIcon, Loader2, Crop a
 import imageCompression from 'browser-image-compression';
 import { jsPDF } from 'jspdf';
 import { doc, updateDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { uploadPrivateDocument } from '../utils/vaultDocuments';
 import ReactCrop, { centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css'; 
 
@@ -24,9 +25,6 @@ const DocumentUploader = ({
   const mergedExistingDocs = existingDocs || existingDocuments || null;
   const [uploading, setUploading] = useState(false);
   const [progressText, setProgressText] = useState('');
-  
-  const cloudName = "dvocl6wvq";
-  const uploadPreset = "edufill_docs";
 
   const [files, setFiles] = useState({
     profilePic: null,
@@ -215,13 +213,16 @@ const DocumentUploader = ({
     return new File([pdfBlob], `${docName}.pdf`, { type: 'application/pdf' });
   };
 
-  const uploadToCloudinary = async (file) => {
-    const formData = new FormData();
-    formData.append("file", file); formData.append("upload_preset", uploadPreset);
-    const url = `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`;
-    const response = await fetch(url, { method: "POST", body: formData });
-    if (!response.ok) throw new Error("Cloudinary upload failed");
-    const data = await response.json(); return data.secure_url; 
+  const uploadPrivateDoc = async (file, docKey) => {
+    const res = await uploadPrivateDocument({
+      file,
+      docKey,
+      bookingId: studentId && collectionName && collectionName !== 'Users' && collectionName !== 'users' ? studentId : '',
+      bookingCollection: collectionName && collectionName !== 'Users' && collectionName !== 'users' ? collectionName : '',
+      saveToVault: collectionName === 'Users' || collectionName === 'users',
+      authInstance: auth,
+    });
+    return res.ref;
   };
 
   const handleUploadAll = async () => {
@@ -240,37 +241,37 @@ const DocumentUploader = ({
         setProgressText('Preparing Perfect Profile Photo...');
         const finalPhoto = await processPassportPhoto(files.profilePic, safeName);
         setProgressText('Uploading Profile Photo...');
-        finalDocsData.profilePicUrl = await uploadToCloudinary(finalPhoto);
+        finalDocsData.profilePicUrl = await uploadPrivateDoc(finalPhoto, 'profilePicUrl');
       }
       if (files.signature) {
         setProgressText('Compressing Signature...');
         const finalSign = await imageCompression(files.signature, { maxSizeMB: 0.1, maxWidthOrHeight: 800, useWebWorker: true });
-        finalDocsData.signatureUrl = await uploadToCloudinary(finalSign);
+        finalDocsData.signatureUrl = await uploadPrivateDoc(finalSign, 'signatureUrl');
       }
       if (files.aadharCard) {
         setProgressText('Processing Aadhaar Card...');
         const aadharDoc = await processDocumentToPDF(files.aadharCard, `${safeName}_Aadhaar`);
-        finalDocsData.aadharUrl = await uploadToCloudinary(aadharDoc);
+        finalDocsData.aadharUrl = await uploadPrivateDoc(aadharDoc, 'aadharUrl');
       }
       if (files.tenthMarkSheet) {
         setProgressText('Converting 10th Marksheet...');
         const tenthDoc = await processDocumentToPDF(files.tenthMarkSheet, `${safeName}_10th`);
-        finalDocsData.tenthUrl = await uploadToCloudinary(tenthDoc);
+        finalDocsData.tenthUrl = await uploadPrivateDoc(tenthDoc, 'tenthUrl');
       }
       if (files.twelfthMarkSheet) {
         setProgressText('Converting 12th Marksheet...');
         const twelfthDoc = await processDocumentToPDF(files.twelfthMarkSheet, `${safeName}_12th`);
-        finalDocsData.twelfthUrl = await uploadToCloudinary(twelfthDoc);
+        finalDocsData.twelfthUrl = await uploadPrivateDoc(twelfthDoc, 'twelfthUrl');
       }
       if (files.domicile) {
         setProgressText('Processing Niwash...');
         const domicileDoc = await processDocumentToPDF(files.domicile, `${safeName}_Domicile`);
-        finalDocsData.domicileUrl = await uploadToCloudinary(domicileDoc);
+        finalDocsData.domicileUrl = await uploadPrivateDoc(domicileDoc, 'domicileUrl');
       }
       if (files.casteCert) {
         setProgressText(`Processing ${category === 'General (EWS)' ? 'EWS' : 'Caste'} Certificate...`);
         const casteDoc = await processDocumentToPDF(files.casteCert, `${safeName}_Category_Cert`);
-        finalDocsData.casteUrl = await uploadToCloudinary(casteDoc);
+        finalDocsData.casteUrl = await uploadPrivateDoc(casteDoc, 'casteUrl');
       }
 
       if (saveToTarget && studentId && collectionName) {

@@ -36,6 +36,7 @@ import ToolsSubscriptionTab from './admin/tabs/ToolsSubscriptionTab';
 
 import SEO from '../components/SEO';
 import { getApiBaseUrl } from '../utils/apiBase';
+import { isPrivateVaultRef, resolveDocumentAccessUrl, uploadPrivateDocument } from '../utils/vaultDocuments';
 
 const API_BASE_URL = getApiBaseUrl();
 
@@ -547,13 +548,18 @@ export default function AdminPanel() {
   const processAndUploadReplace = async (fileBlob, docKey) => {
     setReplacingDoc(docKey); 
     try {
-      const formData = new FormData(); formData.append("file", fileBlob); formData.append("upload_preset", "edufill_docs"); 
-      const response = await fetch(`https://api.cloudinary.com/v1_1/dvocl6wvq/auto/upload`, { method: "POST", body: formData });
-      const data = await response.json(); const newFileUrl = data.secure_url;
+      const uploaded = await uploadPrivateDocument({
+        file: fileBlob,
+        docKey,
+        bookingId: selectedStudent.id,
+        bookingCollection: selectedStudent.collectionName,
+        authInstance: auth,
+      });
+      const newFileUrl = uploaded.ref;
       const updatedDocsMap = { ...selectedStudent.documents, [docKey]: newFileUrl };
       await updateDoc(doc(db, selectedStudent.collectionName, selectedStudent.id), { documents: updatedDocsMap });
       setSelectedStudent({ ...selectedStudent, documents: updatedDocsMap }); alert("Document Replaced Successfully!");
-    } catch (err) { console.error(err); } finally { setReplacingDoc(null); }
+    } catch (err) { console.error(err); alert(err?.message || "Failed to replace document."); } finally { setReplacingDoc(null); }
   };
 
   const allAgentsList = useMemo(() => {
@@ -1096,7 +1102,7 @@ export default function AdminPanel() {
                      .filter(([k]) => !standardKeySet.has(k) && !k.endsWith('Meta'))
                      .map(([k, val]) => {
                        const url = extractUrl(val);
-                       if (!url || !/^https?:\/\//i.test(url)) return null;
+                       if (!url || (!/^https?:\/\//i.test(url) && !isPrivateVaultRef(url))) return null;
                        const label =
                          typeof val === 'object' && val?.label
                            ? val.label
@@ -1105,6 +1111,21 @@ export default function AdminPanel() {
                      })
                      .filter(Boolean),
                  ].filter((d) => Boolean(d.url));
+
+                 const handleAdminViewDoc = async (item) => {
+                   try {
+                     const signed = await resolveDocumentAccessUrl({
+                       docKey: item.key,
+                       rawValue: item.url,
+                       bookingId: selectedStudent.id,
+                       bookingCollection: selectedStudent.collectionName,
+                       authInstance: auth,
+                     });
+                     window.open(signed, '_blank', 'noopener,noreferrer');
+                   } catch (err) {
+                     alert(err?.message || 'Unable to open document right now.');
+                   }
+                 };
 
                  if (renderedEntries.length === 0) {
                    return (
@@ -1120,7 +1141,7 @@ export default function AdminPanel() {
                    <div key={item.key} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-gray-50 border border-gray-100 rounded-2xl gap-4 hover:shadow-sm transition-shadow">
                      <span className="font-bold text-gray-800 flex items-center gap-2"><span className="text-lg">{item.icon}</span> {item.label}</span>
                      <div className="flex gap-2 w-full sm:w-auto">
-                       <a href={item.url} target="_blank" rel="noreferrer" className="flex-1 sm:flex-none text-center px-4 py-2 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-bold text-xs hover:border-gray-300 transition-colors shadow-sm">View</a>
+                       <button type="button" onClick={() => handleAdminViewDoc(item)} className="flex-1 sm:flex-none text-center px-4 py-2 bg-white border-2 border-gray-200 text-gray-700 rounded-xl font-bold text-xs hover:border-gray-300 transition-colors shadow-sm">View</button>
                        <label className="flex-1 sm:flex-none text-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 transition-colors text-white rounded-xl font-bold text-xs cursor-pointer shadow-sm">
                          Replace File
                          <input type="file" className="hidden" accept="image/*,application/pdf" onChange={(e) => handleReplaceFileChange(e, item.key)} />

@@ -12,6 +12,10 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { agentDb as db, agentAuth as auth } from '../firebase';
+import {
+  resolveDocumentAccessUrl,
+  uploadPrivateDocument,
+} from '../utils/vaultDocuments';
 import { signInWithCustomToken, signOut as firebaseSignOut, onAuthStateChanged } from 'firebase/auth';
 import {
   UserCircle,
@@ -2473,18 +2477,22 @@ export default function AgentPanel() {
 
     setReplacingDoc(docKey);
     try {
-      const formData = new FormData();
-      formData.append('file', fileBlob);
-      formData.append('upload_preset', 'edufill_docs');
+      const targetBookingId = String(
+        selectedStudent.liveRequestId || selectedStudent.backendRequestId || selectedStudent.bookingId || selectedStudent.id || ''
+      );
+      const targetCollection =
+        selectedStudent.liveRequestId || selectedStudent.backendRequestId
+          ? 'LiveRequest'
+          : selectedStudent.collectionName || 'Slot_Bookings';
 
-      const response = await fetch('https://api.cloudinary.com/v1_1/dvocl6wvq/auto/upload', {
-        method: 'POST',
-        body: formData,
+      const uploadData = await uploadPrivateDocument({
+        file: fileBlob,
+        docKey,
+        bookingId: targetBookingId,
+        bookingCollection: targetCollection,
+        authInstance: auth,
       });
-      const data = await response.json();
-      const newFileUrl = data.secure_url;
-
-      if (!newFileUrl) throw new Error('Cloudinary upload failed.');
+      const newFileUrl = uploadData.ref;
 
       const updatedDocsMap = normalizeDocuments(selectedStudent?.documents, selectedStudent?.vaultDocuments, {
         [docKey]: newFileUrl,
@@ -2799,9 +2807,24 @@ export default function AgentPanel() {
     }
   };
 
-  const handleDownloadDoc = async (url, docLabel, studentName) => {
+  const handleDownloadDoc = async (url, docLabel, studentName, docKey = '') => {
     try {
-      const response = await fetch(url);
+      const targetBookingId = String(
+        selectedStudent?.liveRequestId || selectedStudent?.backendRequestId || selectedStudent?.bookingId || selectedStudent?.id || ''
+      );
+      const targetCollection =
+        selectedStudent?.liveRequestId || selectedStudent?.backendRequestId
+          ? 'LiveRequest'
+          : selectedStudent?.collectionName || 'Slot_Bookings';
+      const resolvedUrl = await resolveDocumentAccessUrl({
+        docKey,
+        rawValue: url,
+        bookingId: targetBookingId,
+        bookingCollection: targetCollection,
+        download: true,
+        authInstance: auth,
+      });
+      const response = await fetch(resolvedUrl);
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -2810,7 +2833,7 @@ export default function AgentPanel() {
       const cleanLabel = docLabel.replace(/[^\w\s]/gi, '').trim().replace(/\s+/g, '_');
       const cleanName = (studentName || 'Student').replace(/[^\w\s]/gi, '').trim().replace(/\s+/g, '_');
 
-      let ext = url.split('.').pop().split(/#|\?/)[0];
+      let ext = resolvedUrl.split('.').pop().split(/#|\?/)[0];
       if (!['jpg', 'jpeg', 'png', 'pdf'].includes(ext.toLowerCase())) {
         ext = blob.type.includes('pdf') ? 'pdf' : 'jpg';
       }
@@ -2822,7 +2845,11 @@ export default function AgentPanel() {
       window.URL.revokeObjectURL(blobUrl);
     } catch (err) {
       console.error('Download failed, opening in new tab instead', err);
-      window.open(url, '_blank');
+      if (/^https?:\/\//i.test(String(url || ''))) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } else {
+        alert(err?.message || 'Unable to download document right now.');
+      }
     }
   };
 

@@ -120,7 +120,8 @@ export const getStudentAppNumberClean = (student = {}) => {
 export const isImageUrl = (url = '') => {
   const lower = String(url || '').toLowerCase();
   if (lower.startsWith('data:image/')) return true;
-  if (lower.includes('.pdf') || lower.includes('/raw/upload')) return false;
+  if (lower.startsWith('edufills-vault://private/image/')) return true;
+  if (lower.startsWith('edufills-vault://private/raw/') || lower.includes('.pdf') || lower.includes('/raw/upload')) return false;
   return /\.(png|jpe?g|webp|gif|bmp|avif)(\?|#|$)/i.test(lower) || lower.includes('cloudinary');
 };
 

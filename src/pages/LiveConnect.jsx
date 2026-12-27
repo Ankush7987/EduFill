@@ -24,6 +24,7 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 import { auth, db } from '../firebase';
+import { resolveDocumentAccessUrl } from '../utils/vaultDocuments';
 import { validateRealEmailLocal, verifyRealEmailBeforeSignup } from '../utils/emailValidation';
 import {
   normalizeIndianMobileInput,
@@ -1493,14 +1494,20 @@ function VaultDocumentUploadPanel({
                     <p className="text-sm font-black text-gray-900 truncate">{item.label}</p>
                     <p className="text-[10px] font-bold text-emerald-600 mt-0.5">Saved in Vault ✓</p>
                     <div className="flex gap-2 mt-3">
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const signed = await resolveDocumentAccessUrl({ docKey: item.key, rawValue: item.url, authInstance: auth });
+                            window.open(signed, '_blank', 'noopener,noreferrer');
+                          } catch (err) {
+                            alert(err?.message || 'Unable to open document right now.');
+                          }
+                        }}
                         className="flex-1 bg-gray-50 hover:bg-gray-100 border border-gray-200 text-gray-700 px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center gap-1"
                       >
                         <Eye size={14} /> View
-                      </a>
+                      </button>
                     </div>
                   </div>
                 </div>

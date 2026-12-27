@@ -43,6 +43,7 @@ import SEO from '../components/SEO';
 import LiveExamPicker from '../components/LiveExamPicker';
 import FormSessionChat from '../components/FormSessionChat';
 import DocumentUploader from '../components/DocumentUploader';
+import { resolveDocumentAccessUrl } from '../utils/vaultDocuments';
 import PaymentReceiptModal from '../components/PaymentReceiptModal';
 import { getApiBaseUrl } from '../utils/apiBase';
 import {
@@ -1424,14 +1425,20 @@ export default function BookSlot() {
                     .map(([k, url]) => (
                       <div key={k} className="bg-white rounded-xl border border-emerald-100 p-2.5 flex items-center justify-between gap-2">
                         <span className="text-xs font-bold text-slate-800 truncate">{k.replace(/Url$/i, '')}</span>
-                        <a
-                          href={url}
-                          target="_blank"
-                          rel="noreferrer"
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const signed = await resolveDocumentAccessUrl({ docKey: k, rawValue: url, authInstance: auth });
+                              window.open(signed, '_blank', 'noopener,noreferrer');
+                            } catch (err) {
+                              alert(err?.message || 'Unable to open document right now.');
+                            }
+                          }}
                           className="inline-flex items-center gap-1 text-[11px] font-black text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
                         >
                           <Eye size={12} /> View
-                        </a>
+                        </button>
                       </div>
                     ))}
                 </div>

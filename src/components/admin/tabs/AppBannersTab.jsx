@@ -134,28 +134,10 @@ export default function AppBannersTab() {
       console.warn('Compression skipped, uploading original file:', compressionErr);
     }
 
-    // 1. Primary: Existing Cloudinary setup (fast CDN, zero CORS issues)
-    try {
-      const formData = new FormData();
-      formData.append('file', fileToUpload);
-      formData.append('upload_preset', 'edufill_docs');
-
-      const res = await fetch('https://api.cloudinary.com/v1_1/dvocl6wvq/image/upload', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-      if (res.ok && data.secure_url) {
-        return data.secure_url;
-      }
-      throw new Error(data?.error?.message || 'Cloudinary upload failed');
-    } catch (cloudErr) {
-      console.warn('Cloudinary fallback to Firebase Storage:', cloudErr);
-      // 2. Fallback: Firebase Storage
-      const storageRef = ref(storage, `home_banners/banner_${Date.now()}_${file.name}`);
-      await uploadBytes(storageRef, fileToUpload);
-      return await getDownloadURL(storageRef);
-    }
+    // Public app home-screen banner stored in Firebase Storage (not user Vault PII)
+    const storageRef = ref(storage, `home_banners/banner_${Date.now()}_${file.name}`);
+    await uploadBytes(storageRef, fileToUpload);
+    return await getDownloadURL(storageRef);
   };
 
   const handleSubmit = async (e) => {

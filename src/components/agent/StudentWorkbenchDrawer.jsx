@@ -36,6 +36,9 @@ import {
   isImageUrl,
 } from './agentFormatters';
 import FormSessionChat from '../FormSessionChat';
+import PrivateDocumentThumb from '../PrivateDocumentThumb';
+import { agentAuth } from '../../firebase';
+import { isPrivateVaultRef, resolveDocumentAccessUrl } from '../../utils/vaultDocuments';
 
 export default function StudentWorkbenchDrawer({
   student,
@@ -92,7 +95,7 @@ export default function StudentWorkbenchDrawer({
     .filter(([key]) => !standardKeys.has(key) && !key.endsWith('Meta'))
     .map(([key, val]) => {
       const url = extractDocumentUrl(val);
-      if (!url || !/^https?:\/\//i.test(url)) return null;
+      if (!url || (!/^https?:\/\//i.test(url) && !isPrivateVaultRef(url))) return null;
       const rawLabel = typeof val === 'object' && val?.label ? val.label : key.replace(/[_-]+/g, ' ');
       return {
         key,
@@ -101,6 +104,21 @@ export default function StudentWorkbenchDrawer({
       };
     })
     .filter(Boolean);
+
+  const handleOpenDoc = async (docItem) => {
+    try {
+      const signed = await resolveDocumentAccessUrl({
+        docKey: docItem.key,
+        rawValue: docItem.url,
+        bookingId: chatBookingId,
+        bookingCollection: chatCollection,
+        authInstance: agentAuth,
+      });
+      window.open(signed, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      alert(err?.message || 'Unable to open document right now.');
+    }
+  };
 
   const availableDocs = [...standardDocs, ...extraDocs];
 
@@ -472,13 +490,17 @@ export default function StudentWorkbenchDrawer({
                       >
                         <div className="flex items-center gap-2.5">
                           {isImg ? (
-                            <a href={docItem.url} target="_blank" rel="noreferrer" className="shrink-0">
-                              <img
-                                src={docItem.url}
+                            <button type="button" onClick={() => handleOpenDoc(docItem)} className="shrink-0">
+                              <PrivateDocumentThumb
+                                docKey={docItem.key}
+                                rawValue={docItem.url}
+                                bookingId={chatBookingId}
+                                bookingCollection={chatCollection}
+                                authInstance={agentAuth}
                                 alt={docItem.label}
                                 className="w-11 h-11 rounded-lg object-cover border border-slate-200 bg-white"
                               />
-                            </a>
+                            </button>
                           ) : (
                             <div className="w-11 h-11 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                               <FileText size={18} />
@@ -493,17 +515,16 @@ export default function StudentWorkbenchDrawer({
                         </div>
 
                         <div className="grid grid-cols-3 gap-1">
-                          <a
-                            href={docItem.url}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDoc(docItem)}
                             className="py-1.5 px-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10px] font-bold flex items-center justify-center gap-1"
                           >
                             <Eye size={11} /> View
-                          </a>
+                          </button>
                           <button
                             type="button"
-                            onClick={() => onDownloadDoc(docItem.url, docItem.label, student?.fullName)}
+                            onClick={() => onDownloadDoc(docItem.url, docItem.label, student?.fullName, docItem.key)}
                             className="py-1.5 px-1.5 rounded-lg bg-blue-50 border border-blue-100 hover:bg-blue-100 text-blue-700 text-[10px] font-bold flex items-center justify-center gap-1"
                           >
                             <Download size={11} /> Save

@@ -6,7 +6,13 @@ import {
   GoogleAuthProvider, signInWithPopup
 } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp, getDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
-import { auth, db } from '../firebase'; 
+import { auth, db } from '../firebase';
+import PrivateDocumentThumb from '../components/PrivateDocumentThumb';
+import {
+  isPdfDocumentRef,
+  resolveDocumentAccessUrl,
+  uploadPrivateDocument,
+} from '../utils/vaultDocuments';
 import { validateRealEmailLocal, verifyRealEmailBeforeSignup } from '../utils/emailValidation';
 import {
   normalizeIndianMobileInput,
@@ -72,8 +78,6 @@ const REQUIRED_DOCS = [
 const VERIFICATION_RESEND_SECONDS = 45;
 const MAX_DOCUMENT_SIZE_MB = 8;
 const MAX_DOCUMENT_SIZE_BYTES = MAX_DOCUMENT_SIZE_MB * 1024 * 1024;
-const CLOUDINARY_CLOUD_NAME = 'dvocl6wvq';
-const CLOUDINARY_UPLOAD_PRESET = 'edufill_docs';
 const ALLOWED_DOCUMENT_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'application/pdf'];
 
 const normalizePhoneNumber = normalizeIndianMobileInput;
@@ -1050,7 +1054,7 @@ export default function AuthVaultWeb() {
     try {
       let finalFile = await getProcessedImageBlob();
 
-      if (finalFile.type.startsWith('image/')) {
+      if (finalFile.type?.startsWith('image/')) {
         finalFile = await imageCompression(finalFile, {
           maxSizeMB: 0.15,
           maxWidthOrHeight: 1200,
@@ -1058,37 +1062,27 @@ export default function AuthVaultWeb() {
         });
       }
 
-      const uploadFormData = new FormData();
-      uploadFormData.append('file', finalFile);
-      uploadFormData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
-      uploadFormData.append('folder', `edufill_vault/${user.uid}`);
-
-      const response = await fetch(
-        `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/auto/upload`,
-        {
-          method: 'POST',
-          body: uploadFormData,
-        }
-      );
-
-      const data = await response.json();
-
-      if (!response.ok || !data.secure_url) {
-        throw new Error(data?.error?.message || 'Cloudinary upload failed.');
-      }
+      const data = await uploadPrivateDocument({
+        file: finalFile,
+        docKey: activeDoc.id,
+        saveToVault: true,
+        authInstance: auth,
+      });
 
       const uploadedFileData = {
-        url: data.secure_url,
-        publicId: data.public_id || '',
-        resourceType: data.resource_type || '',
+        ref: data.ref,
+        url: data.ref,
+        storageType: data.storageType || 'cloudinary_private',
+        publicId: data.publicId || '',
+        resourceType: data.resourceType || '',
         format: data.format || '',
         bytes: data.bytes || finalFile.size || 0,
-        uploadedAt: new Date().toISOString(),
+        uploadedAt: data.uploadedAt || new Date().toISOString(),
       };
 
       const updatedDocs = {
         ...userDocs,
-        [activeDoc.id]: uploadedFileData.url,
+        [activeDoc.id]: uploadedFileData.ref,
         [`${activeDoc.id}Meta`]: uploadedFileData,
       };
 
@@ -1098,7 +1092,7 @@ export default function AuthVaultWeb() {
       });
 
       setUserDocs(updatedDocs);
-      alert(`${activeDoc.label} compressed & saved securely! ✅`);
+      alert(`${activeDoc.label} compressed & saved privately! ✅`);
       setUploadModalOpen(false);
       setSelectedFile(null);
       setPreviewUrl('');
@@ -1109,17 +1103,36 @@ export default function AuthVaultWeb() {
         console.warn('Document upload failed:', error);
       }
 
-      alert('Failed to upload document. Please check connection and try again.');
+      alert(error?.message || 'Failed to upload document. Please check connection and try again.');
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleDownload = async (url, label) => {
-    if (!url) return;
+  const handleOpenDocView = async (docKey, rawVal) => {
+    try {
+      const accessUrl = await resolveDocumentAccessUrl({
+        docKey,
+        rawValue: rawVal,
+        authInstance: auth,
+      });
+      window.open(accessUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      alert(err?.message || 'Unable to open document right now.');
+    }
+  };
+
+  const handleDownload = async (docKey, rawVal, label) => {
+    if (!rawVal) return;
 
     try {
-      const response = await fetch(url);
+      const accessUrl = await resolveDocumentAccessUrl({
+        docKey,
+        rawValue: rawVal,
+        download: true,
+        authInstance: auth,
+      });
+      const response = await fetch(accessUrl);
 
       if (!response.ok) {
         throw new Error('Download failed.');
@@ -1135,7 +1148,17 @@ export default function AuthVaultWeb() {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(blobUrl);
     } catch (error) {
-      window.open(url, '_blank', 'noopener,noreferrer');
+      try {
+        const accessUrl = await resolveDocumentAccessUrl({
+          docKey,
+          rawValue: rawVal,
+          download: true,
+          authInstance: auth,
+        });
+        window.open(accessUrl, '_blank', 'noopener,noreferrer');
+      } catch (err2) {
+        alert(err2?.message || 'Unable to download document right now.');
+      }
     }
   };
 
@@ -1385,7 +1408,7 @@ export default function AuthVaultWeb() {
                   {filteredDocs.map((docItem) => {
                     const isUploaded = !!userDocs[docItem.id];
                     const fileUrl = userDocs[docItem.id];
-                    const isPdf = fileUrl && fileUrl.toLowerCase().includes('.pdf');
+                    const isPdf = isPdfDocumentRef(fileUrl);
                     
                     return (
                       <div key={docItem.id} className="border border-gray-200 rounded-2xl p-3 flex flex-col hover:border-emerald-200 hover:shadow-md transition-all group relative">
@@ -1396,7 +1419,13 @@ export default function AuthVaultWeb() {
                              isPdf ? (
                                <div className="flex flex-col items-center text-red-500"><FileText size={32}/><span className="text-[10px] font-black mt-1">PDF</span></div>
                              ) : (
-                               <img src={fileUrl} alt={docItem.label} className="w-full h-full object-cover" />
+                               <PrivateDocumentThumb
+                                 docKey={docItem.id}
+                                 rawValue={fileUrl}
+                                 targetUid={user?.uid || ''}
+                                 alt={docItem.label}
+                                 className="w-full h-full object-cover"
+                               />
                              )
                            ) : (
                              <div className="flex flex-col items-center text-gray-300">
@@ -1441,8 +1470,8 @@ export default function AuthVaultWeb() {
                                 </button>
                                 {openDocMenu === docItem.id && (
                                   <div className="absolute right-0 bottom-full mb-1 w-32 bg-white border border-gray-200 shadow-xl rounded-xl py-1 z-50">
-                                    <button onClick={() => { setOpenDocMenu(null); window.open(fileUrl, '_blank'); }} className="w-full text-left px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2"><Eye size={14}/> View</button>
-                                    <button onClick={() => { setOpenDocMenu(null); handleDownload(fileUrl, docItem.label); }} className="w-full text-left px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2"><Download size={14}/> Download</button>
+                                    <button onClick={() => { setOpenDocMenu(null); handleOpenDocView(docItem.id, fileUrl); }} className="w-full text-left px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2"><Eye size={14}/> View</button>
+                                    <button onClick={() => { setOpenDocMenu(null); handleDownload(docItem.id, fileUrl, docItem.label); }} className="w-full text-left px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 flex items-center gap-2"><Download size={14}/> Download</button>
                                     <button onClick={() => { setOpenDocMenu(null); openUploadModal(docItem); }} className="w-full text-left px-4 py-2 text-xs font-bold text-amber-600 hover:bg-amber-50 flex items-center gap-2"><RefreshCw size={14}/> Replace</button>
                                   </div>
                                 )}
