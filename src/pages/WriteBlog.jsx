@@ -3,7 +3,8 @@ import { Helmet } from 'react-helmet-async';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import axios from 'axios';
-import { getApiBaseUrl } from '../utils/apiBase';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth } from '../firebase';
 import {
   Archive,
   BarChart3,
@@ -61,41 +62,7 @@ const STATUS_OPTIONS = [
   { value: 'Draft', label: 'Draft' },
 ];
 
-const ADMIN_SESSION_KEY = 'edufill_blog_admin_token';
-
-const modules = {
-  toolbar: [
-    [{ header: [1, 2, 3, false] }],
-    ['bold', 'italic', 'underline', 'strike', 'blockquote'],
-    [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
-    ['link', 'image', 'video'],
-    ['clean'],
-  ],
-};
-
-function getSavedAdminToken() {
-  try {
-    return sessionStorage.getItem(ADMIN_SESSION_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-
-function saveAdminToken(token) {
-  try {
-    sessionStorage.setItem(ADMIN_SESSION_KEY, token);
-  } catch {
-    // Ignore storage error
-  }
-}
-
-function clearAdminToken() {
-  try {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-  } catch {
-    // Ignore storage error
-  }
-}
+const ADMIN_EMAILS = ['admin@edufill.com', 'officialankush84ya@gmail.com', 'ankushchaurasiya8@gmail.com'];
 
 function getAdminConfig(token) {
   return {
@@ -199,30 +166,65 @@ export default function WriteBlog() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
 
-  const [adminToken, setAdminToken] = useState(getSavedAdminToken);
+  const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminLoginLoading, setAdminLoginLoading] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState('');
 
   const isEditing = Boolean(editingBlogId);
+  const hasAdminAuth = Boolean(firebaseUser && isFirebaseAdmin);
 
   useEffect(() => {
-    if (!isEditing && adminToken) {
+    try {
+      sessionStorage.removeItem('edufill_blog_admin_token');
+    } catch {}
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setFirebaseUser(user || null);
+      if (!user) {
+        setIsFirebaseAdmin(false);
+        setAuthReady(true);
+        return;
+      }
+      let ok = false;
+      try {
+        const email = String(user.email || '').trim().toLowerCase();
+        if (email && user.emailVerified && ADMIN_EMAILS.includes(email)) ok = true;
+        if (!ok) {
+          const res = await user.getIdTokenResult().catch(() => null);
+          if (res?.claims?.admin === true || res?.claims?.role === 'admin') ok = true;
+        }
+      } catch {
+        ok = false;
+      }
+      setIsFirebaseAdmin(ok);
+      if (!ok) {
+        setAdminLoginError('Signed-in account does not have verified Admin privileges.');
+      }
+      setAuthReady(true);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (!isEditing && hasAdminAuth) {
       localStorage.setItem('edufill_blog_draft_data', JSON.stringify(formData));
     }
-  }, [formData, isEditing, adminToken]);
+  }, [formData, isEditing, hasAdminAuth]);
 
   useEffect(() => {
-    if (!isEditing && adminToken) {
+    if (!isEditing && hasAdminAuth) {
       localStorage.setItem('edufill_blog_content', content);
     }
-  }, [content, isEditing, adminToken]);
+  }, [content, isEditing, hasAdminAuth]);
 
   useEffect(() => {
-    if (adminToken) {
-      fetchBlogs(adminToken);
+    if (hasAdminAuth) {
+      fetchBlogs();
     }
-  }, [adminToken]);
+  }, [hasAdminAuth, firebaseUser?.uid]);
 
   useEffect(() => {
     if (formData.title && !isEditing) {
@@ -280,22 +282,32 @@ export default function WriteBlog() {
     localStorage.removeItem('edufill_blog_content');
   };
 
-  const handleAdminLogout = () => {
-    clearAdminToken();
-    setAdminToken('');
+  const handleAdminLogout = async () => {
+    try {
+      sessionStorage.removeItem('edufill_blog_admin_token');
+    } catch {}
     setAdminPassword('');
     setAdminLoginError('');
     setBlogs([]);
     resetEditor();
+    if (auth.currentUser) {
+      await signOut(auth).catch(() => {});
+    }
   };
 
-  const fetchBlogs = async (token = adminToken) => {
-    if (!token) return;
+  const getFreshToken = async () => {
+    if (!auth.currentUser) throw new Error('Admin session expired. Please sign in again.');
+    return auth.currentUser.getIdToken();
+  };
+
+  const fetchBlogs = async () => {
+    if (!auth.currentUser) return;
 
     setBlogsLoading(true);
 
     try {
-      const response = await blogApi.get('/admin', getAdminConfig(token));
+      const idToken = await getFreshToken();
+      const response = await blogApi.get('/admin', getAdminConfig(idToken));
 
       const rawBlogs = Array.isArray(response.data)
         ? response.data
@@ -304,10 +316,8 @@ export default function WriteBlog() {
       setBlogs(rawBlogs.map(normalizeBlog));
     } catch (error) {
       if (error?.response?.status === 401 || error?.response?.status === 403) {
-        clearAdminToken();
-        setAdminToken('');
         setBlogs([]);
-        setAdminLoginError('Invalid or expired admin password. Please login again.');
+        setAdminLoginError('Admin privileges required. Please sign in with a verified Admin account.');
         return;
       }
 
@@ -327,10 +337,11 @@ export default function WriteBlog() {
   const handleAdminLogin = async (e) => {
     e.preventDefault();
 
-    const token = adminPassword.trim();
+    const email = adminEmail.trim();
+    const password = adminPassword;
 
-    if (!token) {
-      setAdminLoginError('Please enter admin password.');
+    if (!email || !password) {
+      setAdminLoginError('Admin email and password are required.');
       return;
     }
 
@@ -338,27 +349,10 @@ export default function WriteBlog() {
     setAdminLoginError('');
 
     try {
-      const response = await blogApi.get('/admin', getAdminConfig(token));
-
-      const rawBlogs = Array.isArray(response.data)
-        ? response.data
-        : response.data?.blogs || response.data?.data || response.data?.results || [];
-
-      saveAdminToken(token);
-      setAdminToken(token);
+      await signInWithEmailAndPassword(auth, email, password);
       setAdminPassword('');
-      setBlogs(rawBlogs.map(normalizeBlog));
     } catch (error) {
-      clearAdminToken();
-      setAdminToken('');
-
-      if (error?.response?.status === 401 || error?.response?.status === 403) {
-        setAdminLoginError('Wrong admin password.');
-      } else {
-        setAdminLoginError(
-          getErrorMessage(error, 'Admin login failed. Backend route/security check karo.')
-        );
-      }
+      setAdminLoginError(getErrorMessage(error, 'Invalid Firebase Admin credentials.'));
     } finally {
       setAdminLoginLoading(false);
     }
@@ -376,7 +370,7 @@ export default function WriteBlog() {
   };
 
   const validateBlog = () => {
-    if (!adminToken) return 'Admin session expired. Please login again.';
+    if (!hasAdminAuth) return 'Admin session expired. Please login again.';
     if (!formData.title.trim()) return 'Blog title is required.';
     if (!formData.slug.trim()) return 'Blog slug is required.';
     if (!formData.excerpt.trim()) return 'Short excerpt is required.';
@@ -393,7 +387,7 @@ export default function WriteBlog() {
     if (validationError) {
       alert(validationError);
 
-      if (!adminToken) handleAdminLogout();
+      if (!hasAdminAuth) handleAdminLogout();
 
       return;
     }
@@ -404,11 +398,12 @@ export default function WriteBlog() {
     const payload = buildPayload(formData, content);
 
     try {
+      const idToken = await getFreshToken();
       if (isEditing) {
-        await blogApi.put(`/${editingBlogId}`, payload, getAdminConfig(adminToken));
+        await blogApi.put(`/${editingBlogId}`, payload, getAdminConfig(idToken));
         showMessage('✅ Blog updated successfully!', 'success');
       } else {
-        await blogApi.post('/', payload, getAdminConfig(adminToken));
+        await blogApi.post('/', payload, getAdminConfig(idToken));
         showMessage(
           payload.status === 'Draft'
             ? '✅ Blog saved as draft!'
@@ -418,7 +413,7 @@ export default function WriteBlog() {
       }
 
       resetEditor();
-      await fetchBlogs(adminToken);
+      await fetchBlogs();
       setActivePanel('manage');
     } catch (error) {
       if (error?.response?.status === 401 || error?.response?.status === 403) {
@@ -485,12 +480,13 @@ export default function WriteBlog() {
     setBlogs((prev) => prev.filter((item) => getBlogId(item) !== blogId));
 
     try {
-      await blogApi.delete(`/${blogId}`, getAdminConfig(adminToken));
+      const idToken = await getFreshToken();
+      await blogApi.delete(`/${blogId}`, getAdminConfig(idToken));
       showMessage('🗑️ Blog deleted successfully!', 'success');
 
       if (editingBlogId === blogId) resetEditor();
 
-      await fetchBlogs(adminToken);
+      await fetchBlogs();
     } catch (error) {
       if (error?.response?.status === 401 || error?.response?.status === 403) {
         handleAdminLogout();
@@ -533,14 +529,15 @@ export default function WriteBlog() {
     );
 
     try {
+      const idToken = await getFreshToken();
       await blogApi.patch(
         `/${blogId}/status`,
         { status: nextStatus },
-        getAdminConfig(adminToken)
+        getAdminConfig(idToken)
       );
 
       showMessage(`✅ Blog moved to ${nextStatus}!`, 'success');
-      await fetchBlogs(adminToken);
+      await fetchBlogs();
     } catch (error) {
       if (error?.response?.status === 401 || error?.response?.status === 403) {
         handleAdminLogout();
@@ -562,7 +559,15 @@ export default function WriteBlog() {
     }
   };
 
-  if (!adminToken) {
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#071426] flex items-center justify-center p-4 font-sans">
+        <Loader2 className="animate-spin text-emerald-400" size={32} />
+      </div>
+    );
+  }
+
+  if (!hasAdminAuth) {
     return (
       <>
         <Helmet>
@@ -572,6 +577,8 @@ export default function WriteBlog() {
         </Helmet>
 
         <AdminLoginScreen
+          email={adminEmail}
+          setEmail={setAdminEmail}
           password={adminPassword}
           setPassword={setAdminPassword}
           loading={adminLoginLoading}
@@ -991,7 +998,7 @@ export default function WriteBlog() {
   );
 }
 
-function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
+function AdminLoginScreen({ email, setEmail, password, setPassword, loading, error, onSubmit }) {
   return (
     <div className="min-h-screen bg-[#071426] flex items-center justify-center px-4 font-sans">
       <div className="w-full max-w-md rounded-[2rem] bg-white p-7 shadow-2xl border border-white/10">
@@ -1004,24 +1011,39 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
             Edufills Blog Admin
           </h1>
           <p className="mt-2 text-sm font-semibold text-gray-500">
-            Admin password enter karo to blog writer access milega.
+            Sign in with your verified Firebase Admin account to manage blogs.
           </p>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4">
           <div>
             <label className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">
-              Admin Password
+              Admin Email
             </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoFocus
+              autoComplete="email"
+              placeholder="admin@edufill.com"
+              className="w-full rounded-xl border border-gray-200 px-4 py-3.5 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+              required
+            />
+          </div>
 
+          <div>
+            <label className="mb-2 block text-xs font-black uppercase tracking-widest text-gray-500">
+              Password
+            </label>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              autoFocus
               autoComplete="current-password"
               placeholder="Enter admin password"
               className="w-full rounded-xl border border-gray-200 px-4 py-3.5 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+              required
             />
           </div>
 
@@ -1052,7 +1074,7 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
         </form>
 
         <p className="mt-5 text-center text-[11px] font-bold text-gray-400 leading-relaxed">
-          Security note: Admin access is verified by backend token. Do not share this password.
+          Security note: Protected by server-verified Firebase Admin authentication.
         </p>
       </div>
     </div>

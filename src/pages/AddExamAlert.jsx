@@ -24,7 +24,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import { auth } from '../firebase';
 import { formatApiError, getApiBaseUrl } from '../utils/apiBase';
 import AutoNotificationCard from '../components/admin/AutoNotificationCard';
@@ -43,7 +43,7 @@ import {
 
 const API_BASE = getApiBaseUrl();
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
-const ADMIN_SESSION_KEY = 'edufill_exam_admin_token';
+const ADMIN_EMAILS = ['admin@edufill.com', 'officialankush84ya@gmail.com', 'ankushchaurasiya8@gmail.com'];
 const MAX_IMPORT_FILE_SIZE = 300 * 1024;
 
 const EXTRA_WEBSITE_TAGS = [
@@ -224,23 +224,7 @@ const readJsonFile = (file) =>
     reader.readAsText(file);
   });
 
-function getSavedAdminToken() {
-  try {
-    return sessionStorage.getItem(ADMIN_SESSION_KEY) || '';
-  } catch {
-    return '';
-  }
-}
-function saveAdminToken(token) {
-  try {
-    sessionStorage.setItem(ADMIN_SESSION_KEY, token);
-  } catch {}
-}
-function clearAdminToken() {
-  try {
-    sessionStorage.removeItem(ADMIN_SESSION_KEY);
-  } catch {}
-}
+// Firebase Admin auth helper (static bearer tokens removed)
 
 function autoSEO(form) {
   const title = sanitizeText(form.title, 180);
@@ -416,7 +400,7 @@ function ListBuilder({ items, onChange, placeholder, addLabel, numbered = false 
   );
 }
 
-function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
+function AdminLoginScreen({ email, setEmail, password, setPassword, loading, error, onSubmit }) {
   return (
     <div className="min-h-screen bg-[#071426] flex items-center justify-center px-4 font-sans">
       <div className="w-full max-w-md rounded-[2rem] bg-white p-7 shadow-2xl border border-white/10">
@@ -426,17 +410,28 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
         <div className="text-center mb-6">
           <h1 className="text-2xl font-black text-gray-950">Edufills Exam Admin</h1>
           <p className="mt-2 text-sm font-semibold text-gray-500">
-            Enter your Exam Admin Token / Password (or sign in via /admin first).
+            Sign in with your verified Firebase Admin account to manage exams.
           </p>
         </div>
         <form onSubmit={onSubmit} className="space-y-4">
           <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoFocus
+            autoComplete="email"
+            placeholder="Admin Email (e.g. admin@edufill.com)"
+            className="w-full rounded-xl border border-gray-200 px-4 py-3.5 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+            required
+          />
+          <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoFocus
+            autoComplete="current-password"
             placeholder="Enter admin password"
             className="w-full rounded-xl border border-gray-200 px-4 py-3.5 text-sm font-bold outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-100"
+            required
           />
           {error && (
             <div className="rounded-xl border border-red-100 bg-red-50 p-3 text-xs font-bold text-red-600 flex items-start gap-2">
@@ -459,8 +454,10 @@ function AdminLoginScreen({ password, setPassword, loading, error, onSubmit }) {
 }
 
 export default function AddExamAlert() {
-  const [adminToken, setAdminToken] = useState(getSavedAdminToken);
   const [firebaseUser, setFirebaseUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
+  const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminLoginLoading, setAdminLoginLoading] = useState(false);
   const [adminLoginError, setAdminLoginError] = useState('');
@@ -492,17 +489,40 @@ export default function AddExamAlert() {
   const [autoPublishImport, setAutoPublishImport] = useState(false);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
+    try {
+      sessionStorage.removeItem('edufill_exam_admin_token');
+    } catch {}
+    const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user || null);
+      if (!user) {
+        setIsFirebaseAdmin(false);
+        setAuthReady(true);
+        return;
+      }
+      let ok = false;
+      try {
+        const email = String(user.email || '').trim().toLowerCase();
+        if (email && user.emailVerified && ADMIN_EMAILS.includes(email)) ok = true;
+        if (!ok) {
+          const res = await user.getIdTokenResult().catch(() => null);
+          if (res?.claims?.admin === true || res?.claims?.role === 'admin') ok = true;
+        }
+      } catch {
+        ok = false;
+      }
+      setIsFirebaseAdmin(ok);
+      if (!ok) {
+        setAdminLoginError('Signed-in account does not have verified Admin privileges.');
+      }
+      setAuthReady(true);
     });
     return () => unsub();
   }, []);
 
-  const hasAuth = Boolean(adminToken || firebaseUser);
+  const hasAuth = Boolean(firebaseUser && isFirebaseAdmin);
 
   const getAuthConfig = async () => {
-    if (adminToken) return { headers: { Authorization: `Bearer ${adminToken}` } };
-    if (auth.currentUser) {
+    if (auth.currentUser && isFirebaseAdmin) {
       const idToken = await auth.currentUser.getIdToken();
       return { headers: { Authorization: `Bearer ${idToken}` } };
     }
@@ -554,8 +574,6 @@ export default function AddExamAlert() {
   );
 
   const handleAdminLogout = async () => {
-    clearAdminToken();
-    setAdminToken('');
     setAdminPassword('');
     setAdminLoginError('');
     setExams([]);
@@ -573,9 +591,7 @@ export default function AddExamAlert() {
       setExams(response.data?.items || response.data?.exams || response.data?.data || []);
     } catch (error) {
       if (error?.response?.status === 401 || error?.response?.status === 403) {
-        clearAdminToken();
-        setAdminToken('');
-        setAdminLoginError('Invalid or expired admin session. Please sign in again.');
+        setAdminLoginError('Admin privileges required. Please sign in with a verified Admin account.');
         return;
       }
       setMessage({ text: formatApiError(error, 'Unable to fetch exam records.', API_BASE), type: 'error' });
@@ -586,31 +602,21 @@ export default function AddExamAlert() {
 
   useEffect(() => {
     if (hasAuth) fetchExams();
-  }, [adminToken, firebaseUser?.uid]);
+  }, [hasAuth, firebaseUser?.uid]);
 
   const handleAdminLogin = async (event) => {
     event.preventDefault();
-    const token = adminPassword.trim();
-    if (!token) return setAdminLoginError('Please enter admin password.');
+    const email = adminEmail.trim();
+    const password = adminPassword;
+    if (!email || !password) return setAdminLoginError('Admin email and password are required.');
 
     setAdminLoginLoading(true);
     setAdminLoginError('');
     try {
-      const response = await axios.get(`${API_BASE}/api/exams/admin`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      saveAdminToken(token);
-      setAdminToken(token);
+      await signInWithEmailAndPassword(auth, email, password);
       setAdminPassword('');
-      setExams(response.data?.items || response.data?.exams || response.data?.data || []);
     } catch (error) {
-      clearAdminToken();
-      setAdminToken('');
-      setAdminLoginError(
-        error?.response?.status === 401 || error?.response?.status === 403
-          ? 'Wrong admin password.'
-          : formatApiError(error, 'Admin login failed.', API_BASE)
-      );
+      setAdminLoginError(formatApiError(error, 'Invalid Firebase Admin credentials.', API_BASE));
     } finally {
       setAdminLoginLoading(false);
     }
@@ -1047,6 +1053,14 @@ export default function AddExamAlert() {
   const publishedCount = exams.filter((e) => e.isPublished !== false && e.status !== 'Expired').length;
   const draftCount = exams.filter((e) => e.isPublished === false).length;
 
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#071426] flex items-center justify-center p-4 font-sans">
+        <Loader2 className="animate-spin text-emerald-400" size={32} />
+      </div>
+    );
+  }
+
   if (!hasAuth) {
     return (
       <>
@@ -1055,6 +1069,8 @@ export default function AddExamAlert() {
           <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
         </Helmet>
         <AdminLoginScreen
+          email={adminEmail}
+          setEmail={setAdminEmail}
           password={adminPassword}
           setPassword={setAdminPassword}
           loading={adminLoginLoading}

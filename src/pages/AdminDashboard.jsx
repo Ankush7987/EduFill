@@ -11,7 +11,6 @@ import CollegeCutoffsManager from '../components/admin/CollegeCutoffsManager';
 import SEO from '../components/SEO';
 
 const API_BASE_URL = getApiBaseUrl();
-const TOKEN_STORAGE_KEY = 'edufill_college_admin_token';
 
 // 🌟 DYNAMIC STATE & DISTRICT DATA
 const stateDistricts = {
@@ -113,15 +112,13 @@ export default function AdminDashboard() {
   const [authReady, setAuthReady] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [isFirebaseAdmin, setIsFirebaseAdmin] = useState(false);
-  const [adminToken, setAdminToken] = useState(() => sessionStorage.getItem(TOKEN_STORAGE_KEY) || '');
-  const [authMode, setAuthMode] = useState('firebase');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
-  const [tokenInput, setTokenInput] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState('');
 
   useEffect(() => {
+    sessionStorage.removeItem('edufill_college_admin_token');
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user || null);
       if (!user) {
@@ -133,7 +130,7 @@ export default function AdminDashboard() {
       let verifiedAdmin = false;
       try {
         const email = String(user.email || '').trim().toLowerCase();
-        if (email && ADMIN_EMAILS.includes(email)) {
+        if (email && user.emailVerified && ADMIN_EMAILS.includes(email)) {
           verifiedAdmin = true;
         }
         if (!verifiedAdmin) {
@@ -143,36 +140,27 @@ export default function AdminDashboard() {
             verifiedAdmin = true;
           }
         }
-        if (!verifiedAdmin) {
-          const userDoc = await getDoc(doc(db, 'Users', user.uid)).catch(() => null);
-          if (userDoc?.exists() && userDoc.data()?.role === 'admin') {
-            verifiedAdmin = true;
-          }
-        }
       } catch {
         verifiedAdmin = false;
       }
 
       setIsFirebaseAdmin(verifiedAdmin);
-      if (!verifiedAdmin && !sessionStorage.getItem(TOKEN_STORAGE_KEY)) {
-        setLoginError('This signed-in account does not have Admin privileges.');
+      if (!verifiedAdmin) {
+        setLoginError('This signed-in account does not have verified Admin privileges.');
       }
       setAuthReady(true);
     });
     return () => unsub();
   }, []);
 
-  const isAuthenticated = Boolean((firebaseUser && isFirebaseAdmin) || adminToken);
+  const isAuthenticated = Boolean(firebaseUser && isFirebaseAdmin);
 
   const getAuthHeaders = async (extra = {}) => {
     if (auth.currentUser && isFirebaseAdmin) {
       const idToken = await auth.currentUser.getIdToken();
       return { ...extra, Authorization: `Bearer ${idToken}` };
     }
-    if (adminToken) {
-      return { ...extra, Authorization: `Bearer ${adminToken}` };
-    }
-    throw new Error('Admin session missing. Please sign in again.');
+    throw new Error('Admin session missing. Please sign in with your Firebase Admin account.');
   };
 
   const handleLogin = async (e) => {
@@ -180,23 +168,8 @@ export default function AdminDashboard() {
     setLoginError('');
     setLoggingIn(true);
     try {
-      if (authMode === 'token') {
-        const cleanToken = tokenInput.trim();
-        if (!cleanToken) throw new Error('Please enter your Admin API token.');
-        const verifyRes = await fetch(`${API_BASE_URL}/api/colleges/admin-search?exam=NEET`, {
-          headers: { Authorization: `Bearer ${cleanToken}` },
-        });
-        if (!verifyRes.ok) {
-          const errBody = await verifyRes.json().catch(() => ({}));
-          throw new Error(errBody.message || errBody.error || 'Invalid Admin API token.');
-        }
-        sessionStorage.setItem(TOKEN_STORAGE_KEY, cleanToken);
-        setAdminToken(cleanToken);
-        setTokenInput('');
-      } else {
-        await signInWithEmailAndPassword(auth, emailInput.trim(), passwordInput);
-        setPasswordInput('');
-      }
+      await signInWithEmailAndPassword(auth, emailInput.trim(), passwordInput);
+      setPasswordInput('');
     } catch (err) {
       setLoginError(err?.message || 'Access denied. Please check your admin credentials.');
     } finally {
@@ -205,9 +178,8 @@ export default function AdminDashboard() {
   };
 
   const handleLogout = async () => {
-    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    sessionStorage.removeItem('edufill_college_admin_token');
     localStorage.removeItem('edufill_admin_auth');
-    setAdminToken('');
     setPasswordInput('');
     setDataError('');
     if (auth.currentUser) {
@@ -672,56 +644,26 @@ export default function AdminDashboard() {
           </div>
           <h2 className="text-3xl font-black text-center text-gray-900 mb-2">Restricted Area</h2>
           <p className="text-center text-gray-500 font-medium mb-6">
-            Sign in with your Edufills Admin account or Admin API token to access the Control Room.
+            Sign in with your verified Edufills Firebase Admin account to access the Control Room.
           </p>
 
-          <div className="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl mb-5">
-            <button
-              type="button"
-              onClick={() => { setAuthMode('firebase'); setLoginError(''); }}
-              className={`py-2 rounded-xl text-xs font-black transition ${authMode === 'firebase' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`}
-            >
-              Firebase Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => { setAuthMode('token'); setLoginError(''); }}
-              className={`py-2 rounded-xl text-xs font-black transition ${authMode === 'token' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'}`}
-            >
-              Admin Token
-            </button>
-          </div>
-          
           <form onSubmit={handleLogin} className="space-y-4">
-            {authMode === 'firebase' ? (
-              <>
-                <input
-                  type="email"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors font-semibold text-sm"
-                  placeholder="Admin Email (e.g. admin@edufill.com)"
-                  required
-                />
-                <input
-                  type="password"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors font-semibold text-sm"
-                  placeholder="Password"
-                  required
-                />
-              </>
-            ) : (
-              <input
-                type="password"
-                value={tokenInput}
-                onChange={(e) => setTokenInput(e.target.value)}
-                className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors text-center font-bold tracking-wider text-sm"
-                placeholder="Paste Admin API Token"
-                required
-              />
-            )}
+            <input
+              type="email"
+              value={emailInput}
+              onChange={(e) => setEmailInput(e.target.value)}
+              className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors font-semibold text-sm"
+              placeholder="Admin Email (e.g. admin@edufill.com)"
+              required
+            />
+            <input
+              type="password"
+              value={passwordInput}
+              onChange={(e) => setPasswordInput(e.target.value)}
+              className="w-full border-2 border-gray-200 focus:border-indigo-600 rounded-xl px-4 py-3 outline-none transition-colors font-semibold text-sm"
+              placeholder="Password"
+              required
+            />
             {loginError && (
               <div className="bg-red-50 text-red-600 text-sm font-bold p-3 rounded-xl text-center flex items-center justify-center gap-2">
                 <AlertCircle size={16}/> {loginError}
