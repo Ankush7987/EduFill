@@ -564,7 +564,7 @@ function buildRouteDocumentHtml(routeMeta) {
   return `<main style="padding: 28px 20px; max-width: 980px; margin: 0 auto; font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; color: #182430; background: #edf2ee;">
       <header style="border-bottom: 1px solid #d5dfd8; padding-bottom: 16px; margin-bottom: 24px;">
         <p style="margin: 0 0 8px; font-weight: 800; color: #059669; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em;">
-          <img src="/edufill-brand-logo.svg?v=2" alt="Edufill / Edufills Official Logo" title="Edufill — Edufills Student Support Portal" width="36" height="36" style="vertical-align: middle; margin-right: 10px;" />
+          <img src="/edufills-portal-logo.svg" alt="Edufills (Edufill) Official Logo" title="Edufills — Edufill Student Support Portal" width="36" height="36" style="vertical-align: middle; margin-right: 10px;" />
           Edufills (Edufill) Student Support Portal
         </p>
         <h1 style="margin: 0 0 12px; font-size: 28px; line-height: 1.25; color: #182430;">${escapeHtml(routeMeta.h1)}</h1>

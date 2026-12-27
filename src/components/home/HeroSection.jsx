@@ -154,7 +154,7 @@ export default function HeroSection() {
           </h1>
 
           <p className="text-gray-600 text-sm sm:text-base md:text-lg font-medium leading-relaxed max-w-2xl mx-auto lg:mx-0 mb-5 sm:mb-8">
-            Your details are safe with <strong>Edufill</strong> (Edufills). Your number is private. Our verified experts fill forms for you, while you relax.
+            Your details are safe with <strong>Edufills</strong> (also trusted as <strong>Edufill</strong>). Your number is private. Our verified experts fill forms for you, while you relax.
           </p>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3 max-w-2xl mx-auto lg:mx-0 mb-5 sm:mb-8">
