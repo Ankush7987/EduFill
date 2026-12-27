@@ -563,7 +563,10 @@ function replaceMetaTag(html, attrName, attrVal, content) {
 function buildRouteDocumentHtml(routeMeta) {
   return `<main style="padding: 28px 20px; max-width: 980px; margin: 0 auto; font-family: system-ui, -apple-system, sans-serif; line-height: 1.65; color: #182430; background: #edf2ee;">
       <header style="border-bottom: 1px solid #d5dfd8; padding-bottom: 16px; margin-bottom: 24px;">
-        <p style="margin: 0 0 8px; font-weight: 800; color: #059669; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em;">Edufills Student Support Portal</p>
+        <p style="margin: 0 0 8px; font-weight: 800; color: #059669; text-transform: uppercase; font-size: 12px; letter-spacing: 0.08em;">
+          <img src="/edufill-brand-logo.svg?v=2" alt="Edufill / Edufills Official Logo" title="Edufill — Edufills Student Support Portal" width="36" height="36" style="vertical-align: middle; margin-right: 10px;" />
+          Edufills (Edufill) Student Support Portal
+        </p>
         <h1 style="margin: 0 0 12px; font-size: 28px; line-height: 1.25; color: #182430;">${escapeHtml(routeMeta.h1)}</h1>
       </header>
       ${routeMeta.bodyHtml}
@@ -635,12 +638,12 @@ function main() {
       'Fill NEET 2027, JEE Main 2027, CUET UG & college admission forms online with Edufills. Check exam alerts, official result links, 5-year college predictor & PYQ mock tests.',
     keywords:
       'Edufills, Edufill, online form filling, NEET 2027 application form, JEE Main 2027 registration, CUET form fill up, college predictor, student document vault',
-    h1: 'Edufills — Online Form Filling & College Predictor',
+    h1: 'Edufills (Edufill) — Online Form Filling & College Predictor',
     image: `${SITE_URL}/seo-banner.jpg`,
     bodyHtml: `
-      <p>Skip cyber cafe queues and complete NEET, JEE, CUET, board, and university admission forms online with verified specialists (<strong>&#8377;50 service fee + official exam fee</strong>), private Document Vault protection, a 5-year (2022–2026) College Predictor, PYQ Mock Tests, and browser Photo/PDF utilities.</p>
+      <p>Skip cyber cafe queues with <strong>Edufills</strong> (also searched as <strong>Edufill</strong>): complete NEET, JEE, CUET, board, and university admission forms online with verified specialists (<strong>&#8377;50 service fee + official exam fee</strong>), private Document Vault protection, a 5-year (2022–2026) College Predictor, PYQ Mock Tests, and browser Photo/PDF utilities.</p>
       <section style="background: #f7f9f6; border: 1px solid #d5dfd8; border-radius: 16px; padding: 20px; margin-bottom: 16px;">
-        <h2>Explore Edufills Student Services &amp; Tools</h2>
+        <h2>Explore Edufills (Edufill) Student Services &amp; Tools</h2>
         <ul>
           <li><a href="/exams"><strong>Latest Exam Alerts &amp; Deadlines</strong></a> — Verified exam schedules, category fee breakdowns, and official portal links.</li>
           <li><a href="/results"><strong>Official Exam Results Directory</strong></a> — Direct links to official conducting authority result portals.</li>

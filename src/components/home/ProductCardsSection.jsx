@@ -41,7 +41,7 @@ export default function ProductCardsSection({ onGoToProduct }) {
       <div className="flex items-center justify-center gap-4 mb-6 sm:mb-10">
         <div className="hidden sm:block h-px bg-gradient-to-r from-transparent to-emerald-300 w-32" />
         <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-950 text-center leading-tight">
-          Everything You Need, All in One Place
+          Everything You Need on Edufill (Edufills), All in One Place
         </h2>
         <div className="hidden sm:block h-px bg-gradient-to-r from-emerald-300 to-transparent w-32" />
       </div>
