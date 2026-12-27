@@ -121,8 +121,53 @@ async function fetchJsonWithTimeout(url, timeoutMs = 3500) {
 const formatSlugTitle = (slug = '') =>
   String(slug)
     .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase())
+    .replace(/\b(neet|pyq|jee|cuet|nta|cbt)\b/gi, (m) => m.toUpperCase())
+    .replace(/\b([a-z])(\w*)/g, (_, first, rest) => `${first.toUpperCase()}${rest}`)
     .trim();
+
+const buildConciseMockTitle = (cleanTitle) => {
+  const full = `${cleanTitle} | Mock Test | Edufills`;
+  if (full.length <= 58) return full;
+  const medium = `${cleanTitle} | Edufills`;
+  if (medium.length <= 58) return medium;
+  return `${cleanTitle.slice(0, 47).trim()} | Edufills`;
+};
+
+const buildMockRootHtml = ({ slug, cleanTitle, description }) => {
+  const lower = String(slug || '').toLowerCase();
+  const isNeet = lower.includes('neet');
+  const isJee = lower.includes('jee');
+  const isCuet = lower.includes('cuet');
+  const isBilingual = lower.includes('hindi') || lower.includes('bilingual');
+  const yearMatch = lower.match(/\b(20\d{2})\b/);
+  const yearLabel = yearMatch ? yearMatch[1] : 'Previous Year';
+  const setMatch = String(slug || '').match(/(?:set|code)[-_]([a-z0-9]+)/i);
+  const setLabel = setMatch ? setMatch[0].replace(/[-_]+/g, ' ').toUpperCase() : '';
+  const examLabel = isNeet ? 'NEET UG' : isJee ? 'JEE Main' : isCuet ? 'CUET UG' : 'Competitive Entrance Exam';
+  const subjectText = isNeet
+    ? 'Physics, Chemistry, Botany, and Zoology sections aligned with NTA NEET UG pattern.'
+    : isJee
+      ? 'Physics, Chemistry, and Mathematics sections formatted for NTA JEE Main practice.'
+      : isCuet
+        ? 'Domain and general test sections structured around the CUET UG exam pattern.'
+        : 'Subject-wise timed sections following standard Indian entrance exam marking guidelines.';
+
+  return `
+  <main style="padding:28px 20px;max-width:900px;margin:0 auto;font-family:system-ui,-apple-system,sans-serif;line-height:1.65;color:#182430">
+    <h1>${escapeHtml(cleanTitle)} — Free Online Mock Test</h1>
+    <p>${escapeHtml(description)}</p>
+    <h2>Paper Overview &amp; Exam Pattern (${escapeHtml(examLabel)} ${escapeHtml(yearLabel)})</h2>
+    <p>Attempt <strong>${escapeHtml(cleanTitle)}</strong>${setLabel ? ` (${escapeHtml(setLabel)})` : ''} in an exam-realistic Computer-Based Test (CBT) simulator on Edufills. ${escapeHtml(subjectText)} ${isBilingual ? 'Questions support bilingual English and Hindi switching for clear comprehension.' : 'Designed for accurate speed and time-management practice.'}</p>
+    <ul>
+      <li><strong>Marking Rules:</strong> Timed question palette with live negative marking (+4 / -1 standard NTA scoring where applicable) and instant accuracy scorecard.</li>
+      <li><strong>Question Palette:</strong> Track answered, marked-for-review, and unattempted questions section by section.</li>
+      <li><strong>Post-Test Analysis:</strong> Review attempted responses and jump straight to rank-based admissions guidance after completing your paper.</li>
+    </ul>
+    <h2>Related Exam Tools &amp; Next Steps on Edufills</h2>
+    <p>Explore more free student tools: <a href="/mock-test">All PYQ Mock Tests</a>, <a href="/college-predictor">NEET &amp; 12th College Predictor</a>, <a href="/exams">Latest Exam Alerts &amp; Deadlines</a>, <a href="/results">Official Exam Results</a>, <a href="/tools/resizer">Photo &amp; Signature Resizer</a>, and <a href="/book-slot">Expert Form Filling Support</a>.</p>
+    <p>For official exam schedules and notices, verify directly on <a href="https://exams.nta.ac.in/" rel="noopener noreferrer">NTA Official Exams Portal</a>. <a href="/about">About Edufills</a> | <a href="/disclaimer">Non-Government Disclaimer</a>.</p>
+  </main>`;
+};
 
 export default async function handler(req, res) {
   const INDEX_HTML = await loadIndexTemplate();
@@ -137,7 +182,7 @@ export default async function handler(req, res) {
   if (type === 'mock') {
     const cleanTitle = formatSlugTitle(slug) || 'PYQ Live Mock Test';
     const canonicalUrl = `${SITE_URL}/mock-test/${encodeURIComponent(slug)}`;
-    const title = `${cleanTitle} — Free NTA CBT Mock Test | Edufills`;
+    const title = buildConciseMockTitle(cleanTitle);
     const description = `Practice ${cleanTitle} in a timed CBT mock test interface with instant scorecard, negative marking accuracy, and step-by-step solutions on Edufills.`;
     const html = injectHeadMeta(INDEX_HTML, {
       title,
@@ -168,7 +213,7 @@ export default async function handler(req, res) {
           ],
         },
       ],
-      noscriptHtml: `<main style="padding:24px;max-width:860px;margin:0 auto;font-family:sans-serif"><h1>${escapeHtml(cleanTitle)} — Live Mock Test</h1><p>${escapeHtml(description)}</p><p><a href="/mock-test">All Mock Tests</a> | <a href="/college-predictor">College Predictor</a> | <a href="/exams">Exam Alerts</a></p></main>`,
+      noscriptHtml: buildMockRootHtml({ slug, cleanTitle, description }),
     });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');

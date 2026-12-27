@@ -280,7 +280,7 @@ const AppRoutes = () => {
 export default function App() {
   return (
     <HelmetProvider>
-      <Helmet defaultTitle="Edufills | India's #1 Form Filling Portal">
+      <Helmet defaultTitle="Edufills | Online Form Filling & Exam Portal">
         <html lang="en-IN" />
         <meta name="theme-color" content="#10B981" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

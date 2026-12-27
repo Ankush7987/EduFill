@@ -1,4 +1,15 @@
 {
+  "redirects": [
+    { "source": "/About", "destination": "/about", "permanent": true },
+    { "source": "/About/", "destination": "/about", "permanent": true },
+    { "source": "/Contact", "destination": "/contact", "permanent": true },
+    { "source": "/Blogs", "destination": "/blogs", "permanent": true },
+    { "source": "/Exams", "destination": "/exams", "permanent": true },
+    { "source": "/Results", "destination": "/results", "permanent": true },
+    { "source": "/Tools", "destination": "/tools", "permanent": true },
+    { "source": "/Mock-test", "destination": "/mock-test", "permanent": true },
+    { "source": "/College-predictor", "destination": "/college-predictor", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/sitemap.xml",

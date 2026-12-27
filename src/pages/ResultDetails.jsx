@@ -163,6 +163,8 @@ export default function ResultDetails() {
             : 'exam results, official result link, Edufills'
         }
         url={`/results/${result?.slug || idOrSlug || ''}`}
+        canonical={`${SITE_URL}/results/${result?.slug || idOrSlug || ''}`}
+        noindex={!loading && (Boolean(errorMsg) || !result)}
         type="article"
         breadcrumbs={
           result

@@ -29,9 +29,20 @@ const SafeMath = ({ text }) => {
   );
 };
 
-const createSlug = (title) => {
-    return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-};
+const createSlug = (title = '') =>
+  String(title || '')
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)+/g, '');
+
+const formatSlugHeading = (slug = '') =>
+  String(slug || '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b(neet|pyq|jee|cuet|nta|cbt)\b/gi, (m) => m.toUpperCase())
+    .replace(/\b([a-z])(\w*)/g, (_, first, rest) => `${first.toUpperCase()}${rest}`)
+    .trim();
 
 const getSafeSubject = (q, idx, totalLen) => {
     if (q.subject) return q.subject;
@@ -174,7 +185,12 @@ export default function LiveTestPage() {
       }
 
       if (testSlug && fetchedPapers.length > 0 && screenState === 'library') {
-          const targetPaper = fetchedPapers.find(p => createSlug(p.title) === testSlug);
+          const targetPaper = fetchedPapers.find(
+            (p) =>
+              p.slug === testSlug ||
+              createSlug(p.slug || p.title) === testSlug ||
+              createSlug(p.title) === testSlug
+          );
           if (targetPaper) {
               setActivePaper(targetPaper);
               setQuestions(targetPaper.questions || []);
@@ -1233,24 +1249,38 @@ export default function LiveTestPage() {
     return null;
   };
 
-  const canonicalUrl = activePaper 
-    ? `/mock-test/${createSlug(activePaper.title)}` 
-    : '/mock-test';
+  const activeSlug = activePaper
+    ? (activePaper.slug || createSlug(activePaper.title))
+    : testSlug || '';
+  const canonicalUrl = activeSlug ? `/mock-test/${activeSlug}` : '/mock-test';
+  const fallbackPaperTitle = activeSlug ? formatSlugHeading(activeSlug) : '';
+  const resolvedPaperTitle = activePaper?.title || fallbackPaperTitle;
+  const seoTitle = resolvedPaperTitle
+    ? (`${resolvedPaperTitle} | Mock Test | Edufills`.length <= 60
+        ? `${resolvedPaperTitle} | Mock Test | Edufills`
+        : `${resolvedPaperTitle} | Edufills`)
+    : 'Free NEET & JEE PYQ Mock Tests | Edufills';
+  const seoDescription = activePaper
+    ? `Practice the official ${activePaper.examName} ${activePaper.year} previous year question paper online with real CBT timer and NTA marking scheme.`
+    : resolvedPaperTitle
+      ? `Practice ${resolvedPaperTitle} online in an NTA-style CBT mock test interface with timed section navigation, negative marking, and instant scorecards on Edufills.`
+      : 'Practice NEET, JEE & CUET previous year question (PYQ) papers in a real NTA-style CBT mock test interface with instant scorecards and bilingual solutions.';
 
   return (
     <>
       <SEO 
-        title={activePaper ? `${activePaper.title} | Free Live Mock Test | Edufills` : 'Free NEET & JEE PYQ Mock Test Engine 2026 | Edufills'}
-        description={activePaper ? `Practice the official ${activePaper.examName} ${activePaper.year} previous year question paper online with real CBT timer and NTA marking scheme.` : "Practice NEET, JEE & CUET previous year question (PYQ) papers in a real NTA-style CBT mock test interface with instant scorecards and bilingual solutions."}
-        keywords={activePaper ? `${activePaper.examName} ${activePaper.year} PYQ, ${activePaper.title} online test, free mock test, Edufills` : "Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, Edufills"}
+        title={seoTitle}
+        description={seoDescription}
+        keywords={activePaper ? `${activePaper.examName} ${activePaper.year} PYQ, ${activePaper.title} online test, free mock test, Edufills` : resolvedPaperTitle ? `${resolvedPaperTitle}, PYQ mock test, Edufills` : "Live Mock Test, NEET PYQ mock test, JEE Main PYQ CBT, CUET mock test free, Edufills"}
         url={canonicalUrl}
-        type={activePaper ? 'article' : 'website'}
+        canonical={`https://edufills.com${canonicalUrl}`}
+        type={resolvedPaperTitle ? 'article' : 'website'}
         breadcrumbs={
-          activePaper
+          resolvedPaperTitle
             ? [
                 { name: 'Home', url: '/' },
                 { name: 'Mock Tests', url: '/mock-test' },
-                { name: activePaper.title, url: canonicalUrl },
+                { name: resolvedPaperTitle, url: canonicalUrl },
               ]
             : [
                 { name: 'Home', url: '/' },
