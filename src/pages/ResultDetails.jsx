@@ -36,6 +36,7 @@ import {
 } from '../utils/resultHelpers';
 
 const API_BASE = getApiBaseUrl();
+const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 
 export default function ResultDetails() {
   const { idOrSlug } = useParams();
@@ -96,7 +97,7 @@ export default function ResultDetails() {
       const res = await axios.get(`${API_BASE}/api/results/${encodeURIComponent(idOrSlug)}`, {
         headers,
       });
-      const data = res.data?.result || null;
+      const data = res.data?.result || res.data?.data || null;
       setResult(data);
       if (!data) setIsExplicitNotFound(true);
 
