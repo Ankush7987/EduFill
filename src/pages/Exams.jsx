@@ -180,17 +180,37 @@ export default function Exams() {
     []
   );
 
-  const examsSchema = useMemo(
-    () => ({
+  const examsSchema = useMemo(() => {
+    const itemListElements = (exams || []).slice(0, 20).map((exam, idx) => {
+      const slug = exam.slug || slugify(exam.seoTitle || exam.title) || exam._id || exam.id;
+      return {
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: exam.title,
+        url: `${SITE_URL}/exam/${slug}`,
+      };
+    });
+
+    return {
       '@context': 'https://schema.org',
       '@graph': [
         {
           '@type': 'CollectionPage',
-          name: 'Latest Exams & Job Forms 2026 | Edufills',
+          name: 'Latest Exams & Application Dates 2027 | Edufills',
           url: `${SITE_URL}/exams`,
           description:
             'Explore live entrance, Sarkari, board, and university exam alerts with structured dates, fee breakdown, eligibility, and official portal links.',
         },
+        ...(itemListElements.length > 0
+          ? [
+              {
+                '@type': 'ItemList',
+                name: 'Active Exam Notifications on Edufills',
+                numberOfItems: itemListElements.length,
+                itemListElement: itemListElements,
+              },
+            ]
+          : []),
         {
           '@type': 'FAQPage',
           mainEntity: EXAMS_FAQS.map((faq) => ({
@@ -200,17 +220,16 @@ export default function Exams() {
           })),
         },
       ],
-    }),
-    [EXAMS_FAQS]
-  );
+    };
+  }, [EXAMS_FAQS, exams]);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans pb-24 lg:pb-0">
       <SEO
-        title="Latest Exams & Application Dates 2026 | Edufills"
-        description="Check active Entrance, Sarkari, Board, University, and State exam deadlines, application fees, eligibility, and verified official links on Edufills."
+        title="Latest Exams & Application Dates 2027 | Edufills"
+        description="Check active Entrance, Sarkari, Board, University, and State exam deadlines, application fees, eligibility, and verified official links on Edufills (Edufill)."
         url="/exams"
-        keywords="latest exams 2026, entrance exams, sarkari exam forms, application last date, exam fee, eligibility, Edufills"
+        keywords="latest exams 2027, entrance exams 2027, sarkari exam forms, application last date, exam fee, eligibility, Edufills, Edufill"
         breadcrumbs={[
           { name: 'Home', url: '/' },
           { name: 'Latest Exams', url: '/exams' },
@@ -248,7 +267,7 @@ export default function Exams() {
                 Latest Exams &amp; Admission Alerts
               </h1>
               <p className="text-slate-300 text-sm sm:text-base font-medium mt-3 leading-relaxed">
-                Clean application timelines, category-wise fees, eligibility highlights, and direct official links—without clutter.
+                Clean application timelines, category-wise fees, eligibility highlights, and direct official links on Edufills (Edufill)—without clutter.
               </p>
             </div>
 

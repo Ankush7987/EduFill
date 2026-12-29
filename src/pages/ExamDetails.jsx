@@ -43,6 +43,7 @@ import {
   parseKVField,
   parseListField,
 } from '../utils/examFormatters';
+import { buildExamAutoSeo, buildExamFaqs } from '../utils/examSeoHelpers';
 
 const API_BASE = getApiBaseUrl();
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
@@ -481,6 +482,46 @@ export default function ExamDetails() {
 
   const cleanSlug = exam.slug || examKey || exam._id || '';
   const canonicalUrl = `${SITE_URL}/exam/${cleanSlug}`;
+  const seoFallback = buildExamAutoSeo(exam, null, SITE_URL);
+  const examFaqs = buildExamFaqs(exam);
+
+  const examSchemas = [];
+  if (String(primaryCat || '').toLowerCase() === 'sarkari') {
+    examSchemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'JobPosting',
+      title: exam.title,
+      description: exam.metaDescription || overviewText || seoFallback.metaDescription,
+      hiringOrganization: {
+        '@type': 'Organization',
+        name: bodyName || 'Conducting Authority',
+      },
+      datePosted: exam.postDate || exam.createdAt,
+      ...(exam.lastDate || exam.lastDateToApply
+        ? { validThrough: exam.lastDate || exam.lastDateToApply }
+        : {}),
+      employmentType: 'FULL_TIME',
+      url: canonicalUrl,
+      jobLocation: {
+        '@type': 'Place',
+        address: { '@type': 'PostalAddress', addressCountry: 'IN' },
+      },
+    });
+  }
+  if (examFaqs.length > 0) {
+    examSchemas.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: examFaqs.map((faq) => ({
+        '@type': 'Question',
+        name: faq.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: faq.answer,
+        },
+      })),
+    });
+  }
 
   const jumpTabs = [
     { id: 'section-dates', label: 'Dates', show: timelineDates.length > 0 },
@@ -491,50 +532,30 @@ export default function ExamDetails() {
       label: 'Pattern & Docs',
       show: selectionSteps.length > 0 || patternRows.length > 0 || syllabusList.length > 0 || docsList.length > 0,
     },
+    { id: 'section-faqs', label: 'FAQs', show: examFaqs.length > 0 },
   ].filter((t) => t.show);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col font-sans pb-24 lg:pb-0">
       <SEO
-        title={exam.seoTitle || `${exam.title} | Edufills`}
-        description={exam.metaDescription || overviewText || `Dates, fees, eligibility & official link for ${exam.title}.`}
-        keywords={exam.keywords}
+        title={exam.seoTitle || seoFallback.seoTitle || `${exam.title} | Edufills`}
+        description={exam.metaDescription || overviewText || seoFallback.metaDescription}
+        keywords={exam.keywords || seoFallback.keywords}
         url={`/exam/${cleanSlug}`}
         canonical={canonicalUrl}
         image={exam.ogImage || `${SITE_URL}/seo-banner.jpg`}
         type="article"
+        robots={exam.robots || undefined}
+        publishedTime={exam.postDate || exam.createdAt}
+        modifiedTime={exam.updatedAt || exam.postDate || exam.createdAt}
+        section={primaryCat}
+        tags={[exam.title, bodyName, primaryCat, 'Edufills', 'Edufill'].filter(Boolean)}
         breadcrumbs={[
           { name: 'Home', url: '/' },
           { name: 'Latest Exams', url: '/exams' },
           { name: exam.title, url: `/exam/${cleanSlug}` },
         ]}
-        schema={
-          String(primaryCat || '').toLowerCase() === 'sarkari'
-            ? {
-                '@context': 'https://schema.org',
-                '@type': 'JobPosting',
-                title: exam.title,
-                description:
-                  exam.metaDescription ||
-                  overviewText ||
-                  `Dates, fees, eligibility & official link for ${exam.title}.`,
-                hiringOrganization: {
-                  '@type': 'Organization',
-                  name: bodyName || 'Conducting Authority',
-                },
-                datePosted: exam.postDate || exam.createdAt,
-                ...(exam.lastDate || exam.lastDateToApply
-                  ? { validThrough: exam.lastDate || exam.lastDateToApply }
-                  : {}),
-                employmentType: 'FULL_TIME',
-                url: canonicalUrl,
-                jobLocation: {
-                  '@type': 'Place',
-                  address: { '@type': 'PostalAddress', addressCountry: 'IN' },
-                },
-              }
-            : null
-        }
+        schema={examSchemas}
       />
 
       <Header currentUser={authUser} />
@@ -904,6 +925,42 @@ export default function ExamDetails() {
             </ul>
           </section>
         )}
+
+        {/* Visible Exam FAQs & Related Edufills Resources */}
+        {examFaqs.length > 0 && (
+          <SectionCard
+            id="section-faqs"
+            icon={BookOpen}
+            title={`Quick Answers & ${exam.title} FAQs`}
+            sub="Direct verified answers compiled from this exam notice for quick reference."
+            accent="blue"
+          >
+            <div className="space-y-3">
+              {examFaqs.map((faq) => (
+                <article key={faq.question} className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                  <h3 className="text-xs sm:text-sm font-black text-gray-900">{faq.question}</h3>
+                  <p className="mt-1.5 text-xs sm:text-sm font-medium text-gray-700 leading-relaxed">
+                    {faq.answer}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </SectionCard>
+        )}
+
+        <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 className="text-sm sm:text-base font-black text-gray-900 mb-3">
+            Related Student Tools &amp; Portals on Edufills (Edufill)
+          </h2>
+          <div className="flex flex-wrap gap-2 text-xs font-black">
+            <Link to="/exams" className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 transition">All Active Exams</Link>
+            <Link to="/results" className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 transition">Exam Results</Link>
+            <Link to="/college-predictor" className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 transition">5-Year College Predictor</Link>
+            <Link to="/mock-test" className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 transition">PYQ Mock Tests</Link>
+            <Link to="/tools/photo-date" className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 transition">Name &amp; Date on Photo</Link>
+            <Link to="/tools/resizer" className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-800 hover:text-emerald-700 transition">Photo &amp; Sign Resizer</Link>
+          </div>
+        </section>
 
         {/* Official Links + Disclaimer */}
         <section className="rounded-3xl border border-gray-200 bg-white p-5 sm:p-6 shadow-sm space-y-4">

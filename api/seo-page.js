@@ -1,5 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  buildDatesTimeline,
+  extractHttpsHost,
+  formatExamDate,
+  getPrimaryCategory,
+  isSafeHttpsUrl,
+  parseKVField,
+  parseListField,
+} from '../src/utils/examFormatters.js';
+import { buildExamAutoSeo, buildExamFaqs } from '../src/utils/examSeoHelpers.js';
 
 const SITE_URL = (process.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
 
@@ -206,6 +216,16 @@ async function handleDirectoryRoute(route, INDEX_HTML, res) {
       ${ssrFooterLinks}
     </main>`;
 
+    const itemListElements = exams.slice(0, 30).map((e, idx) => {
+      const slug = e.slug || slugifyTitle(e.seoTitle || e.title) || e._id;
+      return {
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: e.title,
+        url: `${SITE_URL}/exam/${slug}`,
+      };
+    });
+
     const jsonLd = [
       {
         '@context': 'https://schema.org',
@@ -214,6 +234,17 @@ async function handleDirectoryRoute(route, INDEX_HTML, res) {
         url: canonicalUrl,
         description,
       },
+      ...(itemListElements.length > 0
+        ? [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'ItemList',
+              name: 'Active Exam Alerts on Edufills',
+              numberOfItems: itemListElements.length,
+              itemListElement: itemListElements,
+            },
+          ]
+        : []),
       {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
@@ -224,7 +255,7 @@ async function handleDirectoryRoute(route, INDEX_HTML, res) {
       },
     ];
 
-    return res.status(200).send(injectHeadMeta(INDEX_HTML, { title, description, keywords: 'exam forms 2027, NEET 2027, JEE 2027, CUET 2027, latest exam deadlines, Edufills', canonicalUrl, jsonLd, rootHtml }));
+    return res.status(200).send(injectHeadMeta(INDEX_HTML, { title, description, keywords: 'exam forms 2027, NEET 2027, JEE 2027, CUET 2027, latest exam deadlines, Edufills, Edufill', canonicalUrl, jsonLd, rootHtml }));
   }
 
   if (route === 'results') {
@@ -647,17 +678,37 @@ export default async function handler(req, res) {
     const cleanSlug = item.slug || slug;
     const rawCanonical = item.canonicalUrl || '';
     const canonicalUrl = rawCanonical.includes('edufills.com/exam/') ? rawCanonical : `${SITE_URL}/exam/${cleanSlug}`;
-    const title = item.seoTitle || `${item.title} | Edufills`;
+    const seoFallback = buildExamAutoSeo(item, null, SITE_URL);
+    const title = item.seoTitle || seoFallback.seoTitle || `${item.title} | Edufills`;
+    const overviewText = String(item.description || item.shortDescription || item.overview || item.shortInfo || '').trim();
     const description =
       item.metaDescription ||
-      item.shortInfo ||
-      `Check ${item.title} important dates, application fee, age limit, and official links on Edufills.`;
+      overviewText ||
+      seoFallback.metaDescription;
     const image = item.ogImage || `${SITE_URL}/seo-banner.jpg`;
 
-    const isSarkariJob =
-      String(item.category || '').toLowerCase() === 'sarkari' ||
-      (Array.isArray(item.category) && item.category.some((c) => String(c).toLowerCase() === 'sarkari'));
+    const primaryCat = getPrimaryCategory(item.category);
+    const isSarkariJob = String(primaryCat || '').toLowerCase() === 'sarkari';
     const orgName = item.conductingBody || item.board || item.department || 'Conducting Authority';
+    const examFaqs = buildExamFaqs(item);
+
+    const timelineDates = buildDatesTimeline(item);
+    const feeRows =
+      Array.isArray(item.feeBreakdown) && item.feeBreakdown.length
+        ? item.feeBreakdown.map((r) => ({ label: r.label, value: r.amount }))
+        : parseKVField(item.fees || item.applicationFee, 'Category');
+    const eligibilityItems = parseListField(item.qualification || item.eligibility);
+    const selectionSteps = parseListField(item.selectionProcess).length
+      ? parseListField(item.selectionProcess)
+      : parseListField(item.howToApply);
+    const patternRows = parseListField(item.examPattern);
+    const syllabusList = parseListField(item.syllabusHighlights);
+    const docsList = parseListField(item.documentsRequired);
+    const rawOfficialUrl = item.officialUrl || item.applyOnlineLink || item.officialLink || item.officialWebsite || '';
+    const safeOfficialUrl = isSafeHttpsUrl(rawOfficialUrl) ? rawOfficialUrl.trim() : '';
+    const officialHost = item.officialSourceDomain || extractHttpsHost(safeOfficialUrl);
+    const lastDateLabel = formatExamDate(item.lastDate || item.lastDateToApply) || 'To be announced';
+    const vacancyText = String(item.vacancy || item.totalVacancies || item.seats || '').trim();
 
     const primarySchema = isSarkariJob
       ? {
@@ -680,11 +731,25 @@ export default async function handler(req, res) {
           url: canonicalUrl,
           inLanguage: 'en-IN',
           about: { '@type': 'Thing', name: item.title },
+          ...(item.updatedAt || item.postDate ? { dateModified: item.updatedAt || item.postDate } : {}),
           publisher: { '@type': 'Organization', name: 'Edufills', url: SITE_URL },
         };
 
     const jsonLd = [
       primarySchema,
+      ...(examFaqs.length > 0
+        ? [
+            {
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: examFaqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: { '@type': 'Answer', text: faq.answer },
+              })),
+            },
+          ]
+        : []),
       {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
@@ -696,16 +761,53 @@ export default async function handler(req, res) {
       },
     ];
 
+    const datesHtml = timelineDates.length
+      ? `<section><h2>Important Dates</h2><ul>${timelineDates.map((d) => `<li><strong>${escapeHtml(d.label)}:</strong> ${escapeHtml(d.date)}</li>`).join('')}</ul></section>`
+      : '';
+    const feesHtml = feeRows.length
+      ? `<section><h2>Application Fee Breakdown</h2><ul>${feeRows.map((f) => `<li><strong>${escapeHtml(f.label)}:</strong> ${escapeHtml(f.value)}</li>`).join('')}</ul>${item.paymentMode ? `<p>Payment Mode: ${escapeHtml(item.paymentMode)}</p>` : ''}</section>`
+      : '';
+    const eligHtml = (eligibilityItems.length || item.minMarksOrStream || item.ageLimit)
+      ? `<section><h2>Eligibility &amp; Age Limit</h2><ul>${eligibilityItems.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}${item.minMarksOrStream ? `<li><strong>Minimum Marks / Stream:</strong> ${escapeHtml(item.minMarksOrStream)}</li>` : ''}${item.ageLimit ? `<li><strong>Age Limit:</strong> ${escapeHtml(item.ageLimit)}</li>` : ''}${item.ageRelaxation ? `<li><strong>Age Relaxation:</strong> ${escapeHtml(item.ageRelaxation)}</li>` : ''}</ul></section>`
+      : '';
+    const patternHtml = (selectionSteps.length || patternRows.length || syllabusList.length)
+      ? `<section><h2>Selection Process, Exam Pattern &amp; Syllabus</h2>${selectionSteps.length ? `<h3>Selection Stages</h3><ol>${selectionSteps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>` : ''}${patternRows.length ? `<h3>Exam Pattern</h3><ul>${patternRows.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : ''}${syllabusList.length ? `<h3>Syllabus Highlights</h3><ul>${syllabusList.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : ''}</section>`
+      : '';
+    const docsHtml = docsList.length
+      ? `<section><h2>Documents Required Checklist</h2><ul>${docsList.map((d) => `<li>${escapeHtml(d)}</li>`).join('')}</ul></section>`
+      : '';
+    const faqHtml = examFaqs.length
+      ? `<section><h2>Frequently Asked Questions — ${escapeHtml(item.title)}</h2><ul>${examFaqs.map((f) => `<li><strong>${escapeHtml(f.question)}</strong><br />${escapeHtml(f.answer)}</li>`).join('')}</ul></section>`
+      : '';
+
     const html = injectHeadMeta(INDEX_HTML, {
       title,
       description,
-      keywords: item.keywords || `${item.title}, ${orgName}, Edufills`,
+      keywords: item.keywords || seoFallback.keywords,
       canonicalUrl,
       image,
       type: 'article',
       robots: item.robots || 'index, follow, max-image-preview:large, max-snippet:-1',
       jsonLd,
-      rootHtml: `<main style="padding:28px 20px;max-width:860px;margin:0 auto;font-family:system-ui,sans-serif;line-height:1.65;color:#182430"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p>Conducting Body: ${escapeHtml(orgName)} | Last Date: ${escapeHtml(item.lastDate ? String(item.lastDate).slice(0, 10) : 'To be announced')}${item.officialUrl ? ` | <a href="${escapeHtml(item.officialUrl)}" target="_blank" rel="noopener noreferrer">Official Website</a>` : ''}</p><p>Need guided form filling? Service charge: <strong>&#8377;50 + official exam fee</strong>. <a href="/book-slot">Book Slot</a> | <a href="/exams">All Exams</a></p>${ssrFooterLinks}</main>`,
+      rootHtml: `<main style="padding:28px 20px;max-width:920px;margin:0 auto;font-family:system-ui,sans-serif;line-height:1.65;color:#182430;background:#edf2ee">
+        <header>
+          <p><strong>${escapeHtml(orgName)}</strong> • ${escapeHtml(primaryCat)}${vacancyText ? ` • Vacancies/Seats: ${escapeHtml(vacancyText)}` : ''}</p>
+          <h1>${escapeHtml(item.title)}</h1>
+          <p>${escapeHtml(overviewText || description)}</p>
+          <p><strong>Last Date:</strong> ${escapeHtml(lastDateLabel)}${safeOfficialUrl ? ` | <a href="${escapeHtml(safeOfficialUrl)}" target="_blank" rel="noopener noreferrer">Official Portal (${escapeHtml(officialHost || 'Official Site')})</a>` : ''}</p>
+        </header>
+        ${datesHtml}
+        ${feesHtml}
+        ${eligHtml}
+        ${patternHtml}
+        ${docsHtml}
+        ${faqHtml}
+        <section>
+          <h2>Guided Form Support &amp; Related Exam Tools on Edufills (Edufill)</h2>
+          <p>Need help filling ${escapeHtml(item.title)} accurately without visiting a cyber cafe? Connect with verified specialists via <a href="/live-connect">Live Form Expert</a> or <a href="/book-slot">Book Form Slot</a> (<strong>&#8377;50 Edufills service fee + official exam fee</strong>). Prepare your photos and PDFs using <a href="/tools/photo-date">Name &amp; Date on Photo</a>, <a href="/tools/resizer">Photo &amp; Signature Resizer</a>, or check cutoffs on <a href="/college-predictor">College Predictor</a> and <a href="/mock-test">PYQ Mock Tests</a>.</p>
+        </section>
+        ${ssrFooterLinks}
+      </main>`,
     });
 
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

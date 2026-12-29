@@ -40,6 +40,7 @@ import {
   parseListField,
   slugify,
 } from '../utils/examFormatters';
+import { buildExamAutoSeo, evaluateExamSeoAudit } from '../utils/examSeoHelpers';
 
 const API_BASE = getApiBaseUrl();
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
@@ -255,24 +256,8 @@ const readJsonFile = (file) =>
 
 // Firebase Admin auth helper (static bearer tokens removed)
 
-function autoSEO(form) {
-  const title = sanitizeText(form.title, 180);
-  const vac = sanitizeText(form.vacancy, 60);
-  const last = form.lastDate ? new Date(form.lastDate).toLocaleDateString('en-GB') : '';
-  const slug = slugify(form.slug || title);
-
-  return {
-    seoTitle: (title ? `${title}${vac ? ` (${vac})` : ''} | Edufills` : '').slice(0, 70),
-    metaDescription: (title
-      ? `${title} details: important dates, eligibility, fee breakdown, exam pattern & apply online${last ? ` before ${last}` : ''}.`
-      : ''
-    ).slice(0, 160),
-    keywords: [title, form.conductingBody, `${title} apply online`, `${title} eligibility`, 'Edufills']
-      .filter(Boolean)
-      .join(', '),
-    slug,
-    canonicalUrl: slug ? `${SITE_URL}/exam/${slug}` : '',
-  };
+function autoSEO(form, builders = null) {
+  return buildExamAutoSeo(form, builders, SITE_URL);
 }
 
 function Field({ label, name, value, onChange, type = 'text', textarea = false, required = false, placeholder = '', highlight = false }) {
@@ -706,10 +691,10 @@ export default function AddExamAlert() {
     setCustomDocInput('');
   };
 
-  const generateSEO = () => setForm((prev) => ({ ...prev, ...autoSEO(prev) }));
+  const generateSEO = () => setForm((prev) => ({ ...prev, ...autoSEO(prev, builders) }));
 
   const buildPayloadFromState = (sourceForm, sourceBuilders, publishOverride = null, notifyOverride = null) => {
-    const seo = autoSEO(sourceForm);
+    const seo = autoSEO(sourceForm, sourceBuilders);
     const effectivePublished =
       typeof publishOverride === 'boolean' ? publishOverride : Boolean(sourceForm.isPublished);
     const wasPublishedBefore = Boolean(editId && editBaseline?.isPublished);
@@ -1160,15 +1145,11 @@ export default function AddExamAlert() {
     return searchMatch && statusMatch && catMatch && visMatch;
   });
 
-  const seoScore = useMemo(
-    () =>
-      (form.seoTitle ? 25 : 0) +
-      (form.metaDescription ? 25 : 0) +
-      (form.keywords ? 20 : 0) +
-      (form.slug ? 15 : 0) +
-      (form.canonicalUrl ? 15 : 0),
-    [form]
+  const seoAudit = useMemo(
+    () => evaluateExamSeoAudit(form, builders, SITE_URL),
+    [form, builders]
   );
+  const seoScore = seoAudit.score;
 
   const publishedCount = exams.filter((e) => e.isPublished !== false && e.status !== 'Expired').length;
   const draftCount = exams.filter((e) => e.isPublished === false).length;
@@ -1726,17 +1707,78 @@ export default function AddExamAlert() {
             </Card>
 
             {/* SEO Settings */}
-            <Card title="SEO Settings (Website Discovery)" sub={`Current SEO Score: ${seoScore}/100`}>
+            <Card
+              title="SEO, AEO & AI Search Discovery Settings"
+              badge={`${seoScore}/100 Score`}
+              sub={`Passed ${seoAudit.passedCount}/${seoAudit.totalCount} ranking checks • Auto FAQ Schema: ${seoAudit.faqCount} Q&As`}
+            >
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-100 bg-emerald-50 p-4">
-                <p className="text-xs font-bold text-emerald-800">Auto-fills SEO metadata from your structured exam fields.</p>
-                <button type="button" onClick={generateSEO} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white">
-                  Auto Generate SEO
+                <div>
+                  <p className="text-xs font-black text-emerald-900">
+                    Google Search + AI Answer Engine Optimizer
+                  </p>
+                  <p className="text-[11px] font-semibold text-emerald-800/80 mt-0.5">
+                    Auto-builds title, rich meta description, canonical URL, keywords, and Exam FAQPage schema from your fields.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={generateSEO}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-black text-white shadow-sm hover:bg-emerald-700"
+                >
+                  <Wand2 size={14} /> Auto Generate Best SEO
                 </button>
               </div>
+
+              {/* Live Google SERP Preview */}
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                  Live Google Search Result Preview
+                </p>
+                <p className="text-xs font-semibold text-emerald-700 truncate">
+                  {form.canonicalUrl || (form.slug ? `${SITE_URL}/exam/${form.slug}` : `${SITE_URL}/exam/your-exam-slug`)}
+                </p>
+                <p className="text-base sm:text-lg font-bold text-blue-700 leading-snug mt-0.5 line-clamp-1">
+                  {form.seoTitle || (form.title ? `${form.title} – Dates, Fee & Eligibility | Edufills` : 'Exam Title – Dates, Fee & Eligibility | Edufills')}
+                </p>
+                <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                  {form.metaDescription || 'Fill conducting authority, last date, category fees, and eligibility above then click Auto Generate Best SEO to preview a high-CTR description.'}
+                </p>
+              </div>
+
+              {/* 10-Point SEO & AI Readiness Audit */}
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-xs font-black text-slate-800 mb-3">
+                  10-Point Exam SEO &amp; AI Citation Checklist ({seoAudit.score}/100)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {seoAudit.checks.map((chk) => (
+                    <div
+                      key={chk.key}
+                      className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        chk.ok
+                          ? 'border-emerald-200 bg-white text-emerald-900'
+                          : 'border-amber-200 bg-amber-50/70 text-amber-900'
+                      }`}
+                    >
+                      {chk.ok ? (
+                        <CheckCircle2 size={14} className="text-emerald-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <AlertCircle size={14} className="text-amber-600 shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-bold leading-snug">{chk.label}</p>
+                        {!chk.ok && <p className="text-[11px] font-medium opacity-85 mt-0.5">{chk.tip}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="md:col-span-2"><Field label={`SEO Title (${form.seoTitle.length}/70)`} name="seoTitle" value={form.seoTitle} onChange={onChange} /></div>
-                <div className="md:col-span-2"><Field label={`Meta Description (${form.metaDescription.length}/160)`} name="metaDescription" value={form.metaDescription} onChange={onChange} textarea /></div>
-                <div className="md:col-span-2"><Field label="Keywords" name="keywords" value={form.keywords} onChange={onChange} /></div>
+                <div className="md:col-span-2"><Field label={`SEO Title (${form.seoTitle.length}/65 recommended)`} name="seoTitle" value={form.seoTitle} onChange={onChange} /></div>
+                <div className="md:col-span-2"><Field label={`Meta Description (${form.metaDescription.length}/160 recommended)`} name="metaDescription" value={form.metaDescription} onChange={onChange} textarea /></div>
+                <div className="md:col-span-2"><Field label="Keywords (comma separated)" name="keywords" value={form.keywords} onChange={onChange} /></div>
                 <Field label="Canonical URL" name="canonicalUrl" value={form.canonicalUrl} onChange={onChange} />
                 <div>
                   <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-gray-500">Robots</label>
