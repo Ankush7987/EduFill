@@ -94,7 +94,7 @@ function replaceMetaTag(html, attrName, attrVal, content) {
   return html.replace('</head>', `    ${tag}\n  </head>`);
 }
 
-function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, image, type = 'website', robots = 'index, follow, max-image-preview:large', jsonLd = [], rootHtml = '' }) {
+function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, image, type = 'website', robots = 'index, follow, max-image-preview:large', jsonLd = [], rootHtml = '', ssrPayload = null }) {
   let html = baseHtml;
   const safeDesc = String(description || '').replace(/\s+/g, ' ').trim().slice(0, 160);
   const safeImage = image && /^https?:\/\//i.test(image) ? image : `${SITE_URL}/seo-banner.jpg`;
@@ -126,6 +126,11 @@ function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, 
       .map((schema) => `    <script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`)
       .join('\n');
     html = html.replace('</head>', `${scripts}\n  </head>`);
+  }
+
+  if (ssrPayload) {
+    const payloadScript = `    <script id="__EDUFILLS_SSR_DATA__" type="application/json">${JSON.stringify(ssrPayload).replace(/</g, '\\u003c')}</script>`;
+    html = html.replace('</head>', `${payloadScript}\n  </head>`);
   }
 
   if (rootHtml) {
@@ -580,6 +585,7 @@ export default async function handler(req, res) {
         type: 'article',
         robots: 'index, follow, max-image-preview:large, max-snippet:-1',
         jsonLd,
+        ssrPayload: { type: 'result', slug: cleanSlug, item },
         rootHtml: `<main style="padding:28px 20px;max-width:860px;margin:0 auto;font-family:system-ui,sans-serif;line-height:1.65;color:#182430"><h1>${escapeHtml(item.title)}</h1><p>${escapeHtml(description)}</p><p>Conducting Board: ${escapeHtml(item.board || 'Official Board')} | Status: ${escapeHtml(item.status || 'Active')} | Official Source: ${escapeHtml(item.officialSourceDomain || 'Official Portal')}</p><p><a href="/results">All Exam Results</a> | <a href="/exams">Latest Exams</a> | <a href="/college-predictor">College Predictor</a></p>${ssrFooterLinks}</main>`,
       });
 
@@ -666,6 +672,7 @@ export default async function handler(req, res) {
         type: 'article',
         robots: item.noIndex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large, max-snippet:-1',
         jsonLd,
+        ssrPayload: { type: 'blog', slug: cleanSlug, item },
         rootHtml: `<article style="padding:28px 20px;max-width:860px;margin:0 auto;font-family:system-ui,sans-serif;line-height:1.65;color:#182430"><h1>${escapeHtml(item.title)}</h1><p>By ${escapeHtml(authorName)}</p><p>${escapeHtml(description)}</p>${bodyPreview ? `<p>${escapeHtml(bodyPreview)}</p>` : ''}${faqHtml}<p><a href="/blogs">Browse all articles</a> | <a href="/exams">Exam Alerts</a> | <a href="/college-predictor">College Predictor</a></p>${ssrFooterLinks}</article>`,
       });
 
@@ -789,6 +796,7 @@ export default async function handler(req, res) {
       type: 'article',
       robots: item.robots || 'index, follow, max-image-preview:large, max-snippet:-1',
       jsonLd,
+      ssrPayload: { type: 'exam', slug: cleanSlug, item },
       rootHtml: `<main style="padding:28px 20px;max-width:920px;margin:0 auto;font-family:system-ui,sans-serif;line-height:1.65;color:#182430;background:#edf2ee">
         <header>
           <p><strong>${escapeHtml(orgName)}</strong> • ${escapeHtml(primaryCat)}${vacancyText ? ` • Vacancies/Seats: ${escapeHtml(vacancyText)}` : ''}</p>

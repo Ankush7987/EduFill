@@ -42,9 +42,31 @@ export default function ResultDetails() {
   const navigate = useNavigate();
 
   const [authUser, setAuthUser] = useState(null);
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const ssrResult = useMemo(() => {
+    if (typeof document === 'undefined' || !idOrSlug) return null;
+    try {
+      const el = document.getElementById('__EDUFILLS_SSR_DATA__');
+      if (!el?.textContent) return null;
+      const parsed = JSON.parse(el.textContent);
+      if (parsed?.type !== 'result' || !parsed?.item) return null;
+      const keyLower = String(idOrSlug).toLowerCase();
+      if (
+        String(parsed.slug || '').toLowerCase() === keyLower ||
+        String(parsed.item.slug || '').toLowerCase() === keyLower ||
+        String(parsed.item._id || '').toLowerCase() === keyLower
+      ) {
+        return parsed.item;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [idOrSlug]);
+
+  const [result, setResult] = useState(() => ssrResult);
+  const [loading, setLoading] = useState(() => !ssrResult);
   const [errorMsg, setErrorMsg] = useState('');
+  const [isExplicitNotFound, setIsExplicitNotFound] = useState(false);
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -62,8 +84,9 @@ export default function ResultDetails() {
 
   const fetchDetail = useCallback(async () => {
     if (!idOrSlug) return;
-    setLoading(true);
+    if (!ssrResult) setLoading(true);
     setErrorMsg('');
+    setIsExplicitNotFound(false);
     try {
       const headers = {};
       if (auth.currentUser) {
@@ -75,6 +98,7 @@ export default function ResultDetails() {
       });
       const data = res.data?.result || null;
       setResult(data);
+      if (!data) setIsExplicitNotFound(true);
 
       // Clear unseen update indicator if already saved by signed-in user
       if (data?._id && data.isSaved && auth.currentUser) {
@@ -86,11 +110,16 @@ export default function ResultDetails() {
         }
       }
     } catch (err) {
+      const httpStatus = err?.response?.status;
+      if (ssrResult && httpStatus !== 404) {
+        return;
+      }
+      setIsExplicitNotFound(httpStatus === 404);
       setErrorMsg(formatApiError(err, 'Could not load this exam result.', API_BASE));
     } finally {
       setLoading(false);
     }
-  }, [idOrSlug, authUser?.uid]);
+  }, [idOrSlug, authUser?.uid, ssrResult]);
 
   useEffect(() => {
     fetchDetail();
@@ -164,7 +193,7 @@ export default function ResultDetails() {
         }
         url={`/results/${result?.slug || idOrSlug || ''}`}
         canonical={`${SITE_URL}/results/${result?.slug || idOrSlug || ''}`}
-        noindex={!loading && (Boolean(errorMsg) || !result)}
+        noindex={isExplicitNotFound}
         type="article"
         breadcrumbs={
           result

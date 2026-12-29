@@ -87,14 +87,37 @@ function SectionCard({ id, icon: Icon, title, sub, children, accent = 'emerald' 
   );
 }
 
+function readSsrExam(examKey) {
+  if (typeof document === 'undefined' || !examKey) return null;
+  try {
+    const el = document.getElementById('__EDUFILLS_SSR_DATA__');
+    if (!el?.textContent) return null;
+    const parsed = JSON.parse(el.textContent);
+    if (parsed?.type !== 'exam' || !parsed?.item) return null;
+    const item = parsed.item;
+    const keyLower = String(examKey).toLowerCase();
+    if (
+      String(parsed.slug || '').toLowerCase() === keyLower ||
+      String(item.slug || '').toLowerCase() === keyLower ||
+      String(item._id || item.id || '').toLowerCase() === keyLower
+    ) {
+      return item;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ExamDetails() {
   const params = useParams();
   const navigate = useNavigate();
   const examKey = params.slug || params.idOrSlug || params.id;
+  const ssrInitialExam = useMemo(() => readSsrExam(examKey), [examKey]);
 
   const [authUser, setAuthUser] = useState(null);
-  const [exam, setExam] = useState(null);
-  const [status, setStatus] = useState('loading');
+  const [exam, setExam] = useState(() => ssrInitialExam);
+  const [status, setStatus] = useState(() => (ssrInitialExam ? 'success' : 'loading'));
   const [errorMsg, setErrorMsg] = useState('');
   const [savingBookmark, setSavingBookmark] = useState(false);
   const [fillOptionsOpen, setFillOptionsOpen] = useState(false);
@@ -124,7 +147,9 @@ export default function ExamDetails() {
       }
 
       try {
-        setStatus('loading');
+        if (!readSsrExam(examKey)) {
+          setStatus('loading');
+        }
         setErrorMsg('');
         const headers = {};
         if (auth.currentUser) {
@@ -149,8 +174,12 @@ export default function ExamDetails() {
       } catch (err) {
         if (controller.signal.aborted || requestIdRef.current !== currentId) return;
         if (err.name === 'CanceledError' || err.code === 'ERR_CANCELED') return;
+        const httpStatus = err?.response?.status;
+        if (readSsrExam(examKey) && httpStatus !== 404) {
+          return;
+        }
         setErrorMsg(formatApiError(err, 'Exam details could not be loaded.', API_BASE));
-        setStatus('not-found');
+        setStatus(httpStatus === 404 ? 'not-found' : 'error');
       }
     };
 
@@ -343,6 +372,41 @@ export default function ExamDetails() {
       )}
 
       <Footer />
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
+        <SEO
+          title="Exam Details | Edufills"
+          description="Check verified exam dates, eligibility, fees, and official links on Edufills."
+          url={examKey ? `/exam/${examKey}` : '/exams'}
+        />
+        <Header currentUser={authUser} />
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-16 text-center">
+          <h1 className="text-2xl font-black text-gray-900">Unable to Refresh Exam Details</h1>
+          <p className="mt-2 max-w-md text-sm font-semibold text-gray-500">
+            {errorMsg || 'Temporary connection issue while loading this exam.'}
+          </p>
+          <div className="mt-5 flex gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-2xl bg-emerald-600 px-6 py-3 text-sm font-black text-white hover:bg-emerald-700"
+            >
+              Retry
+            </button>
+            <Link
+              to="/exams"
+              className="rounded-2xl border border-gray-200 bg-white px-6 py-3 text-sm font-black text-gray-700 hover:bg-gray-50"
+            >
+              All Exams
+            </Link>
+          </div>
+        </main>
+        <Footer />
       </div>
     );
   }

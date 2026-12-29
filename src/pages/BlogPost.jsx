@@ -184,10 +184,27 @@ export default function BlogPost() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
-  const [blog, setBlog] = useState(null);
+  const ssrBlog = useMemo(() => {
+    if (typeof document === 'undefined' || !slug) return null;
+    try {
+      const el = document.getElementById('__EDUFILLS_SSR_DATA__');
+      if (!el?.textContent) return null;
+      const parsed = JSON.parse(el.textContent);
+      if (parsed?.type !== 'blog' || !parsed?.item) return null;
+      if (String(parsed.slug || '').toLowerCase() === String(slug).toLowerCase()) {
+        return normalizeBlog(parsed.item);
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [slug]);
+
+  const [blog, setBlog] = useState(() => ssrBlog);
   const [recentBlogs, setRecentBlogs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !ssrBlog);
   const [errorMessage, setErrorMessage] = useState('');
+  const [isExplicitNotFound, setIsExplicitNotFound] = useState(false);
 
   const safeContent = useMemo(() => sanitizeBlogHtml(blog?.content || ''), [blog?.content]);
 
@@ -197,6 +214,7 @@ export default function BlogPost() {
     if (!slug) {
       setBlog(null);
       setLoading(false);
+      setIsExplicitNotFound(true);
       setErrorMessage('Invalid blog URL.');
       return undefined;
     }
@@ -204,8 +222,9 @@ export default function BlogPost() {
     const controller = new AbortController();
 
     const fetchBlogData = async () => {
-      setLoading(true);
+      if (!ssrBlog) setLoading(true);
       setErrorMessage('');
+      setIsExplicitNotFound(false);
 
       try {
         const [blogRes, allBlogsRes] = await Promise.all([
@@ -238,7 +257,12 @@ export default function BlogPost() {
             console.warn('Blog fetch error:', error);
           }
 
+          const httpStatus = error?.response?.status;
+          if (ssrBlog && httpStatus !== 404) {
+            return;
+          }
           setBlog(null);
+          setIsExplicitNotFound(httpStatus === 404);
           setErrorMessage('Article load nahi ho paaya. Please API/server check karein.');
         }
       } finally {
@@ -251,7 +275,7 @@ export default function BlogPost() {
     fetchBlogData();
 
     return () => controller.abort();
-  }, [slug]);
+  }, [slug, ssrBlog]);
 
   if (loading) {
     return (
@@ -266,10 +290,10 @@ export default function BlogPost() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 text-center">
         <SEO
-          title="Article Not Found | Edufills"
-          description="The requested article could not be found on Edufills."
+          title={isExplicitNotFound ? 'Article Not Found | Edufills' : 'Edufills Blog'}
+          description="Read verified exam guides and student updates on Edufills."
           url={`/blog/${slug || ''}`}
-          noindex={true}
+          noindex={isExplicitNotFound}
         />
         <div className="w-16 h-16 rounded-full bg-red-50 text-red-500 flex items-center justify-center mb-5">
           <AlertCircle size={34} />
