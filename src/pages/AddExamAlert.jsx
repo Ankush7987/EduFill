@@ -868,15 +868,55 @@ export default function AddExamAlert() {
     }
   };
 
-  const loadExamIntoForm = (exam, asDuplicate = false) => {
+  const loadExamIntoForm = (exam, asDuplicate = false, options = {}) => {
+    const { fromImport = false, published } = options;
     const { primary, extras } = parseCategories(exam.category);
     const displayStatus = getDisplayStatus(exam);
     const lastDateStr = toDateInput(exam.lastDate || exam.lastDateToApply);
+    const rawTitle = exam.title || exam.examName || '';
+    const resolvedSlug = asDuplicate
+      ? `${slugify(exam.slug || rawTitle)}-copy`
+      : exam.slug || slugify(rawTitle);
 
-    const nextForm = {
+    const parsedFees =
+      Array.isArray(exam.feeBreakdown) && exam.feeBreakdown.length
+        ? exam.feeBreakdown.map((f) => ({ label: f.label || '', amount: f.amount || '' }))
+        : parseKVField(exam.fees || exam.applicationFee, 'Fee').map((f) => ({
+            label: f.label,
+            amount: f.value,
+          }));
+
+    const parsedSelection = parseListField(exam.selectionProcess);
+    const legacyHow = parseListField(exam.howToApply);
+    const parsedPattern = parseListField(exam.examPattern);
+    const parsedSyllabus = parseListField(exam.syllabusHighlights);
+    const parsedDocs = parseListField(exam.documentsRequired);
+    const parsedInstructions = parseListField(
+      Array.isArray(exam.keyInstructions) && exam.keyInstructions.length
+        ? exam.keyInstructions
+        : exam.importantInstructions
+    );
+
+    const nextBuilders = {
+      importantDates: Array.isArray(exam.importantDates)
+        ? exam.importantDates.map((d) => ({ label: d.label || '', date: d.date || '' }))
+        : [],
+      feeBreakdown: parsedFees.length ? parsedFees : createDefaultBuilders().feeBreakdown,
+      selectionProcess: parsedSelection.length
+        ? parsedSelection
+        : legacyHow.length
+          ? legacyHow
+          : createDefaultBuilders().selectionProcess,
+      examPattern: parsedPattern.length ? parsedPattern : [''],
+      syllabusHighlights: parsedSyllabus.length ? parsedSyllabus : [''],
+      documentsRequired: parsedDocs.length ? parsedDocs : createDefaultBuilders().documentsRequired,
+      keyInstructions: parsedInstructions.length ? parsedInstructions : createDefaultBuilders().keyInstructions,
+    };
+
+    const nextFormBase = {
       ...initForm,
-      title: asDuplicate ? `${exam.title || exam.examName} (Copy)` : exam.title || exam.examName || '',
-      slug: asDuplicate ? `${slugify(exam.slug || exam.title)}-copy` : exam.slug || '',
+      title: asDuplicate ? `${rawTitle} (Copy)` : rawTitle,
+      slug: resolvedSlug,
       conductingBody: exam.conductingBody || exam.board || exam.department || '',
       primaryCategory: primary,
       extraTags: extras,
@@ -907,52 +947,36 @@ export default function AddExamAlert() {
       canonicalUrl: asDuplicate ? '' : exam.canonicalUrl || '',
       robots: exam.robots || 'index, follow',
       isFeatured: asDuplicate ? false : Boolean(exam.isFeatured),
-      isPublished: asDuplicate ? false : exam.isPublished !== false,
+      isPublished: fromImport
+        ? Boolean(published)
+        : asDuplicate
+          ? false
+          : exam.isPublished !== false,
     };
 
-    const parsedFees =
-      Array.isArray(exam.feeBreakdown) && exam.feeBreakdown.length
-        ? exam.feeBreakdown.map((f) => ({ label: f.label || '', amount: f.amount || '' }))
-        : parseKVField(exam.fees || exam.applicationFee, 'Fee').map((f) => ({
-            label: f.label,
-            amount: f.value,
-          }));
-
-    const parsedSelection = parseListField(exam.selectionProcess);
-    const legacyHow = parseListField(exam.howToApply);
-    const parsedPattern = parseListField(exam.examPattern);
-    const parsedSyllabus = parseListField(exam.syllabusHighlights);
-    const parsedDocs = parseListField(exam.documentsRequired);
-    const parsedInstructions = parseListField(
-      Array.isArray(exam.keyInstructions) && exam.keyInstructions.length
-        ? exam.keyInstructions
-        : exam.importantInstructions
-    );
+    const generatedSeo = autoSEO(nextFormBase, nextBuilders);
+    const nextForm = fromImport
+      ? {
+          ...nextFormBase,
+          seoTitle: nextFormBase.seoTitle || generatedSeo.seoTitle,
+          metaDescription: nextFormBase.metaDescription || generatedSeo.metaDescription,
+          keywords: nextFormBase.keywords || generatedSeo.keywords,
+          canonicalUrl: nextFormBase.canonicalUrl || generatedSeo.canonicalUrl,
+        }
+      : nextFormBase;
 
     setForm(nextForm);
-    setBuilders({
-      importantDates: Array.isArray(exam.importantDates)
-        ? exam.importantDates.map((d) => ({ label: d.label || '', date: d.date || '' }))
-        : [],
-      feeBreakdown: parsedFees.length ? parsedFees : createDefaultBuilders().feeBreakdown,
-      selectionProcess: parsedSelection.length
-        ? parsedSelection
-        : legacyHow.length
-          ? legacyHow
-          : createDefaultBuilders().selectionProcess,
-      examPattern: parsedPattern.length ? parsedPattern : [''],
-      syllabusHighlights: parsedSyllabus.length ? parsedSyllabus : [''],
-      documentsRequired: parsedDocs.length ? parsedDocs : createDefaultBuilders().documentsRequired,
-      keyInstructions: parsedInstructions.length ? parsedInstructions : createDefaultBuilders().keyInstructions,
-    });
+    setBuilders(nextBuilders);
 
     setSlugEditedManually(!asDuplicate && Boolean(exam.slug));
     setManualNotifChoice(null);
-    if (asDuplicate) {
+    if (asDuplicate || fromImport) {
       setEditId(null);
       setEditBaseline(null);
       setSendAutoNotification(false);
-      setMessage({ text: `Loaded copy of "${exam.title}" as Draft.`, type: 'success' });
+      if (asDuplicate) {
+        setMessage({ text: `Loaded copy of "${exam.title}" as Draft.`, type: 'success' });
+      }
     } else {
       setEditId(exam._id || exam.id);
       setEditBaseline({
@@ -971,7 +995,7 @@ export default function AddExamAlert() {
 
   const applyParsedExamJson = (rawObj, sourceLabel = 'JSON') => {
     const data = rawObj?.form || rawObj?.exam || rawObj;
-    loadExamIntoForm(data, !autoPublishImport);
+    loadExamIntoForm(data, false, { fromImport: true, published: autoPublishImport });
     setJsonEditorText(JSON.stringify(data, null, 2));
     setMessage({ text: `${sourceLabel} imported cleanly into structured form fields.`, type: 'success' });
   };
