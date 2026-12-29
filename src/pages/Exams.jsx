@@ -9,6 +9,7 @@ import {
   Building2,
   Calendar,
   Clock,
+  Globe,
   GraduationCap,
   Info,
   RefreshCcw,
@@ -23,6 +24,7 @@ import Header from '../components/home/Header';
 import Footer from '../components/Footer';
 import { formatApiError, getApiBaseUrl } from '../utils/apiBase';
 import {
+  extractHttpsHost,
   extractShortFeeRange,
   formatExamDate,
   getDeadlineUrgency,
@@ -401,7 +403,7 @@ export default function Exams() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 sm:gap-6">
                 {exams.map((exam) => {
                   const id = exam._id || exam.id;
                   const slugOrId = exam.slug || slugify(exam.title) || id;
@@ -410,75 +412,120 @@ export default function Exams() {
                   const statusMeta = getStatusBadgeMeta(statusLabel);
                   const urgencyText = getDeadlineUrgency(exam.lastDate || exam.lastDateToApply, statusLabel);
                   const primaryCat = getPrimaryCategory(exam.category);
-                  const qualSubtitle = String(exam.qualification || exam.eligibility || '').trim();
-                  const shortQual = qualSubtitle.length > 52 ? `${qualSubtitle.slice(0, 50)}…` : qualSubtitle;
-                  const bodyName = exam.conductingBody || exam.board || exam.department || 'Official Board';
-                  const lastDateLabel = formatExamDate(exam.lastDate || exam.lastDateToApply, 'TBA');
-                  const examDateLabel = formatExamDate(exam.examDate, 'Announced soon');
+                  const qualSubtitle = String(exam.qualification || exam.eligibility || exam.minMarksOrStream || '').trim();
+                  const vacancyText = String(exam.vacancy || exam.totalVacancies || exam.seats || '').trim();
+                  const summaryText = String(
+                    exam.description || exam.shortDescription || exam.overview || exam.shortInfo || qualSubtitle || ''
+                  ).trim();
+                  const bodyName = exam.conductingBody || exam.board || exam.department || 'Conducting Authority';
+                  const lastDateLabel = formatExamDate(exam.lastDate || exam.lastDateToApply, 'To be announced');
+                  const examDateLabel = formatExamDate(exam.examDate, 'To be announced');
                   const shortFee = extractShortFeeRange(exam);
+                  const officialDomain =
+                    exam.officialSourceDomain ||
+                    extractHttpsHost(exam.officialUrl || exam.applyOnlineLink || exam.officialLink || exam.officialWebsite);
 
                   return (
                     <article
                       key={id}
-                      onClick={() => navigate(detailHref)}
-                      className="group bg-white rounded-3xl border border-gray-200/90 hover:border-emerald-300 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 transition-all duration-200 p-5 flex flex-col cursor-pointer"
+                      className="group bg-white rounded-3xl border border-gray-200 hover:border-emerald-400 shadow-sm hover:shadow-xl hover:shadow-emerald-900/5 transition-all duration-200 p-5 sm:p-6 flex flex-col justify-between"
                     >
-                      {/* Top Row: Conducting Body + Urgency Pill + Status Badge */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 text-[11px] font-black truncate max-w-[160px]">
-                            <Building2 size={11} className="text-slate-500 shrink-0" />
-                            <span className="truncate">{bodyName}</span>
-                          </span>
-                          {urgencyText && (
-                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-[10px] font-black">
-                              <Clock size={10} /> {urgencyText}
+                      <Link to={detailHref} className="block focus:outline-none">
+                        {/* Top Row: Conducting Authority + Category + Live Status */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-black max-w-[190px]">
+                              <Building2 size={12} className="text-slate-500 shrink-0" />
+                              <span className="truncate">{bodyName}</span>
                             </span>
-                          )}
+                            <span className="px-2.5 py-1 rounded-full bg-blue-50 border border-blue-100 text-blue-700 text-[11px] font-black">
+                              {primaryCat}
+                            </span>
+                          </div>
+
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-black shrink-0 ${statusMeta.pill}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+                            {statusMeta.label}
+                          </span>
                         </div>
 
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-black shrink-0 ${statusMeta.pill}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
-                          {statusMeta.label}
-                        </span>
-                      </div>
+                        {/* Urgency Banner if Closing Soon */}
+                        {urgencyText && (
+                          <div className="mb-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-black">
+                            <Clock size={12} className="shrink-0" />
+                            <span>Closing Soon: {urgencyText}</span>
+                          </div>
+                        )}
 
-                      {/* Title + 1-line subtitle */}
-                      <h2 className="text-base sm:text-lg font-black text-gray-900 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
-                        {exam.title}
-                      </h2>
-                      <p className="text-xs font-semibold text-gray-500 mt-1 mb-4 truncate">
-                        {primaryCat}
-                        {shortQual ? ` • ${shortQual}` : ''}
-                      </p>
+                        {/* Exam Title & Clean Overview */}
+                        <h2 className="text-lg sm:text-xl font-black text-gray-900 group-hover:text-emerald-700 transition-colors leading-snug line-clamp-2">
+                          {exam.title}
+                        </h2>
 
-                      {/* 3-Column Summary Strip */}
-                      <div className="mt-auto grid grid-cols-3 gap-2 rounded-2xl bg-gray-50 border border-gray-100 p-3 text-left">
-                        <div className="min-w-0">
-                          <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Last Date</p>
-                          <p className="text-xs font-black text-gray-900 truncate mt-0.5 flex items-center gap-1">
-                            <Calendar size={11} className="text-red-500 shrink-0 hidden sm:inline" />
-                            <span className="truncate">{lastDateLabel}</span>
+                        {summaryText && (
+                          <p className="mt-2 text-xs sm:text-sm font-medium text-gray-600 leading-relaxed line-clamp-2 min-h-[2.5rem]">
+                            {summaryText}
                           </p>
-                        </div>
-                        <div className="min-w-0 border-l border-gray-200/80 pl-2">
-                          <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Exam Date</p>
-                          <p className="text-xs font-black text-gray-900 truncate mt-0.5">{examDateLabel}</p>
-                        </div>
-                        <div className="min-w-0 border-l border-gray-200/80 pl-2">
-                          <p className="text-[10px] font-black uppercase tracking-wider text-gray-400">Fee</p>
-                          <p className="text-xs font-black text-emerald-700 truncate mt-0.5">{shortFee}</p>
-                        </div>
-                      </div>
+                        )}
 
-                      {/* Card Footer */}
-                      <div className="mt-4 flex items-center gap-2">
+                        {/* Clear 2x2 Key Facts Grid (Zero Truncation Stress) */}
+                        <div className="mt-4 grid grid-cols-2 gap-2.5">
+                          <div className="rounded-2xl bg-gray-50 border border-gray-100 px-3.5 py-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500 flex items-center gap-1">
+                              <Calendar size={11} className="text-red-500 shrink-0" /> Last Date
+                            </p>
+                            <p className={`text-xs sm:text-sm font-black mt-0.5 ${urgencyText ? 'text-red-600' : 'text-gray-900'}`}>
+                              {lastDateLabel}
+                            </p>
+                          </div>
+
+                          <div className="rounded-2xl bg-gray-50 border border-gray-100 px-3.5 py-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                              Exam Date
+                            </p>
+                            <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5">
+                              {examDateLabel}
+                            </p>
+                          </div>
+
+                          <div className="rounded-2xl bg-gray-50 border border-gray-100 px-3.5 py-2.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                              Application Fee
+                            </p>
+                            <p className="text-xs sm:text-sm font-black text-emerald-700 mt-0.5">
+                              {shortFee}
+                            </p>
+                          </div>
+
+                          <div className="rounded-2xl bg-gray-50 border border-gray-100 px-3.5 py-2.5 min-w-0">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                              {vacancyText ? 'Seats / Posts' : 'Eligibility'}
+                            </p>
+                            <p className="text-xs sm:text-sm font-black text-gray-900 mt-0.5 truncate">
+                              {vacancyText || qualSubtitle || 'Check Details'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Verified Official Domain Line */}
+                        {officialDomain && (
+                          <div className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+                            <Globe size={13} className="text-blue-600 shrink-0" />
+                            <span>Official Portal:</span>
+                            <span className="font-black text-gray-800 truncate">{officialDomain}</span>
+                          </div>
+                        )}
+                      </Link>
+
+                      {/* Card Footer: Distinct Save, View Details & Assisted Fill Buttons */}
+                      <div className="mt-4 pt-4 border-t border-gray-100 flex items-center gap-2">
                         <button
                           type="button"
                           disabled={savingId === id}
                           onClick={(e) => handleToggleSave(e, exam)}
+                          title={exam.isSaved ? 'Remove from Saved Exams' : 'Save Exam'}
                           aria-label={exam.isSaved ? 'Remove bookmark' : 'Save exam'}
                           className={`w-10 h-10 rounded-2xl border flex items-center justify-center transition shrink-0 ${
                             exam.isSaved
@@ -489,27 +536,25 @@ export default function Exams() {
                           <Bookmark size={16} className={exam.isSaved ? 'fill-emerald-600' : ''} />
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            navigate(
-                              `/live-connect?exam=${encodeURIComponent(exam.title || '')}&examId=${encodeURIComponent(id || '')}`
-                            );
-                          }}
-                          className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition shrink-0"
-                        >
-                          Fill with Edufills
-                        </button>
-
                         <Link
                           to={detailHref}
-                          onClick={(e) => e.stopPropagation()}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black transition"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-black transition"
                         >
-                          Details <ArrowRight size={14} />
+                          View Details <ArrowRight size={14} />
                         </Link>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(
+                              `/live-connect?exam=${encodeURIComponent(exam.title || '')}&examId=${encodeURIComponent(id || '')}`
+                            )
+                          }
+                          title="Get guided form-filling assistance from an Edufills expert (₹50 service fee + official exam fee)"
+                          className="inline-flex items-center justify-center px-3 py-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white text-xs font-black transition shrink-0"
+                        >
+                          Form Help
+                        </button>
                       </div>
                     </article>
                   );
