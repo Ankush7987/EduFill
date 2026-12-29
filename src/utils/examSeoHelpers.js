@@ -65,16 +65,27 @@ export function buildExamAutoSeo(input = {}, builders = null, siteUrl = DEFAULT_
 
   let metaDescription = '';
   if (title) {
-    const parts = [
-      body ? `${title} (${body})` : title,
+    const shortBody = body.length > 42 ? `${body.slice(0, 40).trim()}...` : body;
+    let base = body && `${title} (${shortBody})`.length <= 105 ? `${title} (${shortBody})` : title;
+    if (base.length > 135) base = fitWithin(base, 135, '');
+
+    const segments = [
       lastLabel ? `Last date: ${lastLabel}` : '',
       examDateLabel ? `Exam: ${examDateLabel}` : '',
       hasFee ? `Fee: ${shortFee}` : '',
-      qual ? qual : '',
+      qual ? fitWithin(qual, 65, '') : '',
       host ? `Official: ${host}` : '',
     ].filter(Boolean);
-    const joined = `${parts.join(' • ')}. Check dates, eligibility, syllabus & apply link on Edufills.`;
-    metaDescription = joined.length <= 160 ? joined : fitWithin(joined, 160, '');
+
+    let acc = base;
+    for (const seg of segments) {
+      const next = `${acc} • ${seg}`;
+      if (next.length <= 156) {
+        acc = next;
+      }
+    }
+    const cta = `${acc}. Details on Edufills.`;
+    metaDescription = cta.length <= 160 ? cta : acc.slice(0, 160);
   }
 
   const keywordSet = new Set(

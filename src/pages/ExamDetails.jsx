@@ -564,6 +564,15 @@ export default function ExamDetails() {
       ...(exam.lastDate || exam.lastDateToApply
         ? { validThrough: exam.lastDate || exam.lastDateToApply }
         : {}),
+      ...(exam.notificationNumber || cleanSlug
+        ? {
+            identifier: {
+              '@type': 'PropertyValue',
+              name: bodyName || 'Conducting Authority',
+              value: exam.notificationNumber || cleanSlug,
+            },
+          }
+        : {}),
       employmentType: 'FULL_TIME',
       url: canonicalUrl,
       jobLocation: {

@@ -123,7 +123,7 @@ function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, 
 
   if (jsonLd.length > 0) {
     const scripts = jsonLd
-      .map((schema) => `    <script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`)
+      .map((schema) => `    <script type="application/ld+json" data-ssr-schema="true">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`)
       .join('\n');
     html = html.replace('</head>', `${scripts}\n  </head>`);
   }
@@ -726,6 +726,15 @@ export default async function handler(req, res) {
           hiringOrganization: { '@type': 'Organization', name: orgName },
           datePosted: item.postDate || item.createdAt,
           ...(item.lastDate ? { validThrough: item.lastDate } : {}),
+          ...(item.notificationNumber || cleanSlug
+            ? {
+                identifier: {
+                  '@type': 'PropertyValue',
+                  name: orgName,
+                  value: item.notificationNumber || cleanSlug,
+                },
+              }
+            : {}),
           employmentType: 'FULL_TIME',
           url: canonicalUrl,
           jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressCountry: 'IN' } },

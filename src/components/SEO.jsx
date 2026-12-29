@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 
 const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://edufills.com').replace(/\/$/, '');
@@ -165,6 +165,13 @@ export default function SEO({
         breadcrumbSchema,
         ...customSchemas,
       ].filter(Boolean);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('script[data-ssr-schema="true"]').forEach((node) => {
+      node.remove();
+    });
+  }, [canonicalUrl, noindex]);
 
   return (
     <Helmet>
