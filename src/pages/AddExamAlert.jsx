@@ -207,6 +207,35 @@ const parseCategories = (value) => {
   return { primary, extras };
 };
 
+const stripJsonFences = (rawText = '') => {
+  const trimmed = String(rawText || '').replace(/^\uFEFF/, '').trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+};
+
+const parseExamJsonText = (rawText) => {
+  const clean = stripJsonFences(rawText);
+  if (!clean) {
+    throw new Error('Paste JSON content first.');
+  }
+  if (clean.length > MAX_IMPORT_FILE_SIZE) {
+    throw new Error('JSON size must be under 300KB.');
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(clean);
+  } catch (err) {
+    throw new Error(`Invalid JSON format: ${err.message}`);
+  }
+  if (Array.isArray(parsed)) {
+    parsed = parsed[0];
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('JSON must be an exam object { "title": "...", ... }.');
+  }
+  return parsed;
+};
+
 const readJsonFile = (file) =>
   new Promise((resolve, reject) => {
     if (!file) return reject(new Error('Select a JSON file.'));
@@ -215,9 +244,9 @@ const readJsonFile = (file) =>
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        resolve(JSON.parse(String(reader.result || '{}')));
-      } catch {
-        reject(new Error('Invalid JSON format.'));
+        resolve(parseExamJsonText(String(reader.result || '{}')));
+      } catch (err) {
+        reject(err);
       }
     };
     reader.onerror = () => reject(new Error('Could not read file.'));
@@ -487,6 +516,26 @@ export default function AddExamAlert() {
 
   const [importing, setImporting] = useState(false);
   const [autoPublishImport, setAutoPublishImport] = useState(false);
+  const [showJsonEditor, setShowJsonEditor] = useState(false);
+  const [jsonEditorText, setJsonEditorText] = useState('');
+
+  const jsonPreviewValidation = useMemo(() => {
+    const clean = stripJsonFences(jsonEditorText);
+    if (!clean) return { state: 'empty', message: 'Paste JSON below or load the sample template.' };
+    try {
+      const obj = parseExamJsonText(clean);
+      const data = obj.form || obj.exam || obj;
+      const detectedTitle = sanitizeText(data.title || data.examName || '', 80);
+      return {
+        state: 'valid',
+        message: detectedTitle
+          ? `Valid JSON ready • Title: "${detectedTitle}"`
+          : 'Valid JSON object ready to fill form fields.',
+      };
+    } catch (err) {
+      return { state: 'error', message: err.message || 'Invalid JSON syntax.' };
+    }
+  }, [jsonEditorText]);
 
   useEffect(() => {
     try {
@@ -935,6 +984,13 @@ export default function AddExamAlert() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const applyParsedExamJson = (rawObj, sourceLabel = 'JSON') => {
+    const data = rawObj?.form || rawObj?.exam || rawObj;
+    loadExamIntoForm(data, !autoPublishImport);
+    setJsonEditorText(JSON.stringify(data, null, 2));
+    setMessage({ text: `${sourceLabel} imported cleanly into structured form fields.`, type: 'success' });
+  };
+
   const handleImportJsonFile = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -942,14 +998,78 @@ export default function AddExamAlert() {
     setImporting(true);
     try {
       const raw = await readJsonFile(file);
-      const data = raw.form || raw.exam || raw;
-      loadExamIntoForm(data, !autoPublishImport);
-      setMessage({ text: 'JSON imported cleanly into structured form fields.', type: 'success' });
+      applyParsedExamJson(raw, 'JSON file');
     } catch (error) {
       setMessage({ text: error.message || 'Import failed.', type: 'error' });
     } finally {
       setImporting(false);
     }
+  };
+
+  const handleApplyPastedJson = () => {
+    setImporting(true);
+    try {
+      const raw = parseExamJsonText(jsonEditorText);
+      applyParsedExamJson(raw, 'Pasted JSON');
+    } catch (error) {
+      setMessage({ text: error.message || 'Invalid JSON.', type: 'error' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const handleFormatJsonEditor = () => {
+    try {
+      const raw = parseExamJsonText(jsonEditorText);
+      setJsonEditorText(JSON.stringify(raw, null, 2));
+      setMessage({ text: 'JSON formatted cleanly.', type: 'success' });
+    } catch (error) {
+      setMessage({ text: error.message || 'Cannot format invalid JSON.', type: 'error' });
+    }
+  };
+
+  const handleLoadTemplateToEditor = () => {
+    setJsonEditorText(JSON.stringify(EXAM_IMPORT_TEMPLATE, null, 2));
+    setShowJsonEditor(true);
+  };
+
+  const handleSyncFormToJsonEditor = () => {
+    const snapshot = {
+      title: form.title,
+      slug: form.slug,
+      conductingBody: form.conductingBody,
+      category: form.primaryCategory,
+      displayStatus: form.displayStatus,
+      description: form.description,
+      notificationNumber: form.notificationNumber,
+      notificationDate: form.notificationDate,
+      applicationStartDate: form.applicationStartDate,
+      lastDate: form.lastDate,
+      feeLastDate: form.feeLastDate,
+      correctionWindow: form.correctionWindow,
+      admitCardDate: form.admitCardDate,
+      examDate: form.examDate,
+      importantDates: builders.importantDates.filter((d) => d.label || d.date),
+      qualification: form.qualification,
+      minMarksOrStream: form.minMarksOrStream,
+      ageLimit: form.ageLimit,
+      ageRelaxation: form.ageRelaxation,
+      feeBreakdown: builders.feeBreakdown.filter((f) => f.label || f.amount),
+      paymentMode: form.paymentMode,
+      vacancy: form.vacancy,
+      selectionProcess: builders.selectionProcess.filter(Boolean),
+      examPattern: builders.examPattern.filter(Boolean),
+      syllabusHighlights: builders.syllabusHighlights.filter(Boolean),
+      documentsRequired: builders.documentsRequired.filter(Boolean),
+      keyInstructions: builders.keyInstructions.filter(Boolean),
+      officialUrl: form.officialUrl,
+      notificationLink: form.notificationLink,
+      syllabusLink: form.syllabusLink,
+      isFeatured: form.isFeatured,
+      isPublished: form.isPublished,
+    };
+    setJsonEditorText(JSON.stringify(snapshot, null, 2));
+    setShowJsonEditor(true);
   };
 
   const copyImportTemplate = async () => {
@@ -1176,18 +1296,29 @@ export default function AddExamAlert() {
             className="space-y-5"
           >
             {/* Quick JSON Import */}
-            <Card title="Quick JSON Import (Optional)" sub="Upload AI-generated exam JSON to pre-fill all structured sections.">
+            <Card title="Quick JSON Import (Optional)" sub="Upload a .json file OR paste & edit raw exam JSON directly to pre-fill all structured sections.">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex flex-wrap gap-3">
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-950 px-4 py-2.5 text-xs font-black text-white">
+                <div className="flex flex-wrap gap-2.5">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-gray-950 px-4 py-2.5 text-xs font-black text-white hover:bg-gray-800">
                     {importing ? <Loader2 size={15} className="animate-spin" /> : <UploadCloud size={15} />}
                     Import JSON File
                     <input type="file" accept=".json,application/json" onChange={handleImportJsonFile} className="hidden" disabled={importing || loading} />
                   </label>
                   <button
                     type="button"
+                    onClick={() => setShowJsonEditor((v) => !v)}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-black transition-colors ${
+                      showJsonEditor
+                        ? 'border-indigo-300 bg-indigo-600 text-white'
+                        : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
+                    }`}
+                  >
+                    <FileText size={15} /> {showJsonEditor ? 'Hide JSON Editor' : 'Paste / Edit JSON'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={copyImportTemplate}
-                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-black text-emerald-700"
+                    className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-black text-emerald-700 hover:bg-emerald-100"
                   >
                     <Copy size={15} /> Copy JSON Template
                   </button>
@@ -1202,6 +1333,83 @@ export default function AddExamAlert() {
                   Mark imported exam as Published
                 </label>
               </div>
+
+              {showJsonEditor && (
+                <div className="mt-4 space-y-3 rounded-2xl border border-indigo-100 bg-slate-50/80 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-800">
+                      Paste or Edit Exam JSON (supports plain JSON or ```json``` blocks)
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={handleLoadTemplateToEditor}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        Load Sample Template
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSyncFormToJsonEditor}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        Pull Current Form → JSON
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleFormatJsonEditor}
+                        disabled={!jsonEditorText.trim()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                      >
+                        <Wand2 size={12} /> Format
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setJsonEditorText('')}
+                        disabled={!jsonEditorText}
+                        className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <Trash2 size={12} /> Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  <textarea
+                    value={jsonEditorText}
+                    onChange={(e) => setJsonEditorText(e.target.value)}
+                    rows={12}
+                    spellCheck={false}
+                    placeholder={'{\n  "title": "NEET UG 2027",\n  "conductingBody": "NTA",\n  "lastDate": "2027-03-07",\n  ...\n}'}
+                    className="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-xs text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div
+                      className={`inline-flex items-center gap-1.5 text-xs font-bold ${
+                        jsonPreviewValidation.state === 'valid'
+                          ? 'text-emerald-700'
+                          : jsonPreviewValidation.state === 'error'
+                            ? 'text-red-600'
+                            : 'text-slate-500'
+                      }`}
+                    >
+                      {jsonPreviewValidation.state === 'valid' && <CheckCircle2 size={14} />}
+                      {jsonPreviewValidation.state === 'error' && <AlertCircle size={14} />}
+                      <span>{jsonPreviewValidation.message}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleApplyPastedJson}
+                      disabled={importing || loading || jsonPreviewValidation.state !== 'valid'}
+                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-black text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {importing ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
+                      Apply JSON to Form
+                    </button>
+                  </div>
+                </div>
+              )}
             </Card>
 
             {/* 1. Overview & Status Card */}
