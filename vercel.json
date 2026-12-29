@@ -1,4 +1,5 @@
 {
+  "trailingSlash": false,
   "redirects": [
     { "source": "/About", "destination": "/about", "permanent": true },
     { "source": "/About/", "destination": "/about", "permanent": true },

@@ -137,7 +137,7 @@ function injectHeadMeta(baseHtml, { title, description, keywords, canonicalUrl, 
   return html;
 }
 
-async function fetchJsonCached(url, timeoutMs = 4000) {
+async function fetchJsonCached(url, timeoutMs = 8000) {
   if (!API_BASE) return { status: 503, data: null };
   const cached = getMemoryCached(url);
   if (cached) return cached;
@@ -151,7 +151,7 @@ async function fetchJsonCached(url, timeoutMs = 4000) {
     });
     const data = res.ok ? await res.json() : null;
     const result = { status: res.status, data };
-    if (res.status === 200 || res.status === 404) {
+    if (res.status === 200) {
       setMemoryCached(url, result);
     }
     return result;
@@ -513,7 +513,7 @@ export default async function handler(req, res) {
       : `${SITE_URL}/${type}/${encodeURIComponent(slug)}`;
 
   try {
-    const { status, data } = await fetchJsonCached(endpoint, 4000);
+    const { status, data } = await fetchJsonCached(endpoint, 8000);
 
     if (status === 404) {
       return sendNotFound(res, INDEX_HTML, {
