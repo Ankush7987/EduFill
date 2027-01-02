@@ -1809,7 +1809,7 @@ export default function AgentPanel() {
       const data = await liveApiFetch('/api/live/agent/login', {
         method: 'POST',
         authRequired: false,
-        timeoutMs: 20000,
+        timeoutMs: 45000,
         body: JSON.stringify({
           name: agentName.trim(),
           email: agentEmail.trim().toLowerCase(),
@@ -1853,6 +1853,7 @@ export default function AgentPanel() {
       const data = await liveApiFetch('/api/live/agent/verify-otp', {
         method: 'POST',
         authRequired: false,
+        timeoutMs: 30000,
         body: JSON.stringify({
           challengeId: otpChallenge.challengeId,
           otp: otpCode.trim(),
@@ -1875,6 +1876,7 @@ export default function AgentPanel() {
       const data = await liveApiFetch('/api/live/agent/resend-otp', {
         method: 'POST',
         authRequired: false,
+        timeoutMs: 45000,
         body: JSON.stringify({ challengeId: otpChallenge.challengeId }),
       });
       setResendCooldown(Number(data?.resendCooldownSeconds || 30));

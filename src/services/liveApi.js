@@ -28,7 +28,15 @@ export const liveApiFetch = async (path, options = {}) => {
 
   const targetAuth = authClient || auth;
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  let didTimeout = false;
+  const timeout = window.setTimeout(() => {
+    didTimeout = true;
+    try {
+      controller.abort(new Error('REQUEST_TIMEOUT'));
+    } catch {
+      controller.abort();
+    }
+  }, timeoutMs);
 
   try {
     const doRequest = async (forceRefresh = false) => {
@@ -55,16 +63,47 @@ export const liveApiFetch = async (path, options = {}) => {
       response = await doRequest(true);
     }
 
-    const data = await response.json().catch(() => ({}));
+    const rawText = await response.text().catch(() => '');
+    let data = {};
+    if (rawText) {
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = {};
+      }
+    }
 
     if (!response.ok || data?.success === false) {
-      const err = new Error(data?.message || `Request failed: ${response.status}`);
+      const err = new Error(
+        data?.message ||
+          data?.error ||
+          `Server returned error (${response.status}). Please check backend status or try again.`
+      );
       err.status = response.status;
       err.code = data?.code;
+      err.data = data;
       throw err;
     }
 
     return data;
+  } catch (err) {
+    if (didTimeout || err?.name === 'AbortError' || /aborted/i.test(String(err?.message || ''))) {
+      const timeoutErr = new Error(
+        'Server response timed out (backend wake-up ya OTP email service me delay ho raha hai). 10 seconds baad dubara try karein.'
+      );
+      timeoutErr.status = 504;
+      timeoutErr.code = 'REQUEST_TIMEOUT';
+      throw timeoutErr;
+    }
+    if (!err?.status && (err?.name === 'TypeError' || /failed to fetch|networkerror/i.test(String(err?.message || '')))) {
+      const netErr = new Error(
+        'Backend server se connection nahi ho pa raha. Internet check karein ya kuch seconds baad retry karein.'
+      );
+      netErr.status = 0;
+      netErr.code = 'NETWORK_ERROR';
+      throw netErr;
+    }
+    throw err;
   } finally {
     window.clearTimeout(timeout);
   }
